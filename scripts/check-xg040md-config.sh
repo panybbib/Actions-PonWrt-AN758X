@@ -20,6 +20,7 @@ CONFIG_PACKAGE_kmod-phy-airoha-en8811h=y
 CONFIG_PACKAGE_airoha-en8811h-firmware=y
 CONFIG_PACKAGE_kmod-nft-core=y
 CONFIG_PACKAGE_kmod-nft-nat=y
+CONFIG_PACKAGE_kmod-nft-fullcone=y
 CONFIG_PACKAGE_kmod-nft-bridge=y
 CONFIG_PACKAGE_kmod-nf-conntrack-bridge=y
 CONFIG_PACKAGE_kmod-nf-flow=y
