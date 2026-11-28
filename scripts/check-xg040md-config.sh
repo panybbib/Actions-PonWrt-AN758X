@@ -36,6 +36,7 @@ CONFIG_PACKAGE_zerotier=y
 CONFIG_PACKAGE_luci-app-zerotier=y
 CONFIG_PACKAGE_kmod-tun=y
 CONFIG_PACKAGE_luci-app-airoha-npu=y
+CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=y
 CONFIG_PACKAGE_luci-app-iptv=y
 CONFIG_PACKAGE_luci-i18n-iptv-zh-cn=y
 )
