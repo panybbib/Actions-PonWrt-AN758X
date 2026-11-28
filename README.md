@@ -9,7 +9,7 @@ Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 | Flash target | UBI (identify exact NAND/ECC before migration) |
 | Source | `pbs05/ponwrt`, pinned in `upstream.lock` |
 | WAN | PPPoE-ready |
-| Network | IPv4 NAT / IPv6 |
+| Network | IPv4 NAT / IPv6; nftables FullCone NAT support |
 | DNS | AdGuard Home |
 | Remote management | ZeroTier |
 | IPTV | `luci-app-iptv` + Simplified Chinese translation (ISP-specific VLAN/multicast configuration required) |
