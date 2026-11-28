@@ -1,0 +1,38 @@
+name: Verify XG-040G-MD customization
+on:
+  push:
+    branches: [xg040md-custom, master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Shell syntax
+        run: |
+          set -Eeuo pipefail
+          bash -n diy-part1.sh diy-part2.sh
+          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
+          sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh
+      - name: YAML syntax
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml
+          python3 - <<'PY'
+          import yaml
+          for path in (".github/workflows/build-ponwrt.yml", ".github/workflows/verify-xg040md.yml"):
+              with open(path, encoding="utf-8") as f:
+                  yaml.compose(f)
+              print("[OK] YAML syntax:", path)
+          PY
+      - name: Repository and profile checks
+        run: |
+          set -Eeuo pipefail
+          bash scripts/check-xg040md-repo.sh
+          bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config

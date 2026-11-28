@@ -1,0 +1,7 @@
+# Reproducible pins for XG-040G-MD. pbs05/ponwrt has only master, not stable.
+PONWRT_REPO=https://github.com/pbs05/ponwrt
+PONWRT_BRANCH=master
+PONWRT_COMMIT=f6977f2947eb355b106470354feae3d14868fbdd
+AIROHA_NPU_UI_REPO=https://github.com/luanmuc/luci-app-airoha-npu
+AIROHA_NPU_UI_BRANCH=main
+AIROHA_NPU_UI_COMMIT=5c6e9e079ad9ecb1446c674e964f797842675856
