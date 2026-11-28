@@ -28,6 +28,9 @@ The current nft-fullcone package description identifies UDP as the supported ful
 FullCone availability is not proof of PPE hardware acceleration. Test four combinations separately: FullCone off/on and software/hardware flow offload. During IPv4 PPPoE NAT tests, inspect nft rules, conntrack behavior, PPE counters, CPU load, packet loss and bidirectional throughput. If FullCone causes missed flows, instability or a throughput regression with PPE, disable FullCone or hardware offload according to the measured result rather than assuming both features compose correctly.
 
 ## NPU/PPE
+
+The AN7581 kernel config currently leaves `CONFIG_NET_AIROHA_FLOW_STATS` disabled by default. The XG-040G-MD profile now requests `CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=y` so the Airoha driver can expose flow-statistics support used for NPU/PPE diagnosis. This is a diagnostic capability, not proof that a flow is hardware-offloaded; correlate the counters with traffic tests and CPU load.
+
 The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as built-in kernel drivers. The workflow checks both. The image also includes the EN7581 NPU firmware.
 
 `luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
