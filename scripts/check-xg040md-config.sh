@@ -32,7 +32,10 @@ CONFIG_PACKAGE_kmod-tun=y
 CONFIG_PACKAGE_luci-app-airoha-npu=y
 )
 missing=()
-for item in "${required[@]}"; do grep -Fxq "$item" "$CONFIG" || missing+=("$item"); done
+for item in "${required[@]}"; do
+  # Diffconfig lines may carry an inline human-readable comment after the value.
+  grep -Eq "^$(printf '%s' "$item" | sed 's/[][(){}.^$*+?|\\]/\\&/g')([[:space:]]+#.*)?$" "$CONFIG" || missing+=("$item")
+done
 if (("${#missing[@]}")); then echo "::error::Missing required config:"; printf '  %s\n' "${missing[@]}"; exit 1; fi
 proxy_re='^CONFIG_PACKAGE_(openclash|luci-app-openclash|dae|daed|luci-app-dae|honk|luci-app-honk|luci-app-passwall|luci-app-passwall2|luci-app-nikki)=(y|m)$'
 if grep -Eq "$proxy_re" "$CONFIG"; then echo "::error::Proxy package selected"; grep -E "$proxy_re" "$CONFIG"; exit 1; fi
