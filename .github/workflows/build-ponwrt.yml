@@ -913,6 +913,8 @@ jobs:
         with:
           name: OpenWrt_firmware_${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
           path: ${{ env.FIRMWARE }}
+          # Firmware artifacts are temporary; the current firmware is kept in the Release.
+          retention-days: 2
       
       # =========================================================
       # 21.5 固件变体识别 —— 直接依据 workflow_dispatch 的 Proxy 输入
@@ -1107,10 +1109,12 @@ jobs:
                 echo "Leave non-firmware release untouched: $tag"
               fi
             done
-      - name: Delete workflow runs
+      # Firmware history is not retained in Actions: Releases keep only the current MD
+      # bare image; temporary run artifacts and old run logs are aggressively expired.
+      - name: Delete old workflow runs
         if: steps.compile.outputs.status == 'success'
         uses: Mattraks/delete-workflow-runs@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          retain_days: 7
-          keep_minimum_runs: 10
+          retain_days: 1
+          keep_minimum_runs: 1
