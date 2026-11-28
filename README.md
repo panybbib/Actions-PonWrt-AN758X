@@ -15,7 +15,7 @@ Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 | IPTV | `luci-app-iptv` + Simplified Chinese translation (ISP-specific VLAN/multicast configuration required) |
 | Proxy | None |
 
-The pinned AN7581 config selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y`. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
+The pinned AN7581 config selects `CONFIG_NET_AIROHA=y`, `CONFIG_NET_AIROHA_NPU=y` and the optional `CONFIG_NET_AIROHA_FLOW_STATS` diagnostic counters. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
 
 The IPTV LuCI application is included. It provides configuration UI, not a universal ISP profile: VLAN ID, bridge ports, DHCP/routes and IGMP behavior must be configured and tested for the actual provider.
 
