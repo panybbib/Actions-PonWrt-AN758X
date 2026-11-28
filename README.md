@@ -19,3 +19,11 @@ The pinned AN7581 config selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NP
 No unverified NAND patch or bootloader image is included. This branch does not overwrite BL2/FIP/U-Boot, MTD partitions, `ri` or `bosa` calibration data. Identify flash, back up the original device and verify recovery before first UBI migration.
 
 See [docs/XG-040G-MD.md](docs/XG-040G-MD.md).
+
+## Firmware retention
+
+- Only the latest successful XG-040G-MD bare firmware Release is retained by the build workflow.
+- Older `ponwrt-*` firmware Releases are deleted after a replacement Release uploads successfully.
+- The `toolchain-cache` Release is retained because it contains build-cache data, not firmware.
+- Temporary firmware Actions artifacts expire after 2 days; old successful workflow runs are cleaned with a 1-day retention policy (minimum 1 run).
+- Git commit history is preserved for source traceability; no historical firmware binaries are committed to the source tree.
