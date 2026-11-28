@@ -12,7 +12,7 @@ Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 | Network | IPv4 NAT / IPv6 |
 | DNS | AdGuard Home |
 | Remote management | ZeroTier |
-| IPTV | `luci-app-iptv` (ISP-specific VLAN/multicast configuration required) |
+| IPTV | `luci-app-iptv` + Simplified Chinese translation (ISP-specific VLAN/multicast configuration required) |
 | Proxy | None |
 
 The pinned AN7581 config selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y`. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
