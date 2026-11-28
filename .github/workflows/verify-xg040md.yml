@@ -1,7 +1,7 @@
 name: Verify XG-040G-MD customization
 on:
   push:
-    branches: [xg040md-custom, master]
+    branches: [XG-040G-MD-custom, xg040md-custom, master]
   pull_request:
     branches: [master]
   workflow_dispatch:
