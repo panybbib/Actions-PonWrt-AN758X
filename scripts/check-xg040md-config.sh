@@ -39,7 +39,7 @@ CONFIG_PACKAGE_luci-app-iptv=y
 )
 
 missing=()
-for item in "${required[@]}}"; do
+for item in "${required[@]}"; do
   # Diffconfig lines may carry an inline human-readable comment after the value.
   grep -Eq "^$item([[:space:]]+#.*)?$" "$CONFIG" || missing+=("$item")
 done
