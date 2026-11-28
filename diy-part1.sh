@@ -16,6 +16,18 @@ git -C "$PKG_DIR" fetch --depth=1 origin "$PKG_COMMIT"
 git -C "$PKG_DIR" checkout --detach FETCH_HEAD
 [ -f "$PKG_DIR/Makefile" ] || die "$PKG_NAME Makefile missing"
 grep -q 'LUCI_TITLE' "$PKG_DIR/Makefile" || die "Not a LuCI package"
+
+# Register package/custom as a local feed; otherwise Kconfig cannot see the package.
+CUSTOM_FEED_LINE="src-link custom $PWD/package/custom"
+if grep -qE '^src-link[[:space:]]+custom[[:space:]]+' feeds.conf.default; then
+  grep -qxF "$CUSTOM_FEED_LINE" feeds.conf.default || die "A different custom feed path is already configured"
+else
+  printf '%s\n' "$CUSTOM_FEED_LINE" >> feeds.conf.default
+fi
+
+./scripts/feeds update custom
+./scripts/feeds install -p custom "$PKG_NAME"
+
 rm -f tmp/.packageinfo tmp/.targetinfo
 rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
