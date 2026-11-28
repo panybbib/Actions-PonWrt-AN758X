@@ -2,6 +2,9 @@
 set -Eeuo pipefail
 CONFIG="${1:-.config}"
 [ -f "$CONFIG" ] || { echo "::error::config not found: $CONFIG"; exit 1; }
+
+# Required XG-040G-MD / AN7581 platform, PON, routed networking and services.
+# Keep this list aligned with configs/nokia_xg-040g-md-ubi.config.
 required=(
 CONFIG_TARGET_airoha=y
 CONFIG_TARGET_airoha_an7581=y
@@ -17,6 +20,8 @@ CONFIG_PACKAGE_kmod-phy-airoha-en8811h=y
 CONFIG_PACKAGE_airoha-en8811h-firmware=y
 CONFIG_PACKAGE_kmod-nft-core=y
 CONFIG_PACKAGE_kmod-nft-nat=y
+CONFIG_PACKAGE_kmod-nft-bridge=y
+CONFIG_PACKAGE_kmod-nf-conntrack-bridge=y
 CONFIG_PACKAGE_kmod-nf-flow=y
 CONFIG_PACKAGE_kmod-nft-offload=y
 CONFIG_PACKAGE_kmod-ppp=y
@@ -30,15 +35,32 @@ CONFIG_PACKAGE_zerotier=y
 CONFIG_PACKAGE_luci-app-zerotier=y
 CONFIG_PACKAGE_kmod-tun=y
 CONFIG_PACKAGE_luci-app-airoha-npu=y
+CONFIG_PACKAGE_luci-app-iptv=y
 )
+
 missing=()
-for item in "${required[@]}"; do
+for item in "${required[@]}}"; do
   # Diffconfig lines may carry an inline human-readable comment after the value.
   grep -Eq "^$item([[:space:]]+#.*)?$" "$CONFIG" || missing+=("$item")
 done
-if (("${#missing[@]}")); then echo "::error::Missing required config:"; printf '  %s\n' "${missing[@]}"; exit 1; fi
+if (("${#missing[@]}")); then
+  echo "::error::Missing required config:"
+  printf '  %s\n' "${missing[@]}"
+  exit 1
+fi
+
 proxy_re='^CONFIG_PACKAGE_(openclash|luci-app-openclash|dae|daed|luci-app-dae|honk|luci-app-honk|luci-app-passwall|luci-app-passwall2|luci-app-nikki)=(y|m)$'
-if grep -Eq "$proxy_re" "$CONFIG"; then echo "::error::Proxy package selected"; grep -E "$proxy_re" "$CONFIG"; exit 1; fi
-if grep -Eq '^CONFIG_PACKAGE_luci-app-smartdns=(y|m)$' "$CONFIG"; then echo "::error::SmartDNS conflicts with AdGuard Home"; exit 1; fi
+if grep -Eq "$proxy_re" "$CONFIG"; then
+  echo "::error::Proxy package selected"
+  grep -E "$proxy_re" "$CONFIG"
+  exit 1
+fi
+if grep -Eq '^CONFIG_PACKAGE_luci-app-smartdns=(y|m)$' "$CONFIG"; then
+  echo "::error::SmartDNS conflicts with AdGuard Home"
+  exit 1
+fi
+
 echo "[OK] XG-040G-MD config checks passed."
+echo "[OK] luci-app-iptv and nft bridge support are selected."
+echo "[NOTE] luci-app-iptv provides configuration UI; ISP-specific VLAN, IGMP proxy and multicast behavior still require runtime configuration and testing."
 echo "[NOTE] Package selection alone does not prove PPE hardware forwarding."
