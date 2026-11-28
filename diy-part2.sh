@@ -6,7 +6,7 @@
 # 功能清单：
 #   [7.7]  USB 自动挂载到 /opt（mount-opt + hotplug + uci-defaults）
 #   [7.9]  /etc/sysctl.conf 内核调优（AN7583 / 512MB / 无Zram）
-#   [10]   默认 LAN IP=192.168.2.1、hostname=PonWrt、时区 Asia/Shanghai
+#   [10]   默认 LAN IP=192.168.1.1、hostname=PonWrt、时区 Asia/Shanghai
 #   [10.5] uci-defaults 强制中国时区（保配置升级也生效）
 #   原有:  zoneinfo-asia / 固件版本后缀 / 自定义包开关
 #
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # ---- 可调参数（均有默认值，可用环境变量覆盖，不必改代码）----
-LAN_IP="${LAN_IP:-192.168.2.1}"                     # [10] 默认 LAN IP
+LAN_IP="${LAN_IP:-192.168.1.1}"                     # [10] 默认 LAN IP
 LAN_HOSTNAME="${LAN_HOSTNAME:-ZtbWrt}"              # [10] 默认主机名
 ENABLE_USB_OPT_MOUNT="${ENABLE_USB_OPT_MOUNT:-1}"   # [7.7] USB 自动挂载 /opt 开关
 ENABLE_SYSCTL_TUNING="${ENABLE_SYSCTL_TUNING:-1}"   # [7.9] sysctl 调优开关
@@ -238,7 +238,7 @@ if [ -f "$CFG" ]; then
 import os, re, sys
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
-lan_ip = os.environ.get("LAN_IP", "192.168.2.1")
+lan_ip = os.environ.get("LAN_IP", "192.168.1.1")
 hostname = os.environ.get("LAN_HOSTNAME", "PonWrt")
 
 def must_replace(pattern, repl, label):
