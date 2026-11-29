@@ -17,6 +17,9 @@ sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
+grep -Fxq 'AIROHA_NPU_UI_COMMIT=ff9dd10b90f27ed8411b26e4e4f26b28024bad1e' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.0 source"; exit 1; }
+grep -Fq 'AIROHA_OC_MAX_MHZ=1500' scripts/patch-airoha-npu-dashboard.py || { echo "::error::AN7581 PLL policy ceiling must be 1500 MHz"; exit 1; }
+grep -Fq 'CONFIG_BUSYBOX_CONFIG_DEVMEM=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::BusyBox devmem is required for Frame Engine/PLL register access"; exit 1; }
 grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }
 ! grep -q '^CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Do not use unsupported top-level CONFIG_KERNEL_NET_AIROHA_FLOW_STATS"; exit 1; }
 ! grep -q "DIY_P3_SH" .github/workflows/build-ponwrt.yml

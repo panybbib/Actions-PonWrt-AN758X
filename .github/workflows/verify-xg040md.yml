@@ -51,12 +51,13 @@ jobs:
           sh -n "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
           node --check "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
           python3 -m json.tool "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json" >/dev/null
-          if [ "$DASHBOARD_PATCH_MODE" = stable ]; then
-            ! grep -Eq 'setOverclock|devmem 0x1fa20' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-            ! grep -q 'callSetOverclock\|renderOcControls\|setOverclock' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          else
-            grep -Fq '/etc/airoha-npu-overclock.enabled' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-            grep -Fq 'setOverclock' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-            grep -Fq "'value':'1200'" "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-            grep -Fq "if(f>1200" "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          fi
+          grep -Fq 'AIROHA_OC_MIN_MHZ=500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'setOverclock' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'case "$target_mhz" in' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'setOverclock' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1500, 1500);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'function counterRate(current, previous, elapsedMs)' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'function buildFeRates(' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'WDT IRQ lines' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          ! grep -q '/dev/mem' "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"

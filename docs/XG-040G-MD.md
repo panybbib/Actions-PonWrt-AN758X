@@ -35,13 +35,17 @@ The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as
 
 `luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
 
-## LuCI NPU dashboard hardening
+## LuCI NPU dashboard and CPU PLL policy
 
-The pinned `luci-app-airoha-npu` source is patched during `diy-part1.sh` after checkout. The stable image keeps CPU governor and maximum-frequency controls through the kernel cpufreq interface, but removes direct PLL programming, PLL-register fallback reads, and the `setOverclock` RPC. The rpcd ACL does not grant LuCI sessions access to `/dev/mem`; read-only Frame Engine register sampling remains encapsulated in the root-owned RPC helper.
+The build pins `luanmuc/luci-app-airoha-npu` to upstream v1.3.0 commit `ff9dd10b90f27ed8411b26e4e4f26b28024bad1e` and applies a small XG-040G-MD policy/telemetry patch after checkout. The upstream update improves PLL programming by checking register reads and writes, snapshotting the original values and restoring them on failed transitions. It also identifies the SoC before selecting the PLL register map. These improvements are retained rather than carrying forward the older v1.2.1 PLL writer.
 
-The dashboard labels the watchdog interrupt count as **WDT IRQ lines**, not NPU core count. GDM/CDM counters expose sampled rates using the five-second refresh interval. A likely 32-bit wrap is accounted for; a counter decrease outside the wrap boundary is treated as a reset and the rate is suppressed. PPE bound/total values are table-occupancy gauges, so the displayed delta per second is an occupancy trend, not packet throughput. Optional debugfs/RPC source failures are isolated so one unavailable source does not blank the complete page.
+The stable image **retains** the LuCI CPU governor, cpufreq maximum-frequency and direct PLL overclock controls. The PLL backend has a non-overridable 500–1500 MHz range; the LuCI input is clamped to the same 1500 MHz ceiling. Frequencies above the upstream UI's 1400 MHz tested marker require an explicit confirmation. This is a software input limit, not a claim that 1500 MHz is safe or stable on this board. AN7581's stock DTS OPP table tops out at 1.2 GHz, and the direct PLL path has no voltage/AVS control: frequencies above stock operate without a corresponding voltage increase. Treat 1400–1500 MHz as experimental, use serial recovery, and validate cold boot, sustained CPU load, thermal behavior, PON registration/OMCI, PPPoE and concurrent PPE forwarding before relying on it.
 
-Both BusyBox `devmem` and kernel `/dev/mem` support are selected for Frame Engine telemetry. Raw `/dev/mem` access is not delegated to the LuCI user; it is performed only by the restricted rpcd helper. These counters help diagnose traffic paths but still do not prove that a particular PPPoE/NAT flow is hardware-offloaded.
+The rpcd ACL exposes only the required ubus methods and does not grant the LuCI session direct `/dev/mem` file access. Frame Engine register reads and PLL writes remain behind the root-owned rpcd helper. BusyBox `devmem` and kernel `/dev/mem` support are selected in the XG-040G-MD profile because the helper requires them; the ACL does not expose raw memory access to the web session.
+
+The dashboard labels the watchdog interrupt count as **WDT IRQ lines**, not NPU core count. GDM/CDM counters expose sampled packet rates using the five-second refresh interval. A likely 32-bit counter wrap is accounted for; a decrease outside the wrap boundary is treated as a reset and that sample's rate is suppressed. PPE Bound/Total are table-occupancy gauges, so their displayed deltas are occupancy trends, not packet throughput. The upstream v1.3.0 page already isolates optional debugfs/RPC failures so one unavailable source does not blank the complete page.
+
+These measurements help diagnose traffic paths but do not prove that a particular PPPoE/NAT flow is hardware-offloaded. Correlate rates with actual WAN-LAN traffic, kernel/PPE counters, CPU load and packet loss.
 
 ## RX path reliability (Linux 6.18)
 
