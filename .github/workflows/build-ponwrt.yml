@@ -243,7 +243,8 @@ jobs:
           [ -f "$KCONF" ] || { echo "::error::Missing $KCONF"; exit 1; }
           grep -Fxq 'CONFIG_NET_AIROHA=y' "$KCONF" || { echo "::error::NET_AIROHA missing"; exit 1; }
           grep -Fxq 'CONFIG_NET_AIROHA_NPU=y' "$KCONF" || { echo "::error::NET_AIROHA_NPU missing"; exit 1; }
-          grep -Eq '^(CONFIG_NET_AIROHA_FLOW_STATS=y|# CONFIG_NET_AIROHA_FLOW_STATS is not set)          grep -E '^CONFIG_(NET_AIROHA|NET_AIROHA_NPU)=' "$KCONF"
+          grep -Eq '^(CONFIG_NET_AIROHA_FLOW_STATS=y|# CONFIG_NET_AIROHA_FLOW_STATS is not set)$' "$KCONF" || { echo "::error::NET_AIROHA_FLOW_STATS Kconfig symbol not found in $KCONF"; exit 1; }
+          grep -E '^CONFIG_(NET_AIROHA|NET_AIROHA_NPU)=' "$KCONF"
       # =========================================================
       # 3. dl 下载缓存
       # =========================================================
