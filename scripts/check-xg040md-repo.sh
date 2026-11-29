@@ -25,4 +25,5 @@ grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-p
 [ ! -e patches/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch ] || { echo "::error::Do not carry the withdrawn RX_NO_CPU_DSCP interrupt patch"; exit 1; }
 grep -Fq 'e84b89f17a12a7cfc526eb1c18ac02e8777e18c9' diy-part1.sh || { echo "::error::diy-part1.sh must pin the reviewed RX ring-size patch"; exit 1; }
 ! grep -q 'AIROHA_RX_PATCH' diy-part1.sh || { echo "::error::Do not inject the withdrawn RX_NO_CPU_DSCP interrupt patch"; exit 1; }
+grep -Fq 'rm -f "$AIROHA_PATCH_DIR/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"' diy-part1.sh || { echo "::error::diy-part1.sh must clean a stale withdrawn RX patch from reused build workdirs"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
