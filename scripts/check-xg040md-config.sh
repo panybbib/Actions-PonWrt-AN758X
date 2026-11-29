@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 CONFIG="${1:-.config}"
+KERNEL_CONFIG="${2:-}"
 [ -f "$CONFIG" ] || { echo "::error::config not found: $CONFIG"; exit 1; }
 
 # Required XG-040G-MD / AN7581 platform, PON, routed networking and services.
@@ -36,7 +37,6 @@ CONFIG_PACKAGE_zerotier=y
 CONFIG_PACKAGE_luci-app-zerotier=y
 CONFIG_PACKAGE_kmod-tun=y
 CONFIG_PACKAGE_luci-app-airoha-npu=y
-CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=y
 CONFIG_PACKAGE_luci-app-iptv=y
 CONFIG_PACKAGE_luci-i18n-iptv-zh-cn=y
 )
@@ -50,6 +50,25 @@ if (("${#missing[@]}")); then
   echo "::error::Missing required config:"
   printf '  %s\n' "${missing[@]}"
   exit 1
+fi
+
+if [ -n "$KERNEL_CONFIG" ]; then
+  [ -f "$KERNEL_CONFIG" ] || { echo "::error::kernel config fragment not found: $KERNEL_CONFIG"; exit 1; }
+  kernel_required=(
+    CONFIG_NET_AIROHA=y
+    CONFIG_NET_AIROHA_NPU=y
+    CONFIG_NET_AIROHA_FLOW_STATS=y
+  )
+  kernel_missing=()
+  for item in "${kernel_required[@]}"; do
+    grep -Fxq "$item" "$KERNEL_CONFIG" || kernel_missing+=("$item")
+  done
+  if (("${#kernel_missing[@]}")); then
+    echo "::error::Missing required AN7581 kernel config:"
+    printf '  %s\n' "${kernel_missing[@]}"
+    exit 1
+  fi
+  echo "[OK] AN7581 kernel config includes Airoha Ethernet, NPU and flow statistics."
 fi
 
 proxy_re='^CONFIG_PACKAGE_(openclash|luci-app-openclash|dae|daed|luci-app-dae|honk|luci-app-honk|luci-app-passwall|luci-app-passwall2|luci-app-nikki)=(y|m)$'
