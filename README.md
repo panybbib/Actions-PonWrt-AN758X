@@ -1,4 +1,4 @@
-# XG-040G-MD ZtbWrt custom build
+# XG-040G-MD PPWrt custom build
 
 Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 
