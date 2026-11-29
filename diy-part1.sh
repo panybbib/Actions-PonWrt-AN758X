@@ -9,6 +9,20 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from PonWrt source root"
 
+readonly AIROHA_KERNEL_CONFIG="$PWD/target/linux/airoha/an7581/config-6.18"
+[ -f "$AIROHA_KERNEL_CONFIG" ] || die "Missing AN7581 Linux kernel config fragment: $AIROHA_KERNEL_CONFIG"
+
+# NET_AIROHA_FLOW_STATS is native Linux Kconfig, not a top-level OpenWrt KERNEL_* option.
+flow_stats_entries="$(awk '/^(CONFIG_NET_AIROHA_FLOW_STATS=.*|# CONFIG_NET_AIROHA_FLOW_STATS is not set)$/ { n++ } END { print n+0 }' "$AIROHA_KERNEL_CONFIG")"
+[ "$flow_stats_entries" -eq 1 ] || die "Expected exactly one NET_AIROHA_FLOW_STATS entry in $AIROHA_KERNEL_CONFIG; found $flow_stats_entries"
+if grep -Fxq 'CONFIG_NET_AIROHA_FLOW_STATS=y' "$AIROHA_KERNEL_CONFIG"; then
+  echo "[OK] NET_AIROHA_FLOW_STATS is already enabled in the AN7581 kernel config"
+else
+  sed -i -E 's/^# CONFIG_NET_AIROHA_FLOW_STATS is not set$/CONFIG_NET_AIROHA_FLOW_STATS=y/; s/^CONFIG_NET_AIROHA_FLOW_STATS=.*/CONFIG_NET_AIROHA_FLOW_STATS=y/' "$AIROHA_KERNEL_CONFIG"
+  grep -Fxq 'CONFIG_NET_AIROHA_FLOW_STATS=y' "$AIROHA_KERNEL_CONFIG" || die "Failed to enable NET_AIROHA_FLOW_STATS in $AIROHA_KERNEL_CONFIG"
+  echo "[OK] Enabled NET_AIROHA_FLOW_STATS in the AN7581 kernel config"
+fi
+
 # Backport the missing Airoha RX_NO_CPU_DSCP interrupt handling.
 # The pinned upstream already carries patch 182 (RX ring sizing); this adds
 # only the independent NAPI/IRQ wake-up fix and deliberately excludes the
