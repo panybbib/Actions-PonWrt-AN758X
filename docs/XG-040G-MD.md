@@ -29,7 +29,7 @@ FullCone availability is not proof of PPE hardware acceleration. Test four combi
 
 ## NPU/PPE
 
-The AN7581 kernel config currently leaves `CONFIG_NET_AIROHA_FLOW_STATS` disabled by default. The XG-040G-MD profile now requests `CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=y` so the Airoha driver can expose flow-statistics support used for NPU/PPE diagnosis. This is a diagnostic capability, not proof that a flow is hardware-offloaded; correlate the counters with traffic tests and CPU load.
+The pinned AN7581 kernel fragment initially leaves `CONFIG_NET_AIROHA_FLOW_STATS` disabled. This is a native Linux Kconfig symbol, not an OpenWrt top-level `CONFIG_KERNEL_*` option in this source snapshot. `diy-part1.sh` therefore changes the single entry in `target/linux/airoha/an7581/config-6.18` to `CONFIG_NET_AIROHA_FLOW_STATS=y`; the build checker validates that kernel fragment directly after the DIY step. This enables flow-statistics instrumentation for NPU/PPE diagnosis; it is not proof that a flow is hardware-offloaded. Correlate the exposed counters with traffic tests and CPU load.
 
 The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as built-in kernel drivers. The workflow checks both. The image also includes the EN7581 NPU firmware.
 
