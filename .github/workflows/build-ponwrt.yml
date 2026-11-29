@@ -1131,7 +1131,12 @@ jobs:
             newname="${f/squashfs-/${FW_SUFFIX}-squashfs-}"
             # 上面 bash 4+ 的替换写法在 ubuntu-24.04 可用；如担心兼容用 sed：
             # newname=$(echo "$f" | sed "s/squashfs-/${FW_SUFFIX}-squashfs-/")
-            mv -v "$f" "$newname"
+            # Do not move a file onto itself when it has no squashfs marker.
+            if [ "$newname" != "$f" ]; then
+              mv -v "$f" "$newname"
+            else
+              echo "跳过（无 squashfs- 标记，不重命名）: $f"
+            fi
           done            
           echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
           echo "status=success" >> "$GITHUB_OUTPUT"
