@@ -66,6 +66,13 @@ set_rate() {
 }
 
 [ "$#" -ge 1 ] || { usage; exit 2; }
+case "$1" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+esac
+
 ensure_root
 ensure_debugfs
 
@@ -84,9 +91,6 @@ case "$1" in
   default)
     [ "$#" -eq 1 ] || { usage; exit 2; }
     set_rate 30 30
-    ;;
-  -h|--help|help)
-    usage
     ;;
   *)
     usage
