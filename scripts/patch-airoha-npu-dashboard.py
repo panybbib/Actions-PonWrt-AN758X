@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Patch the pinned luanmuc AN7581 dashboard for stable/experimental builds."""
+"""Apply XG-040G-MD policy and telemetry additions to pinned upstream luci-app-airoha-npu v1.3.0."""
 from pathlib import Path
 import argparse
 import json
 import re
-import sys
 
 def die(message):
     raise SystemExit("ERROR: " + message)
@@ -25,152 +24,115 @@ def patch(package, mode):
     backend_path = package / "root/usr/libexec/rpcd/luci.airoha_npu"
     acl_path = package / "root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
     js_path = package / "htdocs/luci-static/resources/view/airoha_npu/status.js"
-    for path in (backend_path, acl_path, js_path):
+    makefile_path = package / "Makefile"
+    for path in (backend_path, acl_path, js_path, makefile_path):
         if not path.is_file():
-            die("missing package file: " + str(path))
+            die("missing upstream v1.3.0 file: " + str(path))
 
     backend = backend_path.read_text(encoding="utf-8")
     acl_text = acl_path.read_text(encoding="utf-8")
     js = js_path.read_text(encoding="utf-8")
-    if "AN7581 dashboard hardening" in backend:
-        die("dashboard patch already applied")
+    makefile = makefile_path.read_text(encoding="utf-8")
 
-    # IRQ rows are not a count of active NPU cores. Report them accurately.
+    if "XG-040G-MD telemetry and PLL policy" in backend:
+        die("dashboard policy patch already applied")
+    if "PKG_VERSION:=1.3.0" not in makefile:
+        die("expected luci-app-airoha-npu v1.3.0; update upstream lock and review the patcher")
+
+    # Pin the product's direct PLL register policy. Do not permit an rpcd
+    # environment override to raise the ceiling above 1500 MHz.
+    backend = sub_once(
+        backend,
+        r'(?m)^:.*AIROHA_OC_MAX_MHZ.*1600.*$',
+        "# XG-040G-MD policy ceiling; deliberately not environment-overridable.\nAIROHA_OC_MAX_MHZ=1450",
+        "backend PLL ceiling"
+    )
+    backend = once(
+        backend,
+        '\tif [ "$target_mhz" -lt "$AIROHA_OC_MIN_MHZ" ] || [ "$target_mhz" -gt "$AIROHA_OC_MAX_MHZ" ]; then',
+        '\tcase "$target_mhz" in\n'
+        '\t\t""|*[!0-9]*) echo \'{"error":"freq_mhz must be an integer"}\'; return ;;\n'
+        '\tesac\n'
+        '\tif [ "$target_mhz" -lt "$AIROHA_OC_MIN_MHZ" ] || [ "$target_mhz" -gt "$AIROHA_OC_MAX_MHZ" ]; then',
+        "backend integer and range validation"
+    )
+
+    backend = once(
+        backend,
+        '\t# Same split as cpu_freq_config_posdiv[] in ATF.\n\tif [ "$target_mhz" -lt 1000 ]; then',
+        '\t# Reject values the PCW/POSDIV register encoding cannot represent exactly.\n'
+        '\tif [ "$target_mhz" -lt 1000 ] && [ $((target_mhz % 25)) -ne 0 ]; then\n'
+        '\t\techo \'{"error":"below 1000 MHz, PLL frequencies must use 25 MHz steps"}\'; return\n'
+        '\tfi\n'
+        '\tif [ "$target_mhz" -ge 1000 ] && [ $((target_mhz % 50)) -ne 0 ]; then\n'
+        '\t\techo \'{"error":"1000 MHz and above, PLL frequencies must use 50 MHz steps"}\'; return\n'
+        '\tfi\n'
+        '\t# Same split as cpu_freq_config_posdiv[] in ATF.\n\tif [ "$target_mhz" -lt 1000 ]; then',
+        "PLL representable frequency steps"
+    )
+
+    # The IRQ handler name is a watchdog IRQ label, not a count of NPU cores.
     if backend.count("npu_cores") != 3:
-        die("unexpected NPU IRQ metric layout")
+        die("unexpected upstream NPU metric layout")
     backend = backend.replace("npu_cores", "npu_wdt_irq_lines")
     backend = backend.replace(
         "# Airoha SoC Status RPC backend for LuCI (NPU + CPU + Overclock)",
-        "# Airoha SoC Status RPC backend for LuCI (AN7581 dashboard hardening)", 1
+        "# Airoha SoC Status RPC backend for LuCI (XG-040G-MD telemetry and PLL policy)",
+        1
     )
 
+    # Upstream v1.3.0 already removed direct /dev/mem file permissions from
+    # the ACL. Keep the root-owned ubus methods but reject a regression here.
     acl = json.loads(acl_text)
     app_acl = acl.get("luci-app-airoha-npu")
     if not isinstance(app_acl, dict):
-        die("unexpected ACL structure")
-    write_file_acl = app_acl.get("write", {}).get("file", {})
-    if "/dev/mem" not in write_file_acl:
-        die("expected /dev/mem ACL entry is missing")
-    del write_file_acl["/dev/mem"]
-
-    if mode == "stable":
-        methods = app_acl.get("write", {}).get("ubus", {}).get("luci.airoha_npu", [])
-        if "setOverclock" not in methods:
-            die("stable ACL expected setOverclock method")
-        methods.remove("setOverclock")
-        app_acl["description"] = "Grant access to Airoha SoC monitoring and cpufreq controls"
-
-        # Stable firmware must use only the kernel-managed cpufreq/OPP interface.
-        backend = sub_once(
-            backend,
-            r"\n\t# Read actual PLL frequency from hardware.*?(?=\n\t# === CPU Temperature ===)",
-            "\n\tlocal pll_freq_mhz=0\n\t# CPU frequency telemetry is read from the kernel cpufreq interface.\n",
-            "stable PLL read removal",
-            re.S
-        )
-        backend = sub_once(
-            backend,
-            r"\nset_overclock\(\) \{.*?(?=\nget_frame_engine\(\) \{)",
-            "\n",
-            "stable PLL write function removal",
-            re.S
-        )
-        backend = sub_once(
-            backend,
-            r',\"setOverclock\":\{\"freq_mhz\":\"int\"\}',
-            "",
-            "stable RPC method removal"
-        )
-        backend = sub_once(
-            backend,
-            r'\n\t\t\tsetOverclock\)\n\t\t\t\tread input\n\t\t\t\tset_overclock "\$input"\n\t\t\t\t;;',
-            "",
-            "stable RPC dispatcher removal"
-        )
-        js = sub_once(
-            js,
-            r"^var callSetOverclock = .*?;\n",
-            "",
-            "stable frontend overclock RPC removal",
-            re.M
-        )
-        js = sub_once(
-            js,
-            r"\nfunction renderOcControls\(\) \{.*?(?=\n/\* ── PPE Table ── \*/)",
-            "\n",
-            "stable frontend overclock controls removal",
-            re.S
-        )
-        js = sub_once(
-            js,
-            r"^\s*E\('tr',\{'class':'tr'\},\[ E\('td',\{'class':'td'\},E\('strong',\{\},_\('Overclock'\)\)\), E\('td',\{'class':'td'\}, renderOcControls\(\)\) \]\),\n",
-            "",
-            "stable frontend overclock row removal",
-            re.M
-        )
-    else:
-        # Experimental-only PLL programming: off by default, requires a deliberate
-        # root-side marker file. This does not add voltage/AVS control.
-        backend = once(
-            backend,
-            "set_overclock() {\n",
-            "set_overclock() {\n"
-            "\t[ -f /etc/airoha-npu-overclock.enabled ] || { echo '{\"error\":\"overclock is disabled; create /etc/airoha-npu-overclock.enabled to opt in\"}'; return; }\n",
-            "experimental opt-in gate"
-        )
-        backend = once(
-            backend,
-            '\ttarget_mhz=$(echo "$1" | jsonfilter -e "@.freq_mhz" 2>/dev/null)\n\tif [ -z "$target_mhz" ]; then',
-            '\ttarget_mhz=$(echo "$1" | jsonfilter -e "@.freq_mhz" 2>/dev/null)\n'
-            '\tcase "$target_mhz" in ""|*[!0-9]*) echo \'{"error":"freq_mhz must be an integer"}\'; return ;; esac\n'
-            '\tif [ -z "$target_mhz" ]; then',
-            "experimental integer validation"
-        )
-        backend = once(
-            backend,
-            "# Validate range (500-1600, crash likely above 1500 at stock voltage)",
-            "# Experimental ceiling: 1450 MHz. This does not imply voltage or thermal safety.",
-            "experimental ceiling comment"
-        )
-        backend = once(backend, '"frequency must be 500-1600 MHz"', '"experimental frequency must be 500-1450 MHz"', "experimental error range")
-        backend = once(backend, '[ "$target_mhz" -gt 1600 ]', '[ "$target_mhz" -gt 1450 ]', "experimental hard ceiling")
-        app_acl["description"] = "Grant access to Airoha SoC monitoring and gated experimental overclock controls"
-
-    # Serialize ACL deterministically; no web session receives raw /dev/mem access.
+        die("unexpected rpcd ACL structure")
+    if "/dev/mem" in acl_text or "file" in app_acl.get("read", {}) or "file" in app_acl.get("write", {}):
+        die("upstream ACL unexpectedly grants direct file access; review before use")
+    methods = app_acl.get("write", {}).get("ubus", {}).get("luci.airoha_npu", [])
+    if "setOverclock" not in methods:
+        die("upstream ACL does not expose the intended setOverclock ubus method")
+    app_acl["description"] = "Grant access to Airoha SoC status and cpufreq/PLL controls"
     acl_path.write_text(json.dumps(acl, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
 
-    # Accurate IRQ terminology on both branch variants.
-    js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / WDT IRQ lines')", "frontend IRQ label")
-    js = once(js, "(st.npu_cores||0)+' cores'", "(st.npu_wdt_irq_lines||0)+' IRQ lines'", "frontend IRQ value")
+    backend = once(
+        backend,
+        '\tif [ "${actual:-0}" -eq 0 ]; then\n'
+        '\t\tpll_restore\n'
+        '\t\techo \'{"error":"could not read back the new frequency; registers restored"}\'\n'
+        '\t\treturn\n'
+        '\tfi\n',
+        '\tif [ "${actual:-0}" -eq 0 ]; then\n'
+        '\t\tpll_restore\n'
+        '\t\techo \'{"error":"could not read back the new frequency; registers restored"}\'\n'
+        '\t\treturn\n'
+        '\tfi\n'
+        '\tif [ "$actual" -ne "$target_mhz" ]; then\n'
+        '\t\tpll_restore\n'
+        '\t\techo \'{"error":"PLL readback did not match requested frequency; registers restored"}\'\n'
+        '\t\treturn\n'
+        '\tfi\n',
+        "exact PLL frequency readback"
+    )
 
-    if mode == "experimental":
-        js = once(js, "'max':'1600'", "'max':'1450'", "experimental UI maximum")
-        js = once(js, "f<500||f>1600", "f<500||f>1450", "experimental UI validation")
-        js = once(js, "'value':'1400'", "'value':'1200'", "experimental UI safe default")
-        js = once(js, "if(f>1400&&!confirm(_('Frequencies above 1400 MHz may be unstable. Continue?'))) return;",
-                  "if(f>1200&&!confirm(_('Frequencies above 1200 MHz exceed the stock AN7581 OPP ceiling. Continue with this experiment?'))) return;",
-                  "experimental UI confirmation threshold")
-        js = once(js, "_('Frequency must be 500-1600 MHz')", "_('Experimental frequency must be 500-1450 MHz')", "experimental UI range warning")
-        js = once(
-            js,
-            "_('Direct PLL programming. Governor locked to performance. Stock max: 1200 MHz. Tested stable up to 1500 MHz.')",
-            "_('EXPERIMENTAL: direct PLL writes; no voltage/AVS control. Disabled by default. Enable only with /etc/airoha-npu-overclock.enabled. Instability may hang the router.')",
-            "experimental UI safety warning"
-        )
-    else:
-        # A stable build must not contain a hidden PLL register fallback.
-        if "callSetOverclock" in js or "renderOcControls" in js or "setOverclock" in backend:
-            die("stable output still exposes an overclock path")
+    # Frontend uses the backend-reported bounds, but independently clamp the
+    # displayed maximum to 1500 MHz so a future config/env change cannot
+    # accidentally expose a larger UI range.
+    js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || 1450, 1450);", "frontend PLL maximum")
+    js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / WDT IRQ lines')", "frontend NPU metric label")
+    js = once(js, "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)",
+                 "_('%s | %s | %d WDT IRQ lines').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_wdt_irq_lines||0)",
+                 "frontend NPU metric value")
 
-    # Counter-rate reporting. GDM/CDM registers are 32-bit cumulative counters.
-    # A high-to-low transition is accepted as wrap only near the 32-bit boundary;
-    # other decreases are treated as driver reset and the rate is suppressed.
+    # Compute per-second rates from cumulative 32-bit hardware packet counters.
+    # A high-to-low transition close to the 32-bit boundary is treated as wrap;
+    # other decreases indicate reset/reload and suppress that sample's rate.
     rate_helpers = r'''
 function counterRate(current, previous, elapsedMs) {
 	if (elapsedMs <= 0) return null;
-	var c = Number(current), p = Number(previous);
-	if (!isFinite(c) || !isFinite(p)) return null;
-	var delta;
+	var cv = Number(current), pv = Number(previous);
+	if (!isFinite(cv) || !isFinite(pv)) return null;
+	var c = cv >>> 0, p = pv >>> 0, delta;
 	if (c >= p) delta = c - p;
 	else if (p >= 0xF0000000 && c <= 0x0FFFFFFF)
 		delta = (0x100000000 - p) + c;
@@ -218,38 +180,44 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
 	return result;
 }
 '''
-    js = once(js, "\nfunction calcTotalMem(regions) {", "\n" + rate_helpers + "\nfunction calcTotalMem(regions) {", "counter-rate helper insertion")
+    js = once(js, "\n/* ── Frame Engine Diagram (NPU, PPE flows, PSE queues) ── */",
+              "\n" + rate_helpers + "\n/* ── Frame Engine Diagram (NPU, PPE flows, PSE queues) ── */",
+              "rate helper insertion")
     js = once(js, "function renderFeDiagram(fe, st) {", "function renderFeDiagram(fe, st, rates) {", "Frame Engine rate argument")
 
-    gdm_start = js.find("function gdmCard(")
+    gdm_start = js.find("\tfunction gdmCard(")
     gdm_end = js.find("\n\t// Helper: CDM offload bar", gdm_start)
     if gdm_start < 0 or gdm_end < 0:
-        die("GDM card block not found")
+        die("upstream GDM card function not found")
     gdm = js[gdm_start:gdm_end]
-    gdm = once(gdm, "\t\tvar active = d.tx > 0 || d.rx > 0;\n", "\t\tvar active = d.tx > 0 || d.rx > 0;\n\t\tvar r = rates && rates[key] || {};\n", "GDM rate values")
+    gdm = once(gdm, "\t\tvar d = fe[key] || {};\n",
+               "\t\tvar d = fe[key] || {};\n\t\tvar r = rates && rates[key] || {};\n",
+               "GDM rate source")
     gdm = once(
         gdm,
-        "E('span', { 'class': 'soc-muted' }, 'RX'), E('span', { 'class': 'soc-text', 'style': 'text-align:right' }, fmtK(d.rx))",
-        "E('span', { 'class': 'soc-muted' }, 'RX'), E('span', { 'class': 'soc-text', 'style': 'text-align:right' }, fmtK(d.rx)),\n"
-        "\t\t\t\tE('span', { 'class': 'soc-muted' }, 'TX/s'), E('span', { 'class': 'soc-text', 'style': 'text-align:right' }, fmtRate(r.tx)),\n"
-        "\t\t\t\tE('span', { 'class': 'soc-muted' }, 'RX/s'), E('span', { 'class': 'soc-text', 'style': 'text-align:right' }, fmtRate(r.rx))",
+        "E('span', { 'class': 'airoha-npu-muted' }, _('RX')), E('span', { 'class': 'airoha-npu-text', 'style': 'text-align:right' }, fmtK(d.rx))",
+        "E('span', { 'class': 'airoha-npu-muted' }, _('RX')), E('span', { 'class': 'airoha-npu-text', 'style': 'text-align:right' }, fmtK(d.rx)),\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, _('TX/s')), E('span', { 'class': 'airoha-npu-text', 'style': 'text-align:right' }, fmtRate(r.tx)),\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, _('RX/s')), E('span', { 'class': 'airoha-npu-text', 'style': 'text-align:right' }, fmtRate(r.rx))",
         "GDM rate display"
     )
     js = js[:gdm_start] + gdm + js[gdm_end:]
 
-    cdm_start = js.find("function cdmCard(")
-    cdm_end = js.find("\n\t// NPU indicator", cdm_start)
+    cdm_start = js.find("\tfunction cdmCard(")
+    cdm_end = js.find("\n\t// CDM4 / WDMA ring.", cdm_start)
     if cdm_start < 0 or cdm_end < 0:
-        die("CDM card block not found")
+        die("upstream CDM card function not found")
     cdm = js[cdm_start:cdm_end]
-    cdm = once(cdm, "\t\tvar d = fe[key] || {};\n", "\t\tvar d = fe[key] || {};\n\t\tvar r = rates && rates[key] || {};\n", "CDM rate values")
+    cdm = once(cdm, "\t\tvar d = fe[key] || {};\n",
+               "\t\tvar d = fe[key] || {};\n\t\tvar r = rates && rates[key] || {};\n",
+               "CDM rate source")
     cdm = once(
         cdm,
         "\t\t\t])\n\t\t]);\n\t}",
         "\t\t\t]),\n"
-        "\t\t\tE('div', { 'style': 'display:flex;justify-content:space-between;font-size:11px;margin-top:5px' }, [\n"
-        "\t\t\t\tE('span', { 'class': 'soc-muted' }, _('CPU/s: ') + fmtRate(r.rx_cpu)),\n"
-        "\t\t\t\tE('span', { 'class': 'soc-muted' }, _('HWF/s: ') + fmtRate(r.rx_hwf))\n"
+        "\t\t\tE('div', { 'style': 'display:flex;justify-content:space-between;gap:6px;font-size:11px;margin-top:5px' }, [\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, _('CPU/s: %s').format(fmtRate(r.rx_cpu))),\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, _('HWF/s: %s').format(fmtRate(r.rx_hwf)))\n"
         "\t\t\t])\n"
         "\t\t]);\n\t}",
         "CDM rate display"
@@ -259,58 +227,47 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
     ppe_start = js.find("\t// PPE engines with flow count")
     ppe_end = js.find("\n\t// PSE buffer", ppe_start)
     if ppe_start < 0 or ppe_end < 0:
-        die("PPE card block not found")
+        die("upstream PPE card block not found")
     ppe = js[ppe_start:ppe_end]
-    ppe = once(ppe, "\tvar ppeCard =", "\tvar ppeRate = rates && rates.ppe || {};\n\tvar ppeCard =", "PPE gauge rate values")
+    ppe = once(ppe, "\tvar ppeCard =",
+               "\tvar ppeRate = rates && rates.ppe || {};\n\tvar ppeCard =",
+               "PPE occupancy rate source")
     ppe = once(
         ppe,
-        "\t\t])\n\t]);",
-        "\t\t]),\n"
-        "\t\tE('div', { 'class': 'soc-muted', 'style': 'font-size:11px;margin-top:6px' }, _('Bound Δ/s: ') + fmtSignedRate(ppeRate.bound) + ' | ' + _('Total Δ/s: ') + fmtSignedRate(ppeRate.total))\n"
+        "\n\t\t])\n\t]);",
+        "\n\t\t]),\n"
+        "\t\tE('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px;margin-top:6px' }, _('Bound Δ/s: %s | Total Δ/s: %s').format(fmtSignedRate(ppeRate.bound), fmtSignedRate(ppeRate.total)))\n"
         "\t]);",
-        "PPE occupancy rate display"
+        "PPE occupancy delta display"
     )
     js = js[:ppe_start] + ppe + js[ppe_end:]
 
-    # Optional debugfs sources must fail independently, not blank the entire view.
-    loader = '''
-function loadStatusData() {
-	return Promise.all([
-		L.resolveDefault(callNpuStatus(), {}),
-		L.resolveDefault(callPpeEntries(), {}),
-		L.resolveDefault(callFrameEngine(), {})
-	]);
-}
-
-'''
-    js = once(js, "/* ── Main View ── */", loader + "/* ── Main View ── */", "resilient data loader")
-    js = once(js, "\t\treturn Promise.all([ callNpuStatus(), callPpeEntries(), callFrameEngine() ]);", "\t\treturn loadStatusData();", "initial resilient load")
+    # Keep a previous sample for the 5-second poll. The first rendered view
+    # intentionally has no rate until a second sample has been collected.
     js = once(
         js,
-        "\t\tvar tempDisplay = cpuTemp > 0 ? (cpuTemp + ' °C') : 'N/A';\n",
-        "\t\tvar tempDisplay = cpuTemp > 0 ? (cpuTemp + ' °C') : 'N/A';\n\t\tvar lastCounterSample = { fe: fe, st: st, time: Date.now() };\n",
-        "initial sample state"
+        "\t\tvar memR = Array.isArray(st.memory_regions) ? st.memory_regions : [];\n",
+        "\t\tvar memR = Array.isArray(st.memory_regions) ? st.memory_regions : [];\n"
+        "\t\tvar lastCounterSample = { fe: fe, st: st, time: Date.now() };\n",
+        "initial counter sample"
     )
-    if js.count("renderFeDiagram(fe, st)") != 2:
-        die("initial/poll Frame Engine render call layout changed")
-    js = js.replace("renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, null)", 1)
-    js = once(
-        js,
-        "\t\t\treturn Promise.all([ callNpuStatus(), callPpeEntries(), callFrameEngine() ]).then(L.bind(function(d) {",
-        "\t\t\treturn loadStatusData().then(L.bind(function(d) {",
-        "poll resilient load"
-    )
-    js = once(
-        js,
-        "\t\t\t\tvar freqSrc = st.cpu_freq_source || 'cpufreq';\n",
+    poll_start = js.find("\t\tpoll.add(L.bind(function()")
+    poll_end = js.find("\n\t\t},this), 5);", poll_start)
+    if poll_start < 0 or poll_end < 0:
+        die("upstream poll block not found")
+    poll = js[poll_start:poll_end]
+    poll = once(
+        poll,
+        "\t\t\t\tvar entries = Array.isArray(ppe.entries)?ppe.entries:[];\n",
+        "\t\t\t\tvar entries = Array.isArray(ppe.entries)?ppe.entries:[];\n"
         "\t\t\t\tvar now = Date.now();\n"
         "\t\t\t\tvar rates = lastCounterSample ? buildFeRates(fe, lastCounterSample.fe, st, lastCounterSample.st, now - lastCounterSample.time) : null;\n"
         "\t\t\t\tlastCounterSample = { fe: fe, st: st, time: now };\n",
         "poll counter sample"
     )
-    js = once(js, "renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, rates)", "poll Frame Engine render")
+    poll = once(poll, "renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, rates)", "poll rate-aware Frame Engine render")
+    js = js[:poll_start] + poll + js[poll_end:]
 
-    js_path.write_text(js, encoding="utf-8")
     if mode == "experimental":
         backend = once(
             backend,
@@ -319,11 +276,12 @@ function loadStatusData() {
             "experimental opt-in gate"
         )
     backend_path.write_text(backend, encoding="utf-8")
-    print("[OK] applied " + mode + " dashboard hardening to " + str(package))
+    js_path.write_text(js, encoding="utf-8")
+    print("[OK] applied XG-040G-MD 500-1400 MHz PLL and telemetry policy to " + str(package))
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("stable", "experimental"), required=True)
+    parser.add_argument("--mode", choices=("stable", "experimental"), default="experimental")
     parser.add_argument("--package", type=Path, required=True)
     args = parser.parse_args()
     patch(args.package.resolve(), args.mode)
