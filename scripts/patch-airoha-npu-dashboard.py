@@ -38,9 +38,16 @@ def patch(package):
         die("dashboard policy patch already applied")
     if "PKG_VERSION:=1.3.0" not in makefile:
         die("expected luci-app-airoha-npu v1.3.0; update upstream lock and review the patcher")
+    # Require the latest upstream v1.3.0 resilience fixes; do not regress them.
+    if "devmem_dec() {" not in backend:
+        die("upstream Frame Engine safe-read fallback is missing; update the NPU source pin")
+    if "tr -d '\\001-\\037'" not in backend:
+        die("upstream JSON control-character escaping fix is missing; update the NPU source pin")
+    if "a-zA-Z0-9" not in backend:
+        die("upstream NPU firmware version parser fix is missing; update the NPU source pin")
 
     # Pin the product's direct PLL register policy. Do not permit an rpcd
-    # environment override to raise the ceiling above 1500 MHz.
+    # environment override to raise the ceiling above 1400 MHz.
     backend = sub_once(
         backend,
         r'(?m)^:.*AIROHA_OC_MAX_MHZ.*1600.*$',
@@ -116,7 +123,7 @@ def patch(package):
     )
 
     # Frontend uses the backend-reported bounds, but independently clamp the
-    # displayed maximum to 1500 MHz so a future config/env change cannot
+    # displayed maximum to 1400 MHz so a future config/env change cannot
     # accidentally expose a larger UI range.
     js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || 1400, 1400);", "frontend PLL maximum")
     js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / WDT IRQ lines')", "frontend NPU metric label")
