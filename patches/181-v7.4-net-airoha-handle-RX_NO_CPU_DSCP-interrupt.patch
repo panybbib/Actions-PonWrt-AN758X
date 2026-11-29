@@ -1,4 +1,4 @@
-From 9d3e9b3d4c0b4baf8d3f9e2c6f1a7b8c9d0e1f23 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Vitaliy Sochnev <sochnev.v.74@gmail.com>
 Date: Tue, 1 Sep 2026 19:32:53 +0100
 Subject: [PATCH] net: airoha: handle RX_NO_CPU_DSCP interrupt, not just RX_DONE
@@ -22,7 +22,7 @@ Signed-off-by: Vitaliy Sochnev <sochnev.v.74@gmail.com>
 ---
  drivers/net/ethernet/airoha/airoha_eth.c   | 17 ++++++++++++-----
  drivers/net/ethernet/airoha/airoha_regs.h  |  2 ++
- 2 files changed, 14 insertions(+), 5 deletions(-)
+ 2 files changed, 12 insertions(+), 5 deletions(-)
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
