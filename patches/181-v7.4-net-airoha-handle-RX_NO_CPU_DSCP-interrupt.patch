@@ -11,8 +11,8 @@ Treat NO_CPU_DSCP as an RX completion notification for NAPI scheduling,
 and re-enable it when the poll completes.
 
 This is the v3 1/2 fix from the Airoha RX-ring series, adapted to the
-6.18 OpenWrt patch stack. The separate RX hardware-completion recovery
-work item is intentionally not included.
+6.18 OpenWrt patch stack. The separate RX hardware-stall recovery work
+item is intentionally not included.
 
 Fixes: 23290c7bc190 ("net: airoha: Introduce Airoha NPU support")
 Link: https://github.com/openwrt/openwrt/issues/24715
@@ -20,34 +20,36 @@ Link: https://lore-kernel.gnuweeb.org/lkml/cover.1788286284.git.sochnev.v.74@gma
 Acked-by: Lorenzo Bianconi <lorenzo@kernel.org>
 Signed-off-by: Vitaliy Sochnev <sochnev.v.74@gmail.com>
 ---
- drivers/net/ethernet/airoha/airoha_eth.c   | 17 ++++++++++++-----
- drivers/net/ethernet/airoha/airoha_regs.h  |  2 ++
- 2 files changed, 12 insertions(+), 5 deletions(-)
+ drivers/net/ethernet/airoha/airoha_eth.c  | 10 +++++++---
+ drivers/net/ethernet/airoha/airoha_regs.h |  2 ++
+ 2 files changed, 9 insertions(+), 3 deletions(-)
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -784,13 +784,16 @@ static int airoha_qdma_rx_napi_poll(struct napi_struct *napi, int budget)
+@@ -731,13 +731,16 @@ static int airoha_qdma_rx_napi_poll(struct napi_struct *napi, int budget)
+ 	if (done < budget && napi_complete(napi)) {
+ 		struct airoha_qdma *qdma = q->qdma;
  		int i, qid = q - &qdma->q_rx[0];
  		int intr_reg = qid < RX_DONE_HIGH_OFFSET ? QDMA_INT_REG_IDX1
  							 : QDMA_INT_REG_IDX2;
 +		u32 irq_id = qid % RX_DONE_HIGH_OFFSET;
 +		u32 intr_mask = BIT(irq_id) |
 +				BIT(irq_id + RX_NO_CPU_DSCP_LOW_OFFSET);
-
+ 
  		for (i = 0; i < ARRAY_SIZE(qdma->irq_banks); i++) {
  			if (!(BIT(qid) & RX_IRQ_BANK_PIN_MASK(i)))
  				continue;
-
+ 
  			airoha_qdma_irq_enable(&qdma->irq_banks[i], intr_reg,
 -					       BIT(qid % RX_DONE_HIGH_OFFSET));
 +					       intr_mask);
  		}
  	}
-
-@@ -1468,16 +1471,19 @@ static irqreturn_t airoha_irq_handler(int irq, void *dev_instance)
+ 
+@@ -1278,16 +1281,19 @@ static irqreturn_t airoha_irq_handler(int irq, void *dev_instance)
  	if (!test_bit(DEV_STATE_INITIALIZED, &qdma->eth->state))
  		return IRQ_NONE;
-
+ 
 -	rx_intr1 = intr[1] & RX_DONE_LOW_INT_MASK;
 +	rx_intr1 = intr[1] & (RX_DONE_LOW_INT_MASK | RX_NO_CPU_DSCP_LOW_INT_MASK);
  	if (rx_intr1) {
@@ -56,7 +58,7 @@ Signed-off-by: Vitaliy Sochnev <sochnev.v.74@gmail.com>
 +		rx_intr_mask |= (rx_intr1 & RX_DONE_LOW_INT_MASK) |
 +				RX_NO_CPU_DSCP_INT_RX1_MASK(rx_intr1);
  	}
-
+ 
 -	rx_intr2 = intr[2] & RX_DONE_HIGH_INT_MASK;
 +	rx_intr2 = intr[2] & (RX_DONE_HIGH_INT_MASK | RX_NO_CPU_DSCP_HIGH_INT_MASK);
  	if (rx_intr2) {
@@ -66,16 +68,16 @@ Signed-off-by: Vitaliy Sochnev <sochnev.v.74@gmail.com>
 +				 RX_DONE_HIGH_OFFSET) |
 +				(rx_intr2 & RX_NO_CPU_DSCP_HIGH_INT_MASK);
  	}
-
+ 
  	for (i = 0; rx_intr_mask && i < ARRAY_SIZE(qdma->q_rx); i++) {
 --- a/drivers/net/ethernet/airoha/airoha_regs.h
 +++ b/drivers/net/ethernet/airoha/airoha_regs.h
-@@ -549,6 +549,8 @@
+@@ -562,6 +562,8 @@
  #define INT_RX1_MASK(_n)							\
  	((((_n) << RX_NO_CPU_DSCP_LOW_OFFSET) & RX_NO_CPU_DSCP_LOW_INT_MASK) |	\
  	 (RX_DONE_LOW_INT_MASK & (_n)))
 +#define RX_NO_CPU_DSCP_INT_RX1_MASK(_n)					\
 +	(((_n) & RX_NO_CPU_DSCP_LOW_INT_MASK) >> RX_NO_CPU_DSCP_LOW_OFFSET)
-
+ 
  /* QDMA_CSR_INT_ENABLE3 */
  #define RX31_NO_CPU_DSCP_INT_MASK	BIT(31)
