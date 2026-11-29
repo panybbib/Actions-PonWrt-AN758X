@@ -287,7 +287,9 @@ function loadStatusData() {
         "\t\tvar tempDisplay = cpuTemp > 0 ? (cpuTemp + ' °C') : 'N/A';\n\t\tvar lastCounterSample = { fe: fe, st: st, time: Date.now() };\n",
         "initial sample state"
     )
-    js = once(js, "renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, null)", "initial Frame Engine render")
+    if js.count("renderFeDiagram(fe, st)") != 2:
+        die("initial/poll Frame Engine render call layout changed")
+    js = js.replace("renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, null)", 1)
     js = once(
         js,
         "\t\t\treturn Promise.all([ callNpuStatus(), callPpeEntries(), callFrameEngine() ]).then(L.bind(function(d) {",
