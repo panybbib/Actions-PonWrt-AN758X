@@ -146,6 +146,10 @@ def patch(package, mode):
     if mode == "experimental":
         js = once(js, "'max':'1600'", "'max':'1450'", "experimental UI maximum")
         js = once(js, "f<500||f>1600", "f<500||f>1450", "experimental UI validation")
+        js = once(js, "'value':'1400'", "'value':'1200'", "experimental UI safe default")
+        js = once(js, "if(f>1400&&!confirm(_('Frequencies above 1400 MHz may be unstable. Continue?'))) return;",
+                  "if(f>1200&&!confirm(_('Frequencies above 1200 MHz exceed the stock AN7581 OPP ceiling. Continue with this experiment?'))) return;",
+                  "experimental UI confirmation threshold")
         js = once(js, "_('Frequency must be 500-1600 MHz')", "_('Experimental frequency must be 500-1450 MHz')", "experimental UI range warning")
         js = once(
             js,
