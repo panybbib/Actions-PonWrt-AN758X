@@ -311,6 +311,13 @@ function loadStatusData() {
     js = once(js, "renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, rates)", "poll Frame Engine render")
 
     js_path.write_text(js, encoding="utf-8")
+    if mode == "experimental":
+        backend = once(
+            backend,
+            "set_overclock() {\\n",
+            "set_overclock() {\\n\\t[ -f /etc/airoha-npu-overclock.enabled ] || { echo '{\\\"error\\\":\\\"overclock is disabled; create /etc/airoha-npu-overclock.enabled to opt in\\\"}'; return; }\\n",
+            "experimental opt-in gate"
+        )
     backend_path.write_text(backend, encoding="utf-8")
     print("[OK] applied " + mode + " dashboard hardening to " + str(package))
 
