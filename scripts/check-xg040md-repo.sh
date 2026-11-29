@@ -19,6 +19,9 @@ grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode experimental' diy-part1.sh || { echo "::error::diy-part1.sh must apply the experimental NPU dashboard patch"; exit 1; }
 grep -Fxq 'AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667' upstream.lock || { echo "::error::experimental branch must track upstream v1.3.0"; exit 1; }
 grep -Fq 'devmem_dec() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the upstream Frame Engine safe-read fix"; exit 1; }
+grep -Fq 'LUCI_NAME:=luci-app-airoha-npu' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require explicit feed package naming"; exit 1; }
+grep -Fq '*cpu-die*|*cpu_die*' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require CPU-die temperature selection"; exit 1; }
+grep -Fq '/lib/firmware/airoha/en7581_npu_rv32.bin' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the driver firmware fallback"; exit 1; }
 grep -Fq "tr -d" scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require JSON control-character escaping"; exit 1; }
 grep -Fq 'a-zA-Z0-9' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the expanded firmware-version parser"; exit 1; }
 grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }

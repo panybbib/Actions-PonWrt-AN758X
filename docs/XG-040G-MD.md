@@ -35,6 +35,8 @@ The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as
 
 `luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
 
+The dashboard package is pinned to upstream commit `078003a6eba2bd26e0eb042395000eeba214a667` (v1.3.0 package line). Its follow-up fixes include explicit feed package naming, CPU-die-first temperature selection, the driver-requested NPU firmware fallback path, and a `devmem_dec()` fallback that keeps Frame Engine telemetry JSON valid when register reads fail. The build-time XG-040G-MD patch retains the 500–1450 MHz ceiling and the absent-by-default `/etc/airoha-npu-overclock.enabled` gate; this remains an experimental software limit, not a validated operating point.
+
 ## RX path reliability (Linux 6.18)
 
 The pinned PonWrt snapshot already includes `182-v7.4-net-airoha-grow-the-small-RX-rings.patch`, from upstream commit [`e84b89f17a12`](https://github.com/torvalds/linux/commit/e84b89f17a12a7cfc526eb1c18ac02e8777e18c9). It raises the fallback RX ring size from 16 to 32 descriptors and assigns 128 descriptors to shared VIP/control ring 4 (alongside rings 2, 11 and 15). Ring 4 receives bursty control traffic including BOOTP, PPPoE discovery and PPP negotiation. The commit explains that a 16-entry ring could leave hardware completion state outside the sequential consumer's reachable range during PPPoE negotiation.

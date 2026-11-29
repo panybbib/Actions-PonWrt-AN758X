@@ -45,6 +45,12 @@ def patch(package, mode):
         die("upstream JSON control-character escaping fix is missing; update the NPU source pin")
     if "a-zA-Z0-9" not in backend:
         die("upstream NPU firmware version parser fix is missing; update the NPU source pin")
+    if "LUCI_NAME:=luci-app-airoha-npu" not in makefile:
+        die("upstream feed package-name fix is missing; update the NPU source pin")
+    if "*cpu-die*|*cpu_die*" not in backend:
+        die("upstream CPU-die temperature-selection fix is missing; update the NPU source pin")
+    if "/lib/firmware/airoha/en7581_npu_rv32.bin" not in backend:
+        die("upstream driver firmware fallback path is missing; update the NPU source pin")
 
     # Pin the product's direct PLL register policy. Do not permit an rpcd
     # environment override to raise the ceiling above 1450 MHz.
