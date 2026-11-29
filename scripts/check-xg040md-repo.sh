@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+required_files=(
+".github/workflows/build-ponwrt.yml"
+".github/workflows/verify-xg040md.yml"
+"configs/nokia_xg-040g-md-ubi.config"
+"diy-part1.sh" "diy-part2.sh"
+"scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py"
+"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh"
+"upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md"
+)
+for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
+[ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
+bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
+python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec")'
+sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh
+grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
+grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
+grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
+grep -Fxq 'AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.0 source"; exit 1; }
+grep -Fq 'devmem_dec() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the upstream Frame Engine safe-read fix"; exit 1; }
+grep -Fq "tr -d" scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require JSON control-character escaping"; exit 1; }
+grep -Fq 'a-zA-Z0-9' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the expanded firmware-version parser"; exit 1; }
+grep -Fq 'AIROHA_OC_MAX_MHZ=1400' scripts/patch-airoha-npu-dashboard.py || { echo "::error::AN7581 PLL policy ceiling must be 1400 MHz"; exit 1; }
+grep -Fq 'CONFIG_BUSYBOX_CONFIG_DEVMEM=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::BusyBox devmem is required for Frame Engine/PLL register access"; exit 1; }
+grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }
+! grep -q '^CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Do not use unsupported top-level CONFIG_KERNEL_NET_AIROHA_FLOW_STATS"; exit 1; }
+! grep -q "DIY_P3_SH" .github/workflows/build-ponwrt.yml
+! grep -q "QiuSimons/luci-app-dae" diy-part1.sh
+! grep -q "QiuSimons/luci-app-honk" diy-part1.sh
+! grep -q "vernesong/OpenClash" diy-part1.sh
+! grep -q "CONFIG_CRYPTO_DEV_EIP93=m" .github/workflows/build-ponwrt.yml
+[ ! -e patches/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch ] || { echo "::error::Do not carry the withdrawn RX_NO_CPU_DSCP interrupt patch"; exit 1; }
+grep -Fq 'e84b89f17a12a7cfc526eb1c18ac02e8777e18c9' diy-part1.sh || { echo "::error::diy-part1.sh must pin the reviewed RX ring-size patch"; exit 1; }
+! grep -q 'AIROHA_RX_PATCH' diy-part1.sh || { echo "::error::Do not inject the withdrawn RX_NO_CPU_DSCP interrupt patch"; exit 1; }
+grep -Fq 'rm -f "$AIROHA_PATCH_DIR/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"' diy-part1.sh || { echo "::error::diy-part1.sh must clean a stale withdrawn RX patch from reused build workdirs"; exit 1; }
+echo "[OK] XG-040G-MD repository checks passed."

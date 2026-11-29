@@ -1,37 +1,36 @@
-# ZtbWrt CI — Airoha AN758x PON 云编译
-> 固件免费开源分享。如果帮你省了事、省了心，欢迎扫码支持一下 ☕ —— 您的每一份心意，都是本ID继续编译、持续更新的动力
->
-> <img src="docs/donate.png" alt="赞赏码" width="240"/>
+# XG-040G-MD PPWrt custom build
 
----
-基于 P3TERX `Actions-OpenWrt` 模板重构，源码指向 [pbs05/ponwrt](https://github.com/pbs05/ponwrt)（默认分支 `master`），
-## 支持的机型
+Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 
-| SoC | profile |
-|-----|---------|
-| AN7581 | `fiberhome_hg5382a` `fiberhome_hg5585f-ct` `fiberhome_hg5585f-cu` `gemtek_xg2010g` `nokia_xg-040g-md-ubi` `nokia_xg-040g-tf-ubi` `unionman_ung00a` `znxt_zn504xg-d` `znxt_zn515xg-d` |
-| AN7583 | `nokia_xg-040g-mf` `nokia_xg-040g-mf-ubi` |
+| Item | Selection |
+|---|---|
+| Device | `nokia_xg-040g-md-ubi` |
+| SoC | AN7581 |
+| Flash target | UBI (identify exact NAND/ECC before migration) |
+| Source | `pbs05/ponwrt`, pinned in `upstream.lock` |
+| WAN | PPPoE-ready |
+| Network | IPv4 NAT / IPv6; nftables FullCone NAT support |
+| DNS | AdGuard Home |
+| Remote management | ZeroTier |
+| IPTV | `luci-app-iptv` + Simplified Chinese translation (ISP-specific VLAN/multicast configuration required) |
+| Proxy | None |
 
-## Release 5 个变体(强烈推荐 openclash，honk，dae，honk&dae2者一起，啥都不带的)
+The pinned AN7581 config selects `CONFIG_NET_AIROHA=y`, `CONFIG_NET_AIROHA_NPU=y` and the optional `CONFIG_NET_AIROHA_FLOW_STATS` diagnostic counters. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
 
-- openclash：https://github.com/vernesong/OpenClash
-- dae
-- honk： https://github.com/QiuSimons/luci-app-daeuniverse
-- 啥都不带版
+The LuCI NPU dashboard is pinned to upstream v1.3.0 with XG-040G-MD telemetry improvements. Stable firmware retains governor/cpufreq controls and the direct PLL module with a strict 500–1400 MHz range; this is a software input limit, not a stability or safety certification. The backend retains checked PLL writes and rollback, while rpcd ACL does not grant the LuCI session raw `/dev/mem` access. GDM/CDM sampled rates, PPE occupancy trends and accurate WDT IRQ-line labeling are also included. See [dashboard and PLL policy](docs/XG-040G-MD.md#luci-npu-dashboard-and-cpu-pll-policy).
 
-另荐nikki-concord插件（nikki类似后端采用rust改写的mihomo内核concord）：  
-https://github.com/Vialibrex/concord  
-https://github.com/user-7392/nikki-concord
+The Linux 6.18 Airoha RX path uses the upstream RX ring-sizing backport `182-v7.4-net-airoha-grow-the-small-RX-rings.patch` (commit `e84b89f17a12`): the default ring size increases from 16 to 32 descriptors and shared ring 4 increases to 128. This branch deliberately does not inject the separate `RX_NO_CPU_DSCP` interrupt patch: its author later asked to drop it after measurements showed it did not address the reproduced stall. See [the technical notes](docs/XG-040G-MD.md#rx-path-reliability-linux-618).
 
-注意，本hub编译的404大佬的honk自带v2ray的geoip/site库（/user/share/v2ray/），在honk启动时候加入变量引入使用。
+The IPTV LuCI application is included. It provides configuration UI, not a universal ISP profile: VLAN ID, bridge ports, DHCP/routes and IGMP behavior must be configured and tested for the actual provider.
 
+No unverified NAND patch or bootloader image is included. This branch does not overwrite BL2/FIP/U-Boot, MTD partitions, `ri` or `bosa` calibration data. Identify flash, back up the original device and verify recovery before first UBI migration.
 
-### AN7583 带硬解AES功能，AN7581带软解
+See [docs/XG-040G-MD.md](docs/XG-040G-MD.md).
 
-## ☕ 赞赏支持
+## Firmware retention
 
-固件为**免费开源**分享。如果您觉得好用，欢迎扫码支持一杯咖啡，让ZTB有动力持续维护、继续编译更新。
-
-<img src="docs/donate.png" alt="赞赏码" width="240"/>
-
-
+- Only the latest successful XG-040G-MD bare firmware Release is retained by the build workflow.
+- Older `ponwrt-*` firmware Releases are deleted after a replacement Release uploads successfully.
+- The `toolchain-cache` Release is retained because it contains build-cache data, not firmware.
+- Temporary firmware Actions artifacts expire after 2 days; old successful workflow runs are cleaned with a 1-day retention policy (minimum 1 run).
+- Git commit history is preserved for source traceability; no historical firmware binaries are committed to the source tree.

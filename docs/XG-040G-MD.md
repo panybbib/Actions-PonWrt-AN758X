@@ -1,0 +1,85 @@
+# XG-040G-MD / AN7581 custom build
+
+## Source and target
+The requested upstream `stable` branch does not exist in `pbs05/ponwrt` as of 2026-11-28; its branch listing exposes only `master`. This build therefore pins commit `f6977f2947eb355b106470354feae3d14868fbdd` from master in `upstream.lock`. This is reproducible, but not an official stable branch.
+
+Target: Nokia XG-040G-MD, AN7581, profile `nokia_xg-040g-md-ubi`, kernel config `target/linux/airoha/an7581/config-6.18`.
+
+## PON and Ethernet
+The profile keeps the EN7572 optical-front-end driver, PON frontend and xPON MAC drivers, PON userspace daemon/control tools, EN8811H 2.5GbE PHY driver/firmware, and the platform USB host-controller support. These are hardware-specific selections; do not replace them with another AN758x model's profile.
+
+## IPTV
+`CONFIG_PACKAGE_luci-app-iptv=y` is enabled in `configs/nokia_xg-040g-md-ubi.config` and is enforced by `scripts/check-xg040md-config.sh` after `make defconfig`. The profile also builds the IPTV Simplified Chinese translation (`luci-i18n-iptv-zh-cn`) and retains `kmod-nft-bridge` and `kmod-nf-conntrack-bridge` for bridge-family firewall/conntrack use cases.
+
+The LuCI application is a configuration interface; it does not know the ISP's IPTV VLAN ID, DHCP/route requirements, multicast upstream interface, or set-top-box LAN port automatically. After installation, configure the provider-specific VLAN/bridge topology in LuCI and verify:
+- the IPTV VLAN reaches the intended WAN/ONT port and STB-facing LAN port;
+- DHCP and routes are isolated from the ordinary Internet WAN as required by the ISP;
+- IGMP snooping/querier behavior matches the bridge topology;
+- routed multicast, if required, has a separately configured IGMP proxy (for example `igmpproxy`) and the correct upstream/downstream interfaces.
+
+No IGMP proxy or UDP-to-HTTP relay is forced into the base image: those are topology- and provider-dependent. The IPTV UI being present does not by itself mean multicast is routed or that an ISP service will work without configuration.
+
+## FullCone NAT
+
+The pinned PonWrt source already carries the nftables FullCone implementation: the `nft-fullcone` kernel package, nftables/libnftnl expression support, and the firewall4 integration patch. The XG-040G-MD profile now selects `kmod-nft-fullcone`, and the configuration checker requires it so `make defconfig` cannot silently drop the feature.
+
+The current nft-fullcone package description identifies UDP as the supported full-cone protocol; other protocols fall back to ordinary masquerading. The firewall4 integration patch defaults IPv4 FullCone on and IPv6 FullCone off. Keep IPv6 FullCone disabled unless there is a specific requirement.
+
+FullCone availability is not proof of PPE hardware acceleration. Test four combinations separately: FullCone off/on and software/hardware flow offload. During IPv4 PPPoE NAT tests, inspect nft rules, conntrack behavior, PPE counters, CPU load, packet loss and bidirectional throughput. If FullCone causes missed flows, instability or a throughput regression with PPE, disable FullCone or hardware offload according to the measured result rather than assuming both features compose correctly.
+
+## NPU/PPE
+
+The pinned AN7581 kernel fragment initially leaves `CONFIG_NET_AIROHA_FLOW_STATS` disabled. This is a native Linux Kconfig symbol, not an OpenWrt top-level `CONFIG_KERNEL_*` option in this source snapshot. `diy-part1.sh` therefore changes the single entry in `target/linux/airoha/an7581/config-6.18` to `CONFIG_NET_AIROHA_FLOW_STATS=y`; the build checker validates that kernel fragment directly after the DIY step. This enables flow-statistics instrumentation for NPU/PPE diagnosis; it is not proof that a flow is hardware-offloaded. Correlate the exposed counters with traffic tests and CPU load.
+
+The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as built-in kernel drivers. The workflow checks both. The image also includes the EN7581 NPU firmware.
+
+`luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
+
+## LuCI NPU dashboard and CPU PLL policy
+
+The build pins `luanmuc/luci-app-airoha-npu` to upstream v1.3.0 commit `ff9dd10b90f27ed8411b26e4e4f26b28024bad1e` and applies a small XG-040G-MD policy/telemetry patch after checkout. The upstream update improves PLL programming by checking register reads and writes, snapshotting the original values and restoring them on failed transitions. It also identifies the SoC before selecting the PLL register map. These improvements are retained rather than carrying forward the older v1.2.1 PLL writer.
+
+The stable image **retains** the LuCI CPU governor, cpufreq maximum-frequency and direct PLL overclock controls. The PLL backend has a non-overridable 500–1500 MHz range; the LuCI input is clamped to the same 1500 MHz ceiling. Frequencies above the upstream UI's 1400 MHz tested marker require an explicit confirmation. This is a software input limit, not a claim that 1500 MHz is safe or stable on this board. AN7581's stock DTS OPP table tops out at 1.2 GHz, and the direct PLL path has no voltage/AVS control: frequencies above stock operate without a corresponding voltage increase. Treat 1400–1500 MHz as experimental, use serial recovery, and validate cold boot, sustained CPU load, thermal behavior, PON registration/OMCI, PPPoE and concurrent PPE forwarding before relying on it.
+
+The rpcd ACL exposes only the required ubus methods and does not grant the LuCI session direct `/dev/mem` file access. Frame Engine register reads and PLL writes remain behind the root-owned rpcd helper. BusyBox `devmem` and kernel `/dev/mem` support are selected in the XG-040G-MD profile because the helper requires them; the ACL does not expose raw memory access to the web session.
+
+The dashboard labels the watchdog interrupt count as **WDT IRQ lines**, not NPU core count. GDM/CDM counters expose sampled packet rates using the five-second refresh interval. A likely 32-bit counter wrap is accounted for; a decrease outside the wrap boundary is treated as a reset and that sample's rate is suppressed. PPE Bound/Total are table-occupancy gauges, so their displayed deltas are occupancy trends, not packet throughput. The upstream v1.3.0 page already isolates optional debugfs/RPC failures so one unavailable source does not blank the complete page.
+
+These measurements help diagnose traffic paths but do not prove that a particular PPPoE/NAT flow is hardware-offloaded. Correlate rates with actual WAN-LAN traffic, kernel/PPE counters, CPU load and packet loss.
+
+## RX path reliability (Linux 6.18)
+
+The pinned PonWrt snapshot already includes `182-v7.4-net-airoha-grow-the-small-RX-rings.patch`, from upstream commit [`e84b89f17a12`](https://github.com/torvalds/linux/commit/e84b89f17a12a7cfc526eb1c18ac02e8777e18c9). It raises the fallback RX ring size from 16 to 32 descriptors and assigns 128 descriptors to shared VIP/control ring 4 (alongside rings 2, 11 and 15). Ring 4 receives bursty control traffic including BOOTP, PPPoE discovery and PPP negotiation. The commit explains that a 16-entry ring could leave hardware completion state outside the sequential consumer's reachable range during PPPoE negotiation.
+
+The ring expansion has a documented memory cost: 544 additional descriptors per QDMA instance, 1,088 total, approximately 2.1 MiB of RX buffers plus 34 KiB of coherent descriptor memory. The upstream commit reports 508 forced reconnects over 20 hours without recurrence on a Nokia XG-040G-MF. That is useful evidence for the shared driver change, but it is not a test of this XG-040G-MD / AN7581 target and must not be represented as such.
+
+This branch deliberately does **not** carry or inject the separate `RX_NO_CPU_DSCP` interrupt-to-NAPI patch (the proposed v3 1/2). In a follow-up dated 2026-09-11, the patch author explicitly asked to drop it: instrumented runs recorded zero `NO_CPU_DSCP` events, the RX queue never reached zero posted descriptors, and images with and without the interrupt patch stalled identically. The reproduced failure was instead attributed to undersized RX rings and addressed by the ring-sizing patch above. See the [author's follow-up in the series discussion](https://lore-kernel.gnuweeb.org/all/20260906080249.944732-1-sochnev.v.74%40gmail.com/T/).
+
+The separate whole-QDMA hardware-completion-stall recovery work item is also excluded. It pauses RX DMA for the entire QDMA instance and was not part of the accepted ring-size fix. Do not add either experimental recovery change without a new reproducer and measured justification.
+
+The source patch and upstream testing do not establish XG-040G-MD hardware stability. After building and booting on the actual device, test PPPoE discovery/LCP/IPCP/CHAP, DHCP renewal, IPv6 DHCPv6, link flap, repeated reconnects, RX drop/error counters and long-duration bidirectional traffic.
+## Reference-porting decisions
+The reference `bingoguo93/OpenWRT-CI-XG-040G-MD` confirms useful package choices such as `luci-app-iptv`, PON utilities, EN7581 NPU firmware, EN8811H firmware and USB host support; the current profile already contains the platform-specific PON/PHY/USB/NPU components, so they are not duplicated.
+
+The following reference changes are intentionally not copied without device-specific evidence:
+- removing or rewriting DTS interrupt declarations;
+- GPIO number sweeps or forced GPIO export/unexport at boot;
+- fixed 1.4 GHz overclocking, enlarged conntrack limits or unverified CPU/sysctl tuning;
+- EIP93 crypto offload or unrelated Wi-Fi/USB modem packages;
+- floating-branch package cloning and unpinned package-version replacement.
+
+These changes can affect boot, IRQ routing, thermal stability, memory pressure, package reproducibility or unrelated hardware. The forum URL supplied for this review (thread 8487964) returned an anti-bot/WAF page in the available retrieval path, so its post contents could not be independently verified; no patch is attributed to that thread.
+
+## Included services
+AdGuard Home core + LuCI, dnsmasq-full for DHCP, ZeroTier daemon + LuCI + TUN, and LuCI IPTV configuration. No proxy stack. DNS port 53 is not automatically reassigned on first boot; configure AdGuard Home and verify it before changing dnsmasq to DHCP-only. No ZeroTier ID or private credentials are embedded.
+
+## Flash safety
+Flash type is unknown. No SkyHigh/Fudan NAND patch and no BL2/FIP/U-Boot/MTD/ECC/OOB/ri/bosa modifications. Run `scripts/xg040md-flash-info.sh`, identify JEDEC/geometry/ECC/OOB, back up full original flash and device calibration data, and verify recovery before first UBI migration. Never reuse another device's `ri` or `bosa`.
+
+## Diagnostics
+The build installs:
+- `/usr/sbin/xg040md-runtime-check.sh`: read-only NPU/PPE, PHY, PPPoE and network diagnostics.
+- `/usr/sbin/xg040md-flash-info.sh`: read-only MTD/ECC/UBI identification.
+
+## Acceptance
+Use two 2.5GbE endpoints on opposite sides of the router. Test NAT baseline, software offload and hardware offload separately. Verify PPE counters during IPv4 PPPoE NAT and IPv6 forwarding; test both directions, single/multiple iperf3 streams, 24-hour stability, redial, WAN link flap, reboot and services-on load. For IPTV, separately test VLAN tagging, STB DHCP, unicast VOD, IGMP join/leave, channel switching, multicast loss and WAN route isolation. Record throughput, loss, CPU, PHY/PPE counters and temperature. Disable offload if unstable.

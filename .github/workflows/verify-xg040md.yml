@@ -1,0 +1,66 @@
+name: Verify XG-040G-MD customization
+on:
+  push:
+    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Shell syntax
+        run: |
+          set -Eeuo pipefail
+          bash -n diy-part1.sh diy-part2.sh
+          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
+          sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh
+      - name: YAML syntax
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml
+          python3 - <<'PY'
+          import yaml
+          for path in (".github/workflows/build-ponwrt.yml", ".github/workflows/verify-xg040md.yml"):
+              with open(path, encoding="utf-8") as f:
+                  yaml.compose(f)
+              print("[OK] YAML syntax:", path)
+          PY
+      - name: Repository and profile checks
+        run: |
+          set -Eeuo pipefail
+          bash scripts/check-xg040md-repo.sh
+          bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config
+
+      - name: Apply and validate the pinned NPU dashboard patch
+        env:
+          DASHBOARD_PATCH_MODE: stable
+        run: |
+          set -Eeuo pipefail
+          source ./upstream.lock
+          PKG_DIR="$RUNNER_TEMP/luci-app-airoha-npu"
+          git clone --no-checkout --filter=blob:none "$AIROHA_NPU_UI_REPO" "$PKG_DIR"
+          git -C "$PKG_DIR" fetch --depth=1 origin "$AIROHA_NPU_UI_COMMIT"
+          git -C "$PKG_DIR" checkout --detach FETCH_HEAD
+          python3 scripts/patch-airoha-npu-dashboard.py --mode "$DASHBOARD_PATCH_MODE" --package "$PKG_DIR"
+          sh -n "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          node --check "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          python3 -m json.tool "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json" >/dev/null
+          grep -Fq 'AIROHA_OC_MIN_MHZ=500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1400' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'setOverclock' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'case "$target_mhz" in' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'target_mhz % 25' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'target_mhz % 50' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'PLL readback did not match requested frequency' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'setOverclock' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1400, 1400);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'function counterRate(current, previous, elapsedMs)' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'function buildFeRates(' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'WDT IRQ lines' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          ! grep -q '/dev/mem' "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
