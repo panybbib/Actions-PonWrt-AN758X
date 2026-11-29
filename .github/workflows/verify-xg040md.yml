@@ -57,4 +57,6 @@ jobs:
           else
             grep -Fq '/etc/airoha-npu-overclock.enabled' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
             grep -Fq 'setOverclock' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            grep -Fq "'value':'1200'" "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            grep -Fq "if(f>1200" "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
           fi
