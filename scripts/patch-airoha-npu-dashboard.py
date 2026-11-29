@@ -57,6 +57,20 @@ def patch(package):
         "backend integer and range validation"
     )
 
+    backend = once(
+        backend,
+        '\t# Same split as cpu_freq_config_posdiv[] in ATF.\n\tif [ "$target_mhz" -lt 1000 ]; then',
+        '\t# Reject values the PCW/POSDIV register encoding cannot represent exactly.\n'
+        '\tif [ "$target_mhz" -lt 1000 ] && [ $((target_mhz % 25)) -ne 0 ]; then\n'
+        '\t\techo \'{"error":"below 1000 MHz, PLL frequencies must use 25 MHz steps"}\'; return\n'
+        '\tfi\n'
+        '\tif [ "$target_mhz" -ge 1000 ] && [ $((target_mhz % 50)) -ne 0 ]; then\n'
+        '\t\techo \'{"error":"1000 MHz and above, PLL frequencies must use 50 MHz steps"}\'; return\n'
+        '\tfi\n'
+        '\t# Same split as cpu_freq_config_posdiv[] in ATF.\n\tif [ "$target_mhz" -lt 1000 ]; then',
+        "PLL representable frequency steps"
+    )
+
     # The IRQ handler name is a watchdog IRQ label, not a count of NPU cores.
     if backend.count("npu_cores") != 3:
         die("unexpected upstream NPU metric layout")
@@ -80,6 +94,26 @@ def patch(package):
         die("upstream ACL does not expose the intended setOverclock ubus method")
     app_acl["description"] = "Grant access to Airoha SoC status and cpufreq/PLL controls"
     acl_path.write_text(json.dumps(acl, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+
+    backend = once(
+        backend,
+        '\tif [ "${actual:-0}" -eq 0 ]; then\n'
+        '\t\tpll_restore\n'
+        '\t\techo \'{"error":"could not read back the new frequency; registers restored"}\'\n'
+        '\t\treturn\n'
+        '\tfi\n',
+        '\tif [ "${actual:-0}" -eq 0 ]; then\n'
+        '\t\tpll_restore\n'
+        '\t\techo \'{"error":"could not read back the new frequency; registers restored"}\'\n'
+        '\t\treturn\n'
+        '\tfi\n'
+        '\tif [ "$actual" -ne "$target_mhz" ]; then\n'
+        '\t\tpll_restore\n'
+        '\t\techo \'{"error":"PLL readback did not match requested frequency; registers restored"}\'\n'
+        '\t\treturn\n'
+        '\tfi\n',
+        "exact PLL frequency readback"
+    )
 
     # Frontend uses the backend-reported bounds, but independently clamp the
     # displayed maximum to 1500 MHz so a future config/env change cannot
