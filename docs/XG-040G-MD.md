@@ -33,6 +33,40 @@ The pinned AN7581 kernel fragment initially leaves `CONFIG_NET_AIROHA_FLOW_STATS
 
 The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as built-in kernel drivers. The workflow checks both. The image also includes the EN7581 NPU firmware.
 
+### PPE bind-rate threshold
+
+The pinned PonWrt snapshot contains [Airoha patch 928](https://github.com/pbs05/ponwrt/blob/f6977f2947eb355b106470354feae3d14868fbdd/target/linux/airoha/patches-6.18/928-net-airoha-expose-PPE-bind-rate-threshold.patch), contributed by [1261685372 in PR #58](https://github.com/pbs05/ponwrt/pull/58). The PR explicitly records testing on Nokia XG-040G-MD / AN7581. It creates `/sys/kernel/debug/ppe/bind_rate`, reports L2B and L3 thresholds for each PPE instance, and writes both thresholds to every PPE. The driver default is `0x1e` (30 packets per second), not 30 consecutive packets.
+
+The MD image installs `/usr/sbin/xg040md-ppe-bind-rate.sh` for temporary, reversible runtime A/B tests:
+
+~~~sh
+# Read current L2B/L3 values (run after hardware flow offload is initialized)
+xg040md-ppe-bind-rate.sh show
+
+# L3-only experiment: leave L2B at baseline and test L3 at 10, 4, then 2 pps
+xg040md-ppe-bind-rate.sh set 30 10
+xg040md-ppe-bind-rate.sh set 30 4
+xg040md-ppe-bind-rate.sh set 30 2
+
+# Separate L2B-only experiment: leave L3 at baseline
+xg040md-ppe-bind-rate.sh set 10 30
+xg040md-ppe-bind-rate.sh set 4 30
+xg040md-ppe-bind-rate.sh set 2 30
+
+# Restore the driver default
+xg040md-ppe-bind-rate.sh default
+~~~
+
+Run one variable at a time, with identical traffic mixes and test duration. For routed PPPoE/NAT, focus on L3; for pure bridge forwarding, focus on L2B. Record the threshold, PPE bound/total occupancy, GDM/CDM packet rates, CPU/softirq, bidirectional throughput, latency, loss and connection churn. A lower threshold may accelerate offload of short-lived flows but can also consume FOE entries sooner; `2` is an experiment point, not a recommended permanent default. The helper does not edit UCI or boot scripts. Hardware-offload initialization or driver reinitialization can restore the driver's default, so re-read the register and reapply only after confirming the data path is active. The debugfs file may show zero before `flow_offloading_hw` has initialized the PPE.
+
+### Hardware LRO and fraglist GRO are different features
+
+The same pinned kernel source contains [Airoha hardware LRO patch 194](https://github.com/pbs05/ponwrt/blob/f6977f2947eb355b106470354feae3d14868fbdd/target/linux/airoha/patches-6.18/194-v7.2-net-airoha-add-LRO-offload-support.patch). It uses dedicated RX queues 24–31. LRO is configured per QDMA and is available only when that QDMA has a single user; the driver withdraws `NETIF_F_LRO` when multiple devices share the QDMA. The LRO queues also do not support scatter-gather. Therefore inspect the live feature state with `ethtool -k <wan-device>`; do not force-enable LRO in a boot script. The upstream performance comparison used a 10Gbps NIC (software GRO ~2.7 Gbps vs hardware LRO ~8.2 Gbps) and is not a throughput prediction for the XG-040G-MD.
+
+For multicast IPTV, keep the target-local [patch 980](https://github.com/pbs05/ponwrt/blob/f6977f2947eb355b106470354feae3d14868fbdd/target/linux/airoha/patches-6.18/980-revert-fraglist-gro-by-default.patch). It restores the upstream opt-in default for `NETIF_F_GRO_FRAGLIST` while leaving ordinary GRO available. The reason is a confirmed routed IPv4 multicast failure: fraglist GRO can coalesce same-flow UDP datagrams into an oversized GSO skb that `ipmr_prepare_xmit()` rejects before egress segmentation, increasing `FragFails` and breaking high-bitrate routed IPTV. This is tracked in [OpenWrt #25713](https://github.com/openwrt/openwrt/issues/25713) and related [#18214](https://github.com/openwrt/openwrt/issues/18214); it is a software multicast-path issue, not a PPE offload fix. Do not re-enable `rx-gro-list` globally as a generic speed tweak.
+
+The MD build step now fails early if patches 928, 930, 980 or 194 disappear from the pinned Airoha patch series. This prevents a future upstream-pin update from silently dropping the reviewed PPE controls, AN7581 table-layout fix, IPTV GRO safety default or LRO support.
+
 `luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
 
 ## LuCI NPU dashboard and CPU PLL policy
