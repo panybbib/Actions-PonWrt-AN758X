@@ -243,6 +243,7 @@ jobs:
           [ -f "$KCONF" ] || { echo "::error::Missing $KCONF"; exit 1; }
           grep -Fxq 'CONFIG_NET_AIROHA=y' "$KCONF" || { echo "::error::NET_AIROHA missing"; exit 1; }
           grep -Fxq 'CONFIG_NET_AIROHA_NPU=y' "$KCONF" || { echo "::error::NET_AIROHA_NPU missing"; exit 1; }
+          grep -Eq '^(CONFIG_NET_AIROHA_FLOW_STATS=y|# CONFIG_NET_AIROHA_FLOW_STATS is not set)$' "$KCONF" || { echo "::error::NET_AIROHA_FLOW_STATS Kconfig symbol not found in $KCONF"; exit 1; }
           grep -E '^CONFIG_(NET_AIROHA|NET_AIROHA_NPU)=' "$KCONF"
       # =========================================================
       # 3. dl 下载缓存
@@ -484,7 +485,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           cd "$BUILD_ROOT/openwrt"
-          bash "$GITHUB_WORKSPACE/scripts/check-xg040md-config.sh" .config
+          bash "$GITHUB_WORKSPACE/scripts/check-xg040md-config.sh" .config target/linux/airoha/an7581/config-6.18
 
       # =========================================================
       # 9.5 下载工具链源码 —— 必须在编工具链之前
