@@ -9,6 +9,21 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from PonWrt source root"
 
+# NET_AIROHA_FLOW_STATS is a native Linux Kconfig symbol. This source snapshot
+# does not expose a matching top-level KERNEL_NET_AIROHA_FLOW_STATS option,
+# so enable it in the target kernel fragment rather than the root OpenWrt .config.
+readonly AIROHA_KERNEL_CONFIG="$PWD/target/linux/airoha/an7581/config-6.18"
+[ -f "$AIROHA_KERNEL_CONFIG" ] || die "Missing AN7581 Linux kernel config fragment: $AIROHA_KERNEL_CONFIG"
+flow_stats_entries="$(awk '/^(CONFIG_NET_AIROHA_FLOW_STATS=.*|# CONFIG_NET_AIROHA_FLOW_STATS is not set)$/ { n++ } END { print n+0 }' "$AIROHA_KERNEL_CONFIG")"
+[ "$flow_stats_entries" -eq 1 ] || die "Expected exactly one NET_AIROHA_FLOW_STATS entry in $AIROHA_KERNEL_CONFIG; found $flow_stats_entries"
+if grep -Fxq 'CONFIG_NET_AIROHA_FLOW_STATS=y' "$AIROHA_KERNEL_CONFIG"; then
+  echo "[OK] NET_AIROHA_FLOW_STATS is already enabled in the AN7581 kernel config"
+else
+  sed -i -E 's/^# CONFIG_NET_AIROHA_FLOW_STATS is not set$/CONFIG_NET_AIROHA_FLOW_STATS=y/; s/^CONFIG_NET_AIROHA_FLOW_STATS=.*/CONFIG_NET_AIROHA_FLOW_STATS=y/' "$AIROHA_KERNEL_CONFIG"
+  grep -Fxq 'CONFIG_NET_AIROHA_FLOW_STATS=y' "$AIROHA_KERNEL_CONFIG" || die "Failed to enable NET_AIROHA_FLOW_STATS in $AIROHA_KERNEL_CONFIG"
+  echo "[OK] Enabled NET_AIROHA_FLOW_STATS in the AN7581 kernel config"
+fi
+
 # Require the reviewed upstream RX-ring sizing backport.
 # The pinned PonWrt source carries commit e84b89f17a12; do not inject the
 # later-withdrawn RX_NO_CPU_DSCP interrupt patch.
