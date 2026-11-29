@@ -35,6 +35,14 @@ The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as
 
 `luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
 
+## LuCI NPU dashboard hardening
+
+The pinned `luci-app-airoha-npu` source is patched during `diy-part1.sh` after checkout. The stable image keeps CPU governor and maximum-frequency controls through the kernel cpufreq interface, but removes direct PLL programming, PLL-register fallback reads, and the `setOverclock` RPC. The rpcd ACL does not grant LuCI sessions access to `/dev/mem`; read-only Frame Engine register sampling remains encapsulated in the root-owned RPC helper.
+
+The dashboard labels the watchdog interrupt count as **WDT IRQ lines**, not NPU core count. GDM/CDM counters expose sampled rates using the five-second refresh interval. A likely 32-bit wrap is accounted for; a counter decrease outside the wrap boundary is treated as a reset and the rate is suppressed. PPE bound/total values are table-occupancy gauges, so the displayed delta per second is an occupancy trend, not packet throughput. Optional debugfs/RPC source failures are isolated so one unavailable source does not blank the complete page.
+
+Both BusyBox `devmem` and kernel `/dev/mem` support are selected for Frame Engine telemetry. Raw `/dev/mem` access is not delegated to the LuCI user; it is performed only by the restricted rpcd helper. These counters help diagnose traffic paths but still do not prove that a particular PPPoE/NAT flow is hardware-offloaded.
+
 ## RX path reliability (Linux 6.18)
 
 The pinned PonWrt snapshot already includes `182-v7.4-net-airoha-grow-the-small-RX-rings.patch`, from upstream commit [`e84b89f17a12`](https://github.com/torvalds/linux/commit/e84b89f17a12a7cfc526eb1c18ac02e8777e18c9). It raises the fallback RX ring size from 16 to 32 descriptors and assigns 128 descriptors to shared VIP/control ring 4 (alongside rings 2, 11 and 15). Ring 4 receives bursty control traffic including BOOTP, PPPoE discovery and PPP negotiation. The commit explains that a 16-entry ring could leave hardware completion state outside the sequential consumer's reachable range during PPPoE negotiation.

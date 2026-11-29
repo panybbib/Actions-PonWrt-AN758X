@@ -17,6 +17,8 @@ Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 
 The pinned AN7581 config selects `CONFIG_NET_AIROHA=y`, `CONFIG_NET_AIROHA_NPU=y` and the optional `CONFIG_NET_AIROHA_FLOW_STATS` diagnostic counters. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
 
+The LuCI NPU dashboard is hardened during the build: stable firmware uses kernel-managed cpufreq controls only (no direct CPU PLL overclock), does not grant LuCI `/dev/mem` access, isolates optional telemetry failures, and displays GDM/CDM sampled rates plus PPE occupancy trends. The reported watchdog interrupt-line count is not presented as an NPU core count. See [dashboard notes](docs/XG-040G-MD.md#luci-npu-dashboard-hardening).
+
 The Linux 6.18 Airoha RX path uses the upstream RX ring-sizing backport `182-v7.4-net-airoha-grow-the-small-RX-rings.patch` (commit `e84b89f17a12`): the default ring size increases from 16 to 32 descriptors and shared ring 4 increases to 128. This branch deliberately does not inject the separate `RX_NO_CPU_DSCP` interrupt patch: its author later asked to drop it after measurements showed it did not address the reproduced stall. See [the technical notes](docs/XG-040G-MD.md#rx-path-reliability-linux-618).
 
 The IPTV LuCI application is included. It provides configuration UI, not a universal ISP profile: VLAN ID, bridge ports, DHCP/routes and IGMP behavior must be configured and tested for the actual provider.
