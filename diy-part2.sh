@@ -62,4 +62,6 @@ for d in /sys/class/ubi/ubi*; do [ -d "$d" ] || continue; echo "--- $d ---"; for
 echo "READ-ONLY ONLY: private calibration partitions are not dumped or modified."
 FLASH_EOF
 chmod 0755 files/usr/sbin/xg040md-runtime-check.sh files/usr/sbin/xg040md-flash-info.sh
+[ -f "$GITHUB_WORKSPACE/scripts/xg040md-ppe-bind-rate.sh" ] || { echo "::error::Missing PPE bind-rate helper"; exit 1; }
+install -m 0755 "$GITHUB_WORKSPACE/scripts/xg040md-ppe-bind-rate.sh" files/usr/sbin/xg040md-ppe-bind-rate.sh
 echo "XG-040G-MD diy-part2 completed."
