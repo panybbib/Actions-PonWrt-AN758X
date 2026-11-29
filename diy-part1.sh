@@ -39,6 +39,7 @@ rm -rf "$PKG_DIR"
 git clone --no-checkout --filter=blob:none "$PKG_REPO" "$PKG_DIR"
 git -C "$PKG_DIR" fetch --depth=1 origin "$PKG_COMMIT"
 git -C "$PKG_DIR" checkout --detach FETCH_HEAD
+python3 "$GITHUB_WORKSPACE/scripts/patch-airoha-npu-dashboard.py" --mode experimental --package "$PKG_DIR"
 [ -f "$PKG_DIR/Makefile" ] || die "$PKG_NAME Makefile missing"
 grep -q 'LUCI_TITLE' "$PKG_DIR/Makefile" || die "Not a LuCI package"
 

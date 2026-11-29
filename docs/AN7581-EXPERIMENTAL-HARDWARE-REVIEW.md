@@ -42,9 +42,13 @@ If the driver fails to probe cleanly, causes kernel warnings, or degrades PON/NP
 
 ## Deferred candidates
 
-### CPU frequency
+### CPU frequency / direct PLL overclock (experimental only)
 
-The AN7581 base DTS declares OPPs from 500 MHz through 1.2 GHz and connects CPU performance to `airoha,en7581-cpufreq` / SMCC OPP levels. Do not append a 1.4 GHz OPP or force a clock through devmem. Reconsider only if vendor secure-firmware documentation or a known-good AN7581 implementation confirms the frequency/voltage level, then validate cold boot, thermal soak, CPU stress, PON and PPE traffic under sustained load.
+The AN7581 base DTS declares OPPs from 500 MHz through 1.2 GHz and connects CPU performance to `airoha,en7581-cpufreq` / SMCC OPP levels. This branch now carries the XG-040G-MD direct-PLL control path only as an explicitly gated experiment. The stable branch removes the PLL write RPC, PLL register fallback reads and the overclock UI.
+
+The experimental RPC is **disabled by default**. After boot, deliberate opt-in requires creating `/etc/airoha-npu-overclock.enabled`; remove that file to disable the operation again. The UI/backend validation ceiling is 1450 MHz. This limit is a guardrail, not a safe operating-frequency certification. The implementation changes PLL registers directly and has no voltage/AVS control; it does not extend the DTS OPP table or prove that the installed BL31 firmware supports the selected operating point. A failed transition may hang the router or require hardware recovery.
+
+Do not enable this on a production gateway. Before any board test, back up configuration and flash/recovery data, establish serial/UART recovery, confirm the exact BL31 variant, and test conservative frequency steps with cold boots, sustained CPU stress, thermal monitoring, PON registration/OMCI, PPPoE redial and concurrent PPE forwarding. Compile success and PLL readback alone are not stability evidence. Keep the feature disabled unless full runtime testing demonstrates repeatable stability and acceptable thermals.
 
 ### Conntrack capacity
 
