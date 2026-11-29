@@ -32,6 +32,10 @@ grep -Fq '930-net-airoha-fix-native-l2b-entry-layout.patch' diy-part1.sh || { ec
 grep -Fq '980-revert-fraglist-gro-by-default.patch' diy-part1.sh || { echo "::error::routed multicast fraglist-GRO safety patch must be required from the pinned source"; exit 1; }
 grep -Fq '194-v7.2-net-airoha-add-LRO-offload-support.patch' diy-part1.sh || { echo "::error::Airoha hardware LRO support patch must be required from the pinned source"; exit 1; }
 grep -Fq 'xg040md-ppe-bind-rate.sh' diy-part2.sh || { echo "::error::PPE bind-rate helper must be installed into the firmware"; exit 1; }
+grep -Fq 'ethtool -k "$dev"' diy-part2.sh || { echo "::error::runtime diagnostics must report GRO/LRO feature state"; exit 1; }
+grep -Fq '/sys/kernel/debug/ppe/bind_rate' diy-part2.sh || { echo "::error::runtime diagnostics must report PPE bind-rate state"; exit 1; }
+grep -Fq 'ethtool -k "$dev"' scripts/xg040md-runtime-check.sh || { echo "::error::tracked runtime diagnostics must report GRO/LRO feature state"; exit 1; }
+grep -Fq '/sys/kernel/debug/ppe/bind_rate' scripts/xg040md-runtime-check.sh || { echo "::error::tracked runtime diagnostics must report PPE bind-rate state"; exit 1; }
 ! grep -q '^CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Do not use unsupported top-level CONFIG_KERNEL_NET_AIROHA_FLOW_STATS"; exit 1; }
 ! grep -q "DIY_P3_SH" .github/workflows/build-ponwrt.yml
 ! grep -q "QiuSimons/luci-app-dae" diy-part1.sh
