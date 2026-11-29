@@ -35,6 +35,16 @@ The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as
 
 `luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
 
+## RX path reliability (Linux 6.18)
+
+The pinned upstream snapshot already includes `182-v7.4-net-airoha-grow-the-small-RX-rings.patch` (upstream backport commit `002faeed3c91792a02abdb6f39b1a6b74052e992`). It raises the default RX ring size from 16 to 32 descriptors and gives shared VIP/control ring 4 a 128-descriptor ring. This is important because the hardware can write descriptors beyond a 16-entry ring boundary; the reported failure included kernel-memory corruption. The patch was tested on AN7583, and the upstream report also records 570+ forced reconnect cycles on AN7581 without regression.
+
+This branch adds a separate local patch, `patches/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch`, injected by `diy-part1.sh` into the upstream `target/linux/airoha/patches-6.18/` directory. It handles the already-unmasked `RX_NO_CPU_DSCP` interrupt as an RX NAPI scheduling event and re-enables it when NAPI completes. Without this, a ring drained of posted descriptors can lose the only event that would schedule the refill path. Patch 181 is ordered before the existing ring-size patch 182.
+
+The integration deliberately does **not** include the separate hardware-completion-stall recovery work item or its ethtool counter. That recovery pauses RX DMA for the whole QDMA instance, not just the affected ring, and the patch author classified it as `net-next` due to the lack of a fresh reproduction in the later stress round. It adds nontrivial concurrency/lifecycle behavior and is not necessary to take the two independently reviewed RX fixes. It should only be reconsidered with a specific reproducer and a measured impact assessment.
+
+The original #24715 failure was reproduced on AN7583; the issue discussion says AN7581 did not reproduce that same PPPoE-drop symptom. The RX interrupt fix is nevertheless generic to the shared driver path, while the ring-size fix has explicit AN7581 stress-test evidence. Neither source integration nor static CI proves the XG-040G-MD hardware is stable: after compilation, test PPPoE discovery/LCP/IPCP/CHAP, DHCP renewal, IPv6 DHCPv6, link flap, repeated reconnects, RX drop/error counters and long-duration traffic on the actual device.
+
 ## Reference-porting decisions
 The reference `bingoguo93/OpenWRT-CI-XG-040G-MD` confirms useful package choices such as `luci-app-iptv`, PON utilities, EN7581 NPU firmware, EN8811H firmware and USB host support; the current profile already contains the platform-specific PON/PHY/USB/NPU components, so they are not duplicated.
 
