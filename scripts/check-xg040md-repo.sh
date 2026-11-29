@@ -6,14 +6,14 @@ required_files=(
 "configs/nokia_xg-040g-md-ubi.config"
 "diy-part1.sh" "diy-part2.sh"
 "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py"
-"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh"
+"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/xg040md-ppe-bind-rate.sh"
 "upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md"
 )
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
 python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec")'
-sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh
+sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh scripts/xg040md-ppe-bind-rate.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
@@ -27,6 +27,11 @@ grep -Fq '/lib/firmware/airoha/en7581_npu_rv32.bin' scripts/patch-airoha-npu-das
 grep -Fq 'AIROHA_OC_MAX_MHZ=1400' scripts/patch-airoha-npu-dashboard.py || { echo "::error::AN7581 PLL policy ceiling must be 1400 MHz"; exit 1; }
 grep -Fq 'CONFIG_BUSYBOX_CONFIG_DEVMEM=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::BusyBox devmem is required for Frame Engine/PLL register access"; exit 1; }
 grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }
+grep -Fq '928-net-airoha-expose-PPE-bind-rate-threshold.patch' diy-part1.sh || { echo "::error::PPE bind-rate debugfs patch must be required from the pinned source"; exit 1; }
+grep -Fq '930-net-airoha-fix-native-l2b-entry-layout.patch' diy-part1.sh || { echo "::error::AN7581 native L2B layout fix must be required from the pinned source"; exit 1; }
+grep -Fq '980-revert-fraglist-gro-by-default.patch' diy-part1.sh || { echo "::error::routed multicast fraglist-GRO safety patch must be required from the pinned source"; exit 1; }
+grep -Fq '194-v7.2-net-airoha-add-LRO-offload-support.patch' diy-part1.sh || { echo "::error::Airoha hardware LRO support patch must be required from the pinned source"; exit 1; }
+grep -Fq 'xg040md-ppe-bind-rate.sh' diy-part2.sh || { echo "::error::PPE bind-rate helper must be installed into the firmware"; exit 1; }
 ! grep -q '^CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Do not use unsupported top-level CONFIG_KERNEL_NET_AIROHA_FLOW_STATS"; exit 1; }
 ! grep -q "DIY_P3_SH" .github/workflows/build-ponwrt.yml
 ! grep -q "QiuSimons/luci-app-dae" diy-part1.sh
