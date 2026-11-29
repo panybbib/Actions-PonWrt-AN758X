@@ -20,13 +20,13 @@ Link: https://lore-kernel.gnuweeb.org/lkml/cover.1788286284.git.sochnev.v.74@gma
 Acked-by: Lorenzo Bianconi <lorenzo@kernel.org>
 Signed-off-by: Vitaliy Sochnev <sochnev.v.74@gmail.com>
 ---
- drivers/net/ethernet/airoha/airoha_eth.c  | 10 +++++++---
+ drivers/net/ethernet/airoha/airoha_eth.c  | 15 ++++++++++-----
  drivers/net/ethernet/airoha/airoha_regs.h |  2 ++
  2 files changed, 9 insertions(+), 3 deletions(-)
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -731,13 +731,16 @@ static int airoha_qdma_rx_napi_poll(struct napi_struct *napi, int budget)
+@@ -731,13 +731,15 @@ static int airoha_qdma_rx_napi_poll(struct napi_struct *napi, int budget)
  	if (done < budget && napi_complete(napi)) {
  		struct airoha_qdma *qdma = q->qdma;
  		int i, qid = q - &qdma->q_rx[0];
