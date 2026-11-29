@@ -44,7 +44,7 @@ def patch(package):
     backend = sub_once(
         backend,
         r'(?m)^:.*AIROHA_OC_MAX_MHZ.*1600.*$',
-        "# XG-040G-MD policy ceiling; deliberately not environment-overridable.\nAIROHA_OC_MAX_MHZ=1500",
+        "# XG-040G-MD policy ceiling; deliberately not environment-overridable.\nAIROHA_OC_MAX_MHZ=1400",
         "backend PLL ceiling"
     )
     backend = once(
@@ -118,7 +118,7 @@ def patch(package):
     # Frontend uses the backend-reported bounds, but independently clamp the
     # displayed maximum to 1500 MHz so a future config/env change cannot
     # accidentally expose a larger UI range.
-    js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || 1500, 1500);", "frontend PLL maximum")
+    js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || 1400, 1400);", "frontend PLL maximum")
     js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / WDT IRQ lines')", "frontend NPU metric label")
     js = once(js, "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)",
                  "_('%s | %s | %d WDT IRQ lines').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_wdt_irq_lines||0)",
@@ -270,7 +270,7 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
 
     backend_path.write_text(backend, encoding="utf-8")
     js_path.write_text(js, encoding="utf-8")
-    print("[OK] applied XG-040G-MD 500-1500 MHz PLL and telemetry policy to " + str(package))
+    print("[OK] applied XG-040G-MD 500-1400 MHz PLL and telemetry policy to " + str(package))
 
 def main():
     parser = argparse.ArgumentParser()
