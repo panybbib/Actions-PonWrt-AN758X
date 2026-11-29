@@ -17,6 +17,7 @@ CONFIG_PACKAGE_luci-app-pon=y
 CONFIG_PACKAGE_kmod-airoha-en7572=y
 CONFIG_PACKAGE_airoha-en7581-npu-firmware=y
 CONFIG_PACKAGE_kmod-phy-airoha-en8811h=y
+CONFIG_PACKAGE_kmod-crypto-hw-eip93=y
 CONFIG_PACKAGE_airoha-en8811h-firmware=y
 CONFIG_PACKAGE_kmod-nft-core=y
 CONFIG_PACKAGE_kmod-nft-nat=y
