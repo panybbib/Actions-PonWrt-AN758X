@@ -23,22 +23,15 @@ else
   echo "[OK] Enabled NET_AIROHA_FLOW_STATS in the AN7581 kernel config"
 fi
 
-# Backport the missing Airoha RX_NO_CPU_DSCP interrupt handling.
-# The pinned upstream already carries patch 182 (RX ring sizing); this adds
-# only the independent NAPI/IRQ wake-up fix and deliberately excludes the
-# experimental RX hardware-stall recovery work item.
+# Require the reviewed upstream RX-ring sizing backport.
+# The pinned PonWrt source carries commit e84b89f17a12; do not inject the
+# later-withdrawn RX_NO_CPU_DSCP interrupt patch.
 readonly AIROHA_PATCH_DIR="$PWD/target/linux/airoha/patches-6.18"
-readonly AIROHA_RX_PATCH="$GITHUB_WORKSPACE/patches/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"
 readonly AIROHA_RING_PATCH="$AIROHA_PATCH_DIR/182-v7.4-net-airoha-grow-the-small-RX-rings.patch"
 [ -d "$AIROHA_PATCH_DIR" ] || die "Missing Airoha 6.18 kernel patch directory"
 [ -f "$AIROHA_RING_PATCH" ] || die "Pinned upstream RX ring-size backport (patch 182) is missing; review upstream.lock before proceeding"
-[ -s "$AIROHA_RX_PATCH" ] || die "Airoha RX_NO_CPU_DSCP backport file missing"
-if grep -Rqs 'RX_NO_CPU_DSCP_INT_RX1_MASK' "$AIROHA_PATCH_DIR"; then
-  echo "[OK] RX_NO_CPU_DSCP interrupt handling already exists in the 6.18 patch stack"
-else
-  cp "$AIROHA_RX_PATCH" "$AIROHA_PATCH_DIR/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"
-  echo "[OK] Added RX_NO_CPU_DSCP interrupt handling before RX ring sizing patch 182"
-fi
+grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" || die "Unexpected patch 182 revision; expected upstream commit e84b89f17a12"
+
 [[ "$PKG_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid NPU UI commit pin"
 mkdir -p "$(dirname "$PKG_DIR")"
 rm -rf "$PKG_DIR"
