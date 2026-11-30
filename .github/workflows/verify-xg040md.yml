@@ -1,7 +1,7 @@
 name: Verify XG-040G-MD customization
 on:
   push:
-    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review]
+    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning]
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash -n diy-part1.sh diy-part2.sh
-          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
+          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh
       - name: YAML syntax
         run: |
