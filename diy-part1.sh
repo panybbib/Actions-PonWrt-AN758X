@@ -54,6 +54,8 @@ fi
 ./scripts/feeds update custom
 ./scripts/feeds install -p custom "$PKG_NAME"
 
+bash "$GITHUB_WORKSPACE/scripts/prepare-zerotier.sh"
+
 rm -f tmp/.packageinfo tmp/.targetinfo
 rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
