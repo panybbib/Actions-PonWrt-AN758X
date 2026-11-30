@@ -42,6 +42,21 @@ CONFIG_BUSYBOX_CONFIG_DEVMEM=y
 CONFIG_KERNEL_DEVMEM=y
 CONFIG_PACKAGE_luci-app-iptv=y
 CONFIG_PACKAGE_luci-i18n-iptv-zh-cn=y
+CONFIG_PACKAGE_luci-app-autoreboot=y
+CONFIG_PACKAGE_luci-app-nft-qos=y
+CONFIG_PACKAGE_nft-qos=y
+CONFIG_PACKAGE_nftables=y
+CONFIG_PACKAGE_kmod-nft-netdev=y
+CONFIG_PACKAGE_luci-compat=y
+CONFIG_PACKAGE_luci-app-smartdns=y
+CONFIG_PACKAGE_smartdns=y
+CONFIG_PACKAGE_luci-app-pppoe-relay=y
+CONFIG_PACKAGE_rp-pppoe-common=y
+CONFIG_PACKAGE_rp-pppoe-relay=y
+CONFIG_PACKAGE_luci-app-watchcat=y
+CONFIG_PACKAGE_watchcat=y
+CONFIG_PACKAGE_luci-app-msd_lite=y
+CONFIG_PACKAGE_msd_lite=y
 )
 
 missing=()
@@ -80,12 +95,10 @@ if grep -Eq "$proxy_re" "$CONFIG"; then
   grep -E "$proxy_re" "$CONFIG"
   exit 1
 fi
-if grep -Eq '^CONFIG_PACKAGE_luci-app-smartdns=(y|m)$' "$CONFIG"; then
-  echo "::error::SmartDNS conflicts with AdGuard Home"
-  exit 1
-fi
 
 echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
 echo "[NOTE] luci-app-iptv provides configuration UI; ISP-specific VLAN, IGMP proxy and multicast behavior still require runtime configuration and testing."
+echo "[NOTE] SmartDNS and AdGuard Home are both installed; configure distinct listen addresses/ports before enabling both."
+echo "[NOTE] nft-qos uses native nftables tables. Validate QoS with Airoha PPE/nft flow offload enabled and disabled; offloaded flows may bypass software QoS hooks."
 echo "[NOTE] Package selection alone does not prove PPE hardware forwarding."
