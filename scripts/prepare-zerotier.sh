@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Pin the ZeroTier LuCI application and daemon independently.
+# Run from the OpenWrt/PonWrt source root after "feeds update/install -a".
+set -Eeuo pipefail
+
+source "${GITHUB_WORKSPACE:?}/upstream.lock"
+
+die() { echo "::error::$*" >&2; exit 1; }
+
+[ -f include/toplevel.mk ] || die "Run from the OpenWrt/PonWrt source root"
+[ -d feeds/luci/applications ] || die "LuCI feed applications directory is missing"
+[ -d feeds/packages/net/zerotier ] || die "packages feed zerotier directory is missing"
+
+[[ "${LUCI_ZEROTIER_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || die "Invalid LUCI_ZEROTIER_COMMIT"
+[[ "${ZEROTIER_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || die "Invalid ZEROTIER_COMMIT"
+[[ "${ZEROTIER_SHA256:-}" =~ ^[0-9a-f]{64}$ ]] || die "Invalid ZEROTIER_SHA256"
+[ "${LUCI_ZEROTIER_TAG:-}" = "v1.2.4" ] || die "Unexpected luci-app-zerotier tag"
+[ "${ZEROTIER_VERSION:-}" = "1.14.2" ] || die "Unexpected ZeroTier version"
+
+# Replace the feed-provided LuCI package with the reviewed, immutable upstream
+# commit. The package/feeds/luci symlink created by feeds install continues to
+# point at this same directory.
+readonly LUCI_DIR="$PWD/feeds/luci/applications/luci-app-zerotier"
+rm -rf "$LUCI_DIR"
+git clone --no-checkout --filter=blob:none "$LUCI_ZEROTIER_REPO" "$LUCI_DIR"
+git -C "$LUCI_DIR" fetch --depth=1 origin "$LUCI_ZEROTIER_COMMIT"
+git -C "$LUCI_DIR" checkout --detach FETCH_HEAD
+actual_luci_commit="$(git -C "$LUCI_DIR" rev-parse HEAD)"
+[ "$actual_luci_commit" = "$LUCI_ZEROTIER_COMMIT" ] || die "LuCI ZeroTier source commit mismatch"
+grep -Fxq 'PKG_VERSION:=1.2.4' "$LUCI_DIR/Makefile" || die "Unexpected upstream LuCI package version"
+grep -Fq 'LUCI_DEPENDS:=+zerotier' "$LUCI_DIR/Makefile" || die "LuCI package must depend on the zerotier daemon"
+grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' "$LUCI_DIR/Makefile" || die "LuCI package is not using the active LuCI feed"
+
+# Keep the existing OpenWrt package recipe and its toolchain integration, but
+# pin the daemon source version/hash. The 1.14.2 source is BSL 1.1 licensed.
+readonly ZT_MAKEFILE="$PWD/feeds/packages/net/zerotier/Makefile"
+[ -f "$ZT_MAKEFILE" ] || die "ZeroTier feed Makefile is missing"
+
+set_make_var() {
+  local key="$1" value="$2" count
+  count="$(grep -c "^${key}:=" "$ZT_MAKEFILE" || true)"
+  [ "$count" -eq 1 ] || die "Expected exactly one ${key} in $ZT_MAKEFILE; found $count"
+  sed -i -E "s|^${key}:=.*|${key}:=${value}|" "$ZT_MAKEFILE"
+}
+
+set_make_var PKG_VERSION "$ZEROTIER_VERSION"
+set_make_var PKG_RELEASE "1"
+set_make_var PKG_HASH "$ZEROTIER_SHA256"
+set_make_var PKG_LICENSE "BSL 1.1"
+
+grep -Fq 'PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz' "$ZT_MAKEFILE" || die "Unexpected ZeroTier source archive naming"
+grep -Fq 'PKG_SOURCE_URL:=https://codeload.github.com/zerotier/ZeroTierOne/tar.gz/$(PKG_VERSION)?' "$ZT_MAKEFILE" || die "Unexpected ZeroTier source URL"
+grep -Fq 'PKG_BUILD_DIR:=$(BUILD_DIR)/ZeroTierOne-$(PKG_VERSION)' "$ZT_MAKEFILE" || die "Unexpected ZeroTier build directory"
+
+# The current packages feed carries a miniupnpc 2.2.8 compatibility patch
+# written against 1.16.x formatting. Backport the same API-version guard using
+# the exact 1.14.2 source context so the patch applies instead of failing later.
+readonly ZT_PATCH="$PWD/feeds/packages/net/zerotier/patches/0006-add-support-for-miniupnpc-2.2.8.patch"
+[ -f "$ZT_PATCH" ] || die "Expected miniupnpc 2.2.8 patch is missing from the packages feed"
+cp "$GITHUB_WORKSPACE/patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch" "$ZT_PATCH"
+grep -Fq 'MINIUPNPC_API_VERSION < 18' "$ZT_PATCH" || die "miniupnpc API compatibility guard missing"
+grep -Fq 'lanaddr,sizeof(lanaddr),NULL,0' "$ZT_PATCH" || die "miniupnpc 2.2.8 call signature missing"
+
+[ -e package/feeds/luci/luci-app-zerotier ] || ./scripts/feeds install -p luci luci-app-zerotier
+[ -e package/feeds/packages/zerotier ] || ./scripts/feeds install -p packages zerotier
+
+echo "[OK] luci-app-zerotier ${LUCI_ZEROTIER_TAG} (${actual_luci_commit}) installed"
+echo "[OK] ZeroTier ${ZEROTIER_VERSION} pinned; source SHA256=${ZEROTIER_SHA256}"
+echo "[OK] miniupnpc 2.2.8 compatibility patch backported for ZeroTier 1.14.2"
