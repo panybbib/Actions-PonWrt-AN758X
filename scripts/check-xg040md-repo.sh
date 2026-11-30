@@ -23,6 +23,7 @@ grep -Fxq 'LUCI_ZEROTIER_TAG=v1.2.4' upstream.lock || { echo "::error::luci-app-
 grep -Fxq 'LUCI_ZEROTIER_COMMIT=aa4d96c319adb11ff24b06a6a3945fa979fd9faf' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI commit"; exit 1; }
 grep -Fxq 'ZEROTIER_VERSION=1.14.2' upstream.lock || { echo "::error::ZeroTier daemon must be pinned to 1.14.2"; exit 1; }
 grep -Fxq 'ZEROTIER_COMMIT=185a3a2c76e6bf1b1c0415871f43076638eb007c' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source commit"; exit 1; }
+grep -Fq 'git ls-remote "$ZEROTIER_REPO" "refs/tags/$ZEROTIER_VERSION"' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier tag must resolve to the locked commit"; exit 1; }
 grep -Fxq 'ZEROTIER_SHA256=c2f64339fccf5148a7af089b896678d655fbfccac52ddce7714314a59d7bddbb' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source hash"; exit 1; }
 grep -Fq 'prepare-zerotier.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned ZeroTier packages"; exit 1; }
 grep -Fq 'MINIUPNPC_API_VERSION < 18' patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch || { echo "::error::ZeroTier 1.14.2 miniupnpc compatibility patch is missing"; exit 1; }
