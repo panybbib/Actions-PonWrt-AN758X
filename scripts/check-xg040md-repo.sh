@@ -6,12 +6,12 @@ required_files=(
 "configs/nokia_xg-040g-md-ubi.config"
 "diy-part1.sh" "diy-part2.sh"
 "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/prepare-zerotier.sh"
-"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/xg040md-ppe-bind-rate.sh"
+"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/xg040md-ppe-bind-rate.sh"
 "upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
-bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh
+bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
 python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec")'
 sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh scripts/xg040md-ppe-bind-rate.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
@@ -25,6 +25,10 @@ grep -Fxq 'ZEROTIER_VERSION=1.14.2' upstream.lock || { echo "::error::ZeroTier d
 grep -Fxq 'ZEROTIER_COMMIT=185a3a2c76e6bf1b1c0415871f43076638eb007c' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source commit"; exit 1; }
 grep -Fq 'git ls-remote "$ZEROTIER_REPO" "refs/tags/$ZEROTIER_VERSION"' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier tag must resolve to the locked commit"; exit 1; }
 grep -Fxq 'ZEROTIER_SHA256=c2f64339fccf5148a7af089b896678d655fbfccac52ddce7714314a59d7bddbb' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source hash"; exit 1; }
+grep -Fxq 'NFT_QOS_REPO=https://github.com/rosywrt/nft-qos' upstream.lock || { echo "::error::Unexpected nft-qos source repository"; exit 1; }
+grep -Fxq 'NFT_QOS_COMMIT=2458d96e93964df4366cc01aa02a4b2296188eb6' upstream.lock || { echo "::error::Unexpected nft-qos source commit"; exit 1; }
+grep -Fq 'prepare-nft-qos.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned nft-qos packages"; exit 1; }
+grep -Fq 'luci-app-nft-qos' diy-part1.sh || { echo "::error::luci-app-nft-qos must be installed from custom feed"; exit 1; }
 grep -Fq 'prepare-zerotier.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned ZeroTier packages"; exit 1; }
 grep -Fq 'MINIUPNPC_API_VERSION < 18' patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch || { echo "::error::ZeroTier 1.14.2 miniupnpc compatibility patch is missing"; exit 1; }
 grep -Fq 'devmem_dec() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the upstream Frame Engine safe-read fix"; exit 1; }
