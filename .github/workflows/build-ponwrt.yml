@@ -67,7 +67,7 @@ on:
       disable_packages:
         description: '要禁用的包（空格分隔，例: nano htop tcpdump）'
         required: false
-        default: 'luci-app-ddns nano luci-app-tailscale-community tailscale luci-app-msd_lite msd_lite luci-i18n-msd_lite-zh-cn luci-i18n-ddns-zh-cn ddns-scripts ddns-scripts-services ddns-scripts-cloudflare'  
+        default: 'luci-app-ddns nano luci-app-tailscale-community tailscale luci-i18n-msd_lite-zh-cn luci-i18n-ddns-zh-cn ddns-scripts ddns-scripts-services ddns-scripts-cloudflare'  
       scope:
         description: '构建范围 (toolchain-only 仅预热工具链缓存)'
         required: true
@@ -430,15 +430,15 @@ jobs:
           # 编完发现界面里没这个菜单时才察觉就晚了
           # =========================================================
           OPT_MISS=""
-          for p in luci-app-airoha-npu; do
+          for p in luci-app-airoha-npu luci-app-autoreboot luci-app-nft-qos nft-qos luci-app-smartdns luci-app-pppoe-relay luci-app-watchcat luci-app-msd_lite; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               OPT_MISS="$OPT_MISS $p"
               echo "::warning::${p} 在 defconfig 后未启用"
               echo "  --- 诊断 ---"
-              echo "  1) 包目录: $([ -d "package/custom/${p}" ] && echo '存在' || echo '不存在')"
-              echo "  2) feeds 链接: $([ -e "package/feeds/custom/${p}" ] && echo '存在' || echo '不存在')"
+              echo "  1) package/custom: $([ -e "package/custom/${p}" ] && echo '存在' || echo '不存在')"
+              echo "  2) feed symlinks: custom=$([ -e "package/feeds/custom/${p}" ] && echo '存在' || echo '不存在'), luci=$([ -e "package/feeds/luci/${p}" ] && echo '存在' || echo '不存在'), packages=$([ -e "package/feeds/packages/${p}" ] && echo '存在' || echo '不存在')"
               echo "  3) .packageinfo 记录: $(grep -c "Package: ${p}\$" tmp/.packageinfo 2>/dev/null || echo 0)"
-              echo "  4) feeds.conf 中 custom: $(grep -cE '^src-link[[:space:]]+custom' feeds.conf.default 2>/dev/null || echo 0)"
+              echo "  4) custom feed: $(grep -cE '^src-link[[:space:]]+custom' feeds.conf.default 2>/dev/null || echo 0)"
               # 直接查询 buildroot 是否认识这个包
               echo "  5) 包符号探测:"
               grep -A3 "^Package: ${p}\$" tmp/.packageinfo 2>/dev/null | head -6 || echo "     (无记录)"
