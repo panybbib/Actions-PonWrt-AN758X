@@ -137,6 +137,8 @@ def patch(package):
                  "_('%s | %s | %d WDT IRQ lines').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_wdt_irq_lines||0)",
                  "frontend NPU metric value")
 
+    js = once(js, "_('Airoha SoC Status')", "_('主控芯片状态')", "dashboard heading Chinese label")
+
     # Compute per-second rates from cumulative 32-bit hardware packet counters.
     # A high-to-low transition close to the 32-bit boundary is treated as wrap;
     # other decreases indicate reset/reload and suppress that sample's rate.
