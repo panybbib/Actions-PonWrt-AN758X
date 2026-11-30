@@ -17,6 +17,11 @@ die() { echo "::error::$*" >&2; exit 1; }
 [ "${LUCI_ZEROTIER_TAG:-}" = "v1.2.4" ] || die "Unexpected luci-app-zerotier tag"
 [ "${ZEROTIER_VERSION:-}" = "1.14.2" ] || die "Unexpected ZeroTier version"
 
+# Resolve the immutable version tag to the commit recorded in upstream.lock.
+readonly ZEROTIER_REPO="https://github.com/zerotier/ZeroTierOne"
+resolved_zerotier_commit="$(git ls-remote "$ZEROTIER_REPO" "refs/tags/$ZEROTIER_VERSION" | awk 'NR == 1 { print $1 }')"
+[ "$resolved_zerotier_commit" = "$ZEROTIER_COMMIT" ] || die "ZeroTier tag/commit mismatch: expected $ZEROTIER_COMMIT, got ${resolved_zerotier_commit:-<missing>}"
+
 # Replace the feed-provided LuCI package with the reviewed, immutable upstream
 # commit. The package/feeds/luci symlink created by feeds install continues to
 # point at this same directory.
