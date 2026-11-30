@@ -17,7 +17,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash -n diy-part1.sh diy-part2.sh
-          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh
+          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh scripts/xg040md-ppe-bind-rate.sh
       - name: YAML syntax
         run: |
