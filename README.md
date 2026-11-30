@@ -15,6 +15,8 @@ Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 | IPTV | `luci-app-iptv` + Simplified Chinese translation (ISP-specific VLAN/multicast configuration required) |
 | Proxy | None |
 
+ZeroTier is pinned reproducibly: the LuCI UI uses [Ser9ei/luci-app-zerotier](https://github.com/Ser9ei/luci-app-zerotier) v1.2.4, and the daemon is built from [ZeroTierOne](https://github.com/zerotier/ZeroTierOne) 1.14.2. fw4 remains the firewall backend (nftables); the selected LuCI app manages the ZeroTier service and status but does not create fw4 zones, NAT or forwarding policy. Configure any required ZeroTier-to-LAN/WAN access in firewall4 rather than adding fw3/iptables rules. Note that the app upstream recommends daemon 1.16.2 or later; 1.14.2 is intentionally pinned here per the requested compatibility target and requires on-device validation of all status views.
+
 The pinned AN7581 config selects `CONFIG_NET_AIROHA=y`, `CONFIG_NET_AIROHA_NPU=y` and the optional `CONFIG_NET_AIROHA_FLOW_STATS` diagnostic counters. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
 
 The Linux 6.18 Airoha RX path uses the upstream RX ring-sizing backport `182-v7.4-net-airoha-grow-the-small-RX-rings.patch` (commit `e84b89f17a12`): the default ring size increases from 16 to 32 descriptors and shared ring 4 increases to 128. This branch deliberately does not inject the separate `RX_NO_CPU_DSCP` interrupt patch: its author later asked to drop it after measurements showed it did not address the reproduced stall. See [the technical notes](docs/XG-040G-MD.md#rx-path-reliability-linux-618).
