@@ -67,7 +67,7 @@ on:
       disable_packages:
         description: '要禁用的包（空格分隔，例: nano htop tcpdump）'
         required: false
-        default: 'luci-app-ddns nano luci-app-tailscale-community tailscale luci-i18n-msd_lite-zh-cn luci-i18n-ddns-zh-cn ddns-scripts ddns-scripts-services ddns-scripts-cloudflare'  
+        default: 'nano luci-app-tailscale-community tailscale'
       scope:
         description: '构建范围 (toolchain-only 仅预热工具链缓存)'
         required: true
@@ -367,7 +367,7 @@ jobs:
       # =========================================================
       - name: Disable unwanted packages
         env:
-          DISABLE_PACKAGES: ${{ github.event.inputs.disable_packages || 'luci-app-ddns nano luci-app-tailscale-community tailscale' }}
+          DISABLE_PACKAGES: ${{ github.event.inputs.disable_packages || 'nano luci-app-tailscale-community tailscale' }}
         run: |
           cd openwrt
           set -euo pipefail
