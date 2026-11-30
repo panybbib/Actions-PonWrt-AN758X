@@ -29,6 +29,7 @@ grep -Fxq 'NFT_QOS_REPO=https://github.com/rosywrt/nft-qos' upstream.lock || { e
 grep -Fxq 'NFT_QOS_COMMIT=2458d96e93964df4366cc01aa02a4b2296188eb6' upstream.lock || { echo "::error::Unexpected nft-qos source commit"; exit 1; }
 grep -Fq 'prepare-nft-qos.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned nft-qos packages"; exit 1; }
 grep -Fq 'luci-app-nft-qos' diy-part1.sh || { echo "::error::luci-app-nft-qos must be installed from custom feed"; exit 1; }
+grep -Fq "option limit_enable '0'" scripts/prepare-nft-qos.sh || { echo "::error::nft-qos must default to disabled rate limiting"; exit 1; }
 grep -Fq 'prepare-zerotier.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned ZeroTier packages"; exit 1; }
 grep -Fq 'MINIUPNPC_API_VERSION < 18' patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch || { echo "::error::ZeroTier 1.14.2 miniupnpc compatibility patch is missing"; exit 1; }
 grep -Fq 'devmem_dec() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the upstream Frame Engine safe-read fix"; exit 1; }
