@@ -11,7 +11,7 @@ mkdir -p files/etc/uci-defaults
 cat > files/etc/uci-defaults/99-xg040md-system <<'EOF'
 #!/bin/sh
 [ -s /etc/config/system ] || exit 0
-uci -q set system.@system[0].hostname='XG040GMD'
+uci -q set system.@system[0].hostname='PonWrt'
 uci -q set system.@system[0].zonename='Asia/Shanghai'
 uci -q set system.@system[0].timezone='CST-8'
 uci -q commit system
