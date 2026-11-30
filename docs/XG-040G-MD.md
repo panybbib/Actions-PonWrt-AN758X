@@ -109,6 +109,16 @@ These changes can affect boot, IRQ routing, thermal stability, memory pressure, 
 ## Included services
 AdGuard Home core + LuCI, dnsmasq-full for DHCP, ZeroTier daemon + LuCI + TUN, and LuCI IPTV configuration. No proxy stack. DNS port 53 is not automatically reassigned on first boot; configure AdGuard Home and verify it before changing dnsmasq to DHCP-only. No ZeroTier ID or private credentials are embedded.
 
+### ZeroTier: pinned daemon, LuCI UI and fw4
+
+The build replaces the feed-provided `luci-app-zerotier` with the pinned [Ser9ei/luci-app-zerotier](https://github.com/Ser9ei/luci-app-zerotier) v1.2.4 commit `aa4d96c319adb11ff24b06a6a3945fa979fd9faf`. The LuCI package is an RPC/ubus management interface and depends on the separate `zerotier` daemon package.
+
+The daemon is pinned to ZeroTierOne tag `1.14.2` / commit `185a3a2c76e6bf1b1c0415871f43076638eb007c`, with source archive SHA256 `c2f64339fccf5148a7af089b896678d655fbfccac52ddce7714314a59d7bddbb`. The packages feed Makefile is version-overridden at build time; the 2.2.8 miniupnpc patch is backported with the exact 1.14.2 source context. This preserves source integrity and avoids a silent build failure from applying the 1.16.x patch hunk to 1.14.2 formatting.
+
+The selected app does not invoke legacy `iptables`/`ip6tables` commands or install firewall3 rules. It also does not automatically create firewall zones, masquerading or forwarding policy. The system continues to use `firewall4`/nftables; configure the needed ZeroTier interface zone and forwarding policy there. Do not mix legacy fw3 rules into this image.
+
+The app's upstream README recommends ZeroTier 1.16.2 or later. The requested 1.14.2 pin is therefore below its current recommendation. The basic CLI calls used by the backend (version, node info, `listnetworks -j` and `listpeers -j`) exist in 1.14.2, but the version combination must be validated on the actual firmware, especially peer/network status rendering. If those functions are a priority over the requested version pin, move the core to a supported 1.16.x release in a separate change.
+
 ## Flash safety
 Flash type is unknown. No SkyHigh/Fudan NAND patch and no BL2/FIP/U-Boot/MTD/ECC/OOB/ri/bosa modifications. Run `scripts/xg040md-flash-info.sh`, identify JEDEC/geometry/ECC/OOB, back up full original flash and device calibration data, and verify recovery before first UBI migration. Never reuse another device's `ri` or `bosa`.
 
