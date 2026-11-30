@@ -22,6 +22,11 @@ grep -Fq 'LUCI_DEPENDS:=+nft-qos' "$SRC_DIR/repo/luci-app-nft-qos/Makefile" || d
 mkdir -p "$CUSTOM_DIR"
 rm -rf "$CUSTOM_DIR/nft-qos" "$CUSTOM_DIR/luci-app-nft-qos"
 cp -a "$SRC_DIR/repo/package" "$CUSTOM_DIR/nft-qos"
+readonly QOS_CONFIG="$CUSTOM_DIR/nft-qos/files/nft-qos.config"
+[ -f "$QOS_CONFIG" ] || die "nft-qos default config missing"
+grep -Fq "option limit_enable '1'" "$QOS_CONFIG" || die "Unexpected nft-qos default rate-limit state"
+sed -i "s/option limit_enable '1'/option limit_enable '0'/" "$QOS_CONFIG"
+grep -Fq "option limit_enable '0'" "$QOS_CONFIG" || die "Failed to disable default rate limiting"
 cp -a "$SRC_DIR/repo/luci-app-nft-qos" "$CUSTOM_DIR/luci-app-nft-qos"
 # This package used a feed-relative include from the old feeds/luci tree.
 # The package now lives under package/custom, so resolve current LuCI makefile
