@@ -63,6 +63,12 @@ These changes can affect boot, IRQ routing, thermal stability, memory pressure, 
 ## Included services
 AdGuard Home core + LuCI, dnsmasq-full for DHCP, ZeroTier daemon + LuCI + TUN, and LuCI IPTV configuration. No proxy stack. DNS port 53 is not automatically reassigned on first boot; configure AdGuard Home and verify it before changing dnsmasq to DHCP-only. No ZeroTier ID or private credentials are embedded.
 
+The default image additionally includes six LuCI applications: `luci-app-autoreboot`, `luci-app-nft-qos`, `luci-app-smartdns`, `luci-app-pppoe-relay`, `luci-app-watchcat` and `luci-app-msd_lite`. Their backend dependencies are selected as well. `luci-app-nft-qos` is sourced from the pinned custom repository `rosywrt/nft-qos` at commit `2458d96e93964df4366cc01aa02a4b2296188eb6`; its frontend is adapted to the current LuCI feed layout and depends on `luci-compat` because it uses the older CBI API.
+
+`nft-qos` creates its own `inet`/`netdev` nftables tables and does not install firewall3/iptables rules, so it remains on the fw4/nftables stack. Its source is an older implementation; validate its rule generation and rate enforcement on the actual fw4/Linux 6.18 image. Airoha PPE/nft flow offload may bypass some software QoS hooks, so compare QoS behavior with flow offload enabled and disabled before relying on shaping. The package is installed but no QoS policy is enabled automatically by this build.
+
+SmartDNS and AdGuard Home are installed together, but must use distinct listen endpoints/ports if both are started. Keep the existing DNS service as the only listener on a given address and port, and explicitly configure the upstream direction. The PPPoE relay configuration is empty until server/client interfaces are selected. Autoreboot ships with its schedule disabled. Watchcat and msd_lite are included for optional use; configure them deliberately before enabling their services.
+
 ### ZeroTier: pinned daemon, LuCI UI and fw4
 
 The build replaces the feed-provided `luci-app-zerotier` with the pinned [Ser9ei/luci-app-zerotier](https://github.com/Ser9ei/luci-app-zerotier) v1.2.4 commit `aa4d96c319adb11ff24b06a6a3945fa979fd9faf`. The LuCI package is an RPC/ubus management interface and depends on the separate `zerotier` daemon package.
