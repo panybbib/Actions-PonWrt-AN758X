@@ -4,12 +4,12 @@ Date: Thu, 18 Sep 2025 23:21:53 +0200
 Subject: [PATCH 6/6] add support for miniupnpc 2.2.8 (ZeroTier 1.14.2 context)
 
 ---
- osdep/PortMapper.cpp | 6 ++++++
- 1 file changed, 6 insertions(+)
+ osdep/PortMapper.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
 
 --- a/osdep/PortMapper.cpp
 +++ b/osdep/PortMapper.cpp
-@@ -233,1 +233,7 @@
+@@ -233,1 +233,5 @@
 -					if ((foundValidIGD = UPNP_GetValidIGD(devlist,&urls,&data,lanaddr,sizeof(lanaddr)))&&(lanaddr[0])) {
 +#if MINIUPNPC_API_VERSION < 18
 +					if ((foundValidIGD = UPNP_GetValidIGD(devlist,&urls,&data,lanaddr,sizeof(lanaddr)))&&(lanaddr[0])) {
