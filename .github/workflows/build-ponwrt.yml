@@ -413,13 +413,13 @@ jobs:
           # 这里显式确认 PON 核心链路还在，否则编出来光口不通
           # =========================================================
           MISSING=""
-          for p in kmod-airoha-xpon kmod-airoha-pon-frontend airoha-pond airoha-ponctl luci-app-pon; do
+          for p in kmod-airoha-xpon kmod-airoha-pon-frontend airoha-pond airoha-ponctl luci-app-pon zerotier luci-app-zerotier; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               MISSING="$MISSING $p"
             fi
           done
           if [ -n "$MISSING" ]; then
-            echo "::error::以下关键包在 defconfig 后未启用，检查 feeds 是否完整:$MISSING"
+            echo "::error::PON / ZeroTier 关键包在 defconfig 后未启用，检查 feeds 与版本锁定:$MISSING"
             exit 1
           fi
           echo "✅ PON 关键包校验通过"
