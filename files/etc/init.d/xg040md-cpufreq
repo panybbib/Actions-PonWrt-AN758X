@@ -1,0 +1,30 @@
+#!/bin/sh /etc/rc.common
+# Boot conservative; keep ondemand tunables ready for the LuCI governor selector.
+START=96
+USE_PROCD=1
+
+write_tunable() {
+	local base="$1" name="$2" value="$3"
+	[ -w "$base/$name" ] || return 0
+	printf '%s\n' "$value" > "$base/$name" 2>/dev/null || true
+}
+
+start_service() {
+	local policy governors base
+	for policy in /sys/devices/system/cpu/cpufreq/policy[0-9]*; do
+		[ -d "$policy" ] || continue
+		governors="$(cat "$policy/scaling_available_governors" 2>/dev/null || true)"
+		case " $governors " in
+			*" conservative "*) printf '%s\n' conservative > "$policy/scaling_governor" 2>/dev/null || true ;;
+		esac
+		base="$policy/conservative"
+		write_tunable "$base" up_threshold 70
+		write_tunable "$base" down_threshold 30
+		write_tunable "$base" freq_step 10
+		write_tunable "$base" sampling_down_factor 2
+		base="$policy/ondemand"
+		write_tunable "$base" up_threshold 75
+		write_tunable "$base" sampling_down_factor 2
+		write_tunable "$base" powersave_bias 100
+	done
+}
