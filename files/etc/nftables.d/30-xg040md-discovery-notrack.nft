@@ -1,0 +1,9 @@
+# SSDP and WS-Discovery are LAN multicast discovery traffic, not sessions.
+# Run before conntrack (raw priority -300) to keep these packets out of the
+# conntrack table. The interface is the XG-040G-MD LAN bridge.
+chain xg040md_lan_discovery_notrack {
+	type filter hook prerouting priority -301; policy accept;
+	iifname "br-lan" ip daddr 239.255.255.250 udp dport 1900 notrack
+	iifname "br-lan" ip daddr 239.255.255.250 udp dport 3702 notrack
+	iifname "br-lan" ip6 daddr ff02::c udp dport 3702 notrack
+}
