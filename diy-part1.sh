@@ -24,6 +24,32 @@ else
   echo "[OK] Enabled NET_AIROHA_FLOW_STATS in the AN7581 kernel config"
 fi
 
+
+# AN7581 cpufreq default: conservative; keep ondemand available for manual selection.
+python3 - "$AIROHA_KERNEL_CONFIG" <<'PY'
+from pathlib import Path
+import re, sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+ondemand = re.compile(r"^(?:CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND=.*|# CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND is not set)$", re.M)
+conservative = re.compile(r"^(?:CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=.*|# CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE is not set)$", re.M)
+if len(ondemand.findall(text)) != 1:
+    raise SystemExit("expected exactly one CPU_FREQ_DEFAULT_GOV_ONDEMAND selection")
+text = ondemand.sub("# CONFIG_CPU_FREQ_DEFAULT_GOV_ONDEMAND is not set", text, count=1)
+matches = conservative.findall(text)
+if len(matches) > 1:
+    raise SystemExit("duplicate CPU_FREQ_DEFAULT_GOV_CONSERVATIVE entries")
+if matches:
+    text = conservative.sub("CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y", text, count=1)
+else:
+    text = text.rstrip() + "\nCONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y\n"
+if "CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y" not in text:
+    raise SystemExit("failed to select conservative cpufreq default")
+path.write_text(text, encoding="utf-8")
+PY
+echo "[OK] AN7581 cpufreq default set to conservative; ondemand remains available."
+
 # Require the reviewed upstream RX-ring sizing backport.
 # The pinned PonWrt source carries commit e84b89f17a12; do not inject the
 # later-withdrawn RX_NO_CPU_DSCP interrupt patch.
@@ -56,6 +82,7 @@ fi
 
 ./scripts/feeds update custom
 ./scripts/feeds install -p custom "$PKG_NAME"
+./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom nft-qos
 ./scripts/feeds install -p custom luci-app-nft-qos
 
