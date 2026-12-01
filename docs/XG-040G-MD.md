@@ -27,6 +27,12 @@ The current nft-fullcone package description identifies UDP as the supported ful
 
 FullCone availability is not proof of PPE hardware acceleration. Test four combinations separately: FullCone off/on and software/hardware flow offload. During IPv4 PPPoE NAT tests, inspect nft rules, conntrack behavior, PPE counters, CPU load, packet loss and bidirectional throughput. If FullCone causes missed flows, instability or a throughput regression with PPE, disable FullCone or hardware offload according to the measured result rather than assuming both features compose correctly.
 
+## HQoS package and packet-ordering policy
+
+The image includes the pinned per-client `luci-app-hqos` interface. The pinned kernel source has no `kmod-airoha-an7581-ppe` package or matching `an7581-bsp-ppe.0.auto` sysfs device, so the build removes that unavailable optional dependency and retains the CPU/IFB shaping backend. This is **not** native AN7581 PPE HQoS. Hardware mode remains dependent on a matching BSP driver and its runtime readiness flags; do not claim it is active on this source pin.
+
+The default network policy disables software and hardware flow offload, sets `packet_steering=0`, stops/disables `packet_steering`, and forwards LLDP through `br-lan` with `group_fwd_mask=0x4000`. Consequently, the PPE bind-rate helper is a manual runtime experiment only and is dormant under the default offload policy. The PSE dashboard now distinguishes historical cumulative drops from drops observed during the latest poll; its reset button stores a browser-local baseline and does not clear hardware counters.
+
 ## Community network tuning experiments
 
 The community-tuning branch carries an opt-in comparison profile in `files/etc/sysctl.d/99-xg040md-community-net.conf`. It sets `vm.percpu_pagelist_high_fraction=128`, `netdev_max_backlog=16384`, `netdev_budget=600`, `dev_weight=128`, and 16 MiB maximum/autotune TCP and socket buffer ceilings. The TCP receive/send default remains 256 KiB rather than 16 MiB to avoid multiplying memory use across sockets. `net.core.rmem_max/wmem_max` constrain permitted socket buffer sizes; they do not preallocate that amount for each socket.
