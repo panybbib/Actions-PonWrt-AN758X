@@ -35,6 +35,19 @@ The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as
 
 `luci-app-airoha-npu` is a LuCI monitoring/control interface, not the kernel driver. Selecting `kmod-nf-flow` and `kmod-nft-offload` does not prove PPPoE NAT is forwarded by PPE. Verify PPE counters and real routed WAN-to-LAN tests before claiming hardware acceleration or 2.5Gbps line rate.
 
+
+## HQoS and forwarding-order policy
+
+The image includes the pinned per-client `luci-app-hqos` interface. The package's current Airoha backend probes `/sys/bus/platform/devices/an7581-bsp-ppe.0.auto/hqos_clients` and requires a matching BSP driver status. The pinned `pbs05/ponwrt` AN7581 source does not define `kmod-airoha-an7581-ppe` or that sysfs interface, so the build removes only that unavailable package dependency. On this source pin, HQoS therefore uses the supported CPU/IFB software-shaping backend; it does not constitute native Airoha PPE HQoS. The service is disabled by default and must be explicitly enabled/configured.
+
+The stable image sets `flow_offloading=0`, `flow_offloading_hw=0` and `packet_steering=0`, disables the `packet_steering` init service, and forwards LLDP through `br-lan` with bridge `group_fwd_mask=0x4000`. This is the selected packet-ordering policy for the current image. It deliberately prioritizes preserving the observed media/VoIP traffic behavior over enabling flowtable acceleration.
+
+The PSE dashboard distinguishes drops newly observed during the current polling interval from historical cumulative hardware counters. Its **Reset Drop Baseline** button stores a per-browser baseline; it does not clear hardware counters. A counter reset/wrap below the saved baseline automatically reinitializes that port's baseline.
+
+The build also installs `xg040md-ppe-bind-rate.sh` for reversible PPE threshold experiments. The Airoha bind-rate driver default is 30 pps. Once hardware flow offload is initialized, `xg040md-ppe-bind-rate.sh set 5` applies 5 pps to both L2B and L3; `default` restores 30/30. Because the stable image keeps hardware flow offload disabled, this setting is dormant under the default policy and is not applied automatically. Do not enable flowtable merely to activate this threshold without separately testing packet ordering and VoIP stability.
+
+The boot default cpufreq governor is changed to `conservative`; the service presets `up_threshold=70`, `down_threshold=30`, `freq_step=10`, and `sampling_down_factor=2` where the kernel exposes those tunables. It also leaves `ondemand` available with `up_threshold=75`, `sampling_down_factor=2`, and `powersave_bias=100` (10% in the governor's 0–1000 scale). Temperature around 68°C is a tuning objective, not a guaranteed result; validate under identical load and ambient conditions.
+
 ## LuCI NPU dashboard and CPU PLL policy
 
 The build pins `luanmuc/luci-app-airoha-npu` to reviewed upstream commit `078003a6eba2bd26e0eb042395000eeba214a667` (the package still reports version 1.3.0) and applies the XG-040G-MD policy/telemetry patch after checkout. The upstream PLL implementation checks register reads and writes, snapshots the original values and restores them on failed transitions; it also identifies the SoC before selecting the PLL register map. Follow-up fixes make the feed package name explicit, prefer the CPU-die thermal sensor, obtain the NPU firmware version from the path actually requested by the driver, and add a safe `devmem_dec()` fallback so a failed Frame Engine register read cannot produce malformed JSON. These improvements are retained rather than carrying forward the older v1.2.1 PLL writer.
