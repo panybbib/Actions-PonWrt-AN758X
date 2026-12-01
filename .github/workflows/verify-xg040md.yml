@@ -1,7 +1,7 @@
 name: Verify XG-040G-MD customization
 on:
   push:
-    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning]
+    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning, experiment/an7581-combined]
   pull_request:
     branches: [master]
   workflow_dispatch:
