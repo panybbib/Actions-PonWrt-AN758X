@@ -89,14 +89,17 @@ else
   printf '%s\n' "$PPP_RELAY_FEED_LINE" >> feeds.conf.default
 fi
 ./scripts/feeds update local
-# Remove any stale link installed from the upstream LuCI feed before installing
-# the same package name from the repository-owned local feed.
+# Do not use "scripts/feeds install" here: its preferred-feed lookup can fall
+# back to the upstream luci source package when the local index does not expose
+# this package as a distinct source. Link the repository-owned package directly.
 rm -rf "$PWD/package/feeds/luci/luci-app-pppoe-relay"
-./scripts/feeds install -p local luci-app-pppoe-relay
-[ -L "$PWD/package/feeds/local/luci-app-pppoe-relay" ] || die "Local PPPoE Relay feed package symlink is missing"
+mkdir -p "$PWD/package/feeds/local"
+rm -f "$PWD/package/feeds/local/luci-app-pppoe-relay"
+ln -s "$PPP_RELAY_LOCAL" "$PWD/package/feeds/local/luci-app-pppoe-relay"
+[ -L "$PWD/package/feeds/local/luci-app-pppoe-relay" ] || die "Local PPPoE Relay package symlink is missing"
 [ -f "$PWD/package/feeds/local/luci-app-pppoe-relay/Makefile" ] || die "Local PPPoE Relay package Makefile is not reachable"
 [ ! -e "$PWD/package/feeds/local/luci-app-pppoe-relay/root/etc/init.d/pppoe-relay" ] || die "Local LuCI package still contains the conflicting init script"
-echo "[OK] Local PPPoE Relay feed installed; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
+echo "[OK] Local PPPoE Relay package linked directly; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
 
 bash "$GITHUB_WORKSPACE/scripts/prepare-zerotier.sh"
 
