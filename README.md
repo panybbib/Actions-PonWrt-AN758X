@@ -14,11 +14,11 @@ Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
 | Remote management | ZeroTier |
 | IPTV | `luci-app-iptv` + Simplified Chinese translation (ISP-specific VLAN/multicast configuration required) |
 | Proxy | None |
-| Additional LuCI apps | Scheduled reboot, nftables QoS, SmartDNS, PPPoE relay, Watchcat, msd_lite |
+| Additional LuCI apps | Scheduled reboot, nftables QoS, SmartDNS, PPPoE relay, Watchcat, rtp2httpd (IPTV multicast-to-HTTP) |
 
 ZeroTier is pinned reproducibly: the LuCI UI uses [Ser9ei/luci-app-zerotier](https://github.com/Ser9ei/luci-app-zerotier) v1.2.4, and the daemon is built from [ZeroTierOne](https://github.com/zerotier/ZeroTierOne) 1.14.2. fw4 remains the firewall backend (nftables); the selected LuCI app manages the ZeroTier service and status but does not create fw4 zones, NAT or forwarding policy. Configure any required ZeroTier-to-LAN/WAN access in firewall4 rather than adding fw3/iptables rules. Note that the app upstream recommends daemon 1.16.2 or later; 1.14.2 is intentionally pinned here per the requested compatibility target and requires on-device validation of all status views.
 
-The default image also includes `luci-app-autoreboot`, `luci-app-nft-qos`, `luci-app-smartdns`, `luci-app-pppoe-relay`, `luci-app-watchcat` and `luci-app-msd_lite`. `luci-app-nft-qos` and its `nft-qos` backend are pulled from a commit-pinned custom feed because they are absent from the current ImmortalWrt LuCI feed. These are package selections only: configure and enable each service as needed. SmartDNS and AdGuard Home must not bind the same address and port; nft-qos shaping needs A/B validation against the Airoha PPE/flow-offload path.
+The default image also includes `luci-app-autoreboot`, `luci-app-nft-qos`, `luci-app-smartdns`, `luci-app-pppoe-relay`, `luci-app-watchcat`, `rtp2httpd`, `luci-app-rtp2httpd` and its Chinese translation. `luci-app-nft-qos` and its `nft-qos` backend are pulled from a commit-pinned custom feed because they are absent from the current ImmortalWrt LuCI feed. These are package selections only: configure and enable each service as needed. SmartDNS and AdGuard Home must not bind the same address and port; nft-qos shaping needs A/B validation against the Airoha PPE/flow-offload path.
 
 The pinned AN7581 config selects `CONFIG_NET_AIROHA=y`, `CONFIG_NET_AIROHA_NPU=y` and the optional `CONFIG_NET_AIROHA_FLOW_STATS` diagnostic counters. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
 
@@ -39,3 +39,6 @@ See [docs/XG-040G-MD.md](docs/XG-040G-MD.md).
 - The `toolchain-cache` Release is retained because it contains build-cache data, not firmware.
 - Temporary firmware Actions artifacts expire after 2 days; old successful workflow runs are cleaned with a 1-day retention policy (minimum 1 run).
 - Git commit history is preserved for source traceability; no historical firmware binaries are committed to the source tree.
+
+
+IPTV stream forwarding uses `rtp2httpd` with its LuCI panel and Simplified Chinese translation. `msd_lite` and its LuCI application are disabled by default and are not part of the image.
