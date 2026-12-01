@@ -1,0 +1,6 @@
+#!/bin/sh
+[ "$ACTION" = add ] || [ "$ACTION" = bind ] || exit 0
+[ "$DEVICENAME" = "br-lan" ] || exit 0
+[ -w /sys/class/net/br-lan/bridge/group_fwd_mask ] || exit 0
+echo 0x4000 > /sys/class/net/br-lan/bridge/group_fwd_mask 2>/dev/null || true
+exit 0
