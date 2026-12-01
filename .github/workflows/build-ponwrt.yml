@@ -424,13 +424,24 @@ jobs:
           fi
           echo "✅ PON 关键包校验通过"
 
+          # SSH needs a real login shell, and FinalShell's file pane uses SFTP.
+          # Dropbear delegates SFTP to /usr/libexec/sftp-server, installed by
+          # openssh-sftp-server. Keep the standard BusyBox ash shell enabled.
+          for sym in CONFIG_PACKAGE_dropbear CONFIG_PACKAGE_openssh-sftp-server CONFIG_DROPBEAR_SFTPSERVER CONFIG_BUSYBOX_DEFAULT_ASH CONFIG_BUSYBOX_DEFAULT_SH_IS_ASH; do
+            if ! grep -qx "${sym}=y" .config; then
+              echo "::error::SSH/SFTP runtime prerequisite is missing after defconfig: ${sym}"
+              exit 1
+            fi
+          done
+          echo "✅ SSH shell / Dropbear SFTP configuration verified"
+
           # =========================================================
           # 状态插件校验：第三方包若在 package/custom 里缺失，
           # defconfig 会把 .config 里的 =y 当无效符号静默删除，
           # 编完发现界面里没这个菜单时才察觉就晚了
           # =========================================================
           OPT_MISS=""
-          for p in luci-app-airoha-npu luci-app-autoreboot luci-app-nft-qos nft-qos luci-app-smartdns luci-app-pppoe-relay luci-app-watchcat luci-app-msd_lite; do
+          for p in luci-app-airoha-npu luci-app-autoreboot luci-app-nft-qos nft-qos luci-app-smartdns luci-app-pppoe-relay luci-app-watchcat luci-app-msd_lite openssh-sftp-server; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               OPT_MISS="$OPT_MISS $p"
               echo "::warning::${p} 在 defconfig 后未启用"
