@@ -3,7 +3,7 @@ local network = require "luci.model.network".init()
 local ifaces = sys.net:devices()
 local m, s, o
 
-m = Map("pppoe-relay", translate("PPPoE Relay"))
+m = Map("pppoe", translate("PPPoE Relay"))
 m.description = translate("Opening the PPPoE relay allows devices in the Intranet to create a separate PPPoE connection that can cross NAT.")
 s = m:section(TypedSection, "service")
 s.addremove = true
