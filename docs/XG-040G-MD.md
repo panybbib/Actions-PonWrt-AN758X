@@ -9,6 +9,8 @@ Target: Nokia XG-040G-MD, AN7581, profile `nokia_xg-040g-md-ubi`, kernel config 
 The profile keeps the EN7572 optical-front-end driver, PON frontend and xPON MAC drivers, PON userspace daemon/control tools, EN8811H 2.5GbE PHY driver/firmware, and the platform USB host-controller support. These are hardware-specific selections; do not replace them with another AN758x model's profile.
 
 ## IPTV
+The profile also selects `rtp2httpd`, `luci-app-rtp2httpd` and `luci-i18n-rtp2httpd-zh-cn`. The stream-forwarding daemon is disabled until explicitly configured; `msd_lite` is excluded as requested.
+
 `CONFIG_PACKAGE_luci-app-iptv=y` is enabled in `configs/nokia_xg-040g-md-ubi.config` and is enforced by `scripts/check-xg040md-config.sh` after `make defconfig`. The profile also builds the IPTV Simplified Chinese translation (`luci-i18n-iptv-zh-cn`) and retains `kmod-nft-bridge` and `kmod-nf-conntrack-bridge` for bridge-family firewall/conntrack use cases.
 
 The LuCI application is a configuration interface; it does not know the ISP's IPTV VLAN ID, DHCP/route requirements, multicast upstream interface, or set-top-box LAN port automatically. After installation, configure the provider-specific VLAN/bridge topology in LuCI and verify:
@@ -125,11 +127,11 @@ These changes can affect boot, IRQ routing, thermal stability, memory pressure, 
 ## Included services
 AdGuard Home core + LuCI, dnsmasq-full for DHCP, ZeroTier daemon + LuCI + TUN, and LuCI IPTV configuration. No proxy stack. DNS port 53 is not automatically reassigned on first boot; configure AdGuard Home and verify it before changing dnsmasq to DHCP-only. No ZeroTier ID or private credentials are embedded.
 
-The default image additionally includes six LuCI applications: `luci-app-autoreboot`, `luci-app-nft-qos`, `luci-app-smartdns`, `luci-app-pppoe-relay`, `luci-app-watchcat` and `luci-app-msd_lite`. Their backend dependencies are selected as well. `luci-app-nft-qos` is sourced from the pinned custom repository `rosywrt/nft-qos` at commit `2458d96e93964df4366cc01aa02a4b2296188eb6`; its frontend is adapted to the current LuCI feed layout and depends on `luci-compat` because it uses the older CBI API.
+The default image additionally includes six LuCI applications: `luci-app-autoreboot`, `luci-app-nft-qos`, `luci-app-smartdns`, `luci-app-pppoe-relay`, `luci-app-watchcat` and the `rtp2httpd` service, LuCI application and Chinese translation. `msd_lite` and its LuCI application are deliberately excluded. `luci-app-nft-qos` is sourced from the pinned custom repository `rosywrt/nft-qos` at commit `2458d96e93964df4366cc01aa02a4b2296188eb6`; its frontend is adapted to the current LuCI feed layout and depends on `luci-compat` because it uses the older CBI API.
 
 `nft-qos` creates its own `inet`/`netdev` nftables tables and does not install firewall3/iptables rules, so it remains on the fw4/nftables stack. Its source is an older implementation; validate its rule generation and rate enforcement on the actual fw4/Linux 6.18 image. Airoha PPE/nft flow offload may bypass some software QoS hooks, so compare QoS behavior with flow offload enabled and disabled before relying on shaping. The package is installed but rate limiting defaults to disabled (`limit_enable=0`); no QoS shaping policy is activated automatically by this build.
 
-SmartDNS and AdGuard Home are installed together, but must use distinct listen endpoints/ports if both are started. Keep the existing DNS service as the only listener on a given address and port, and explicitly configure the upstream direction. The PPPoE relay configuration is empty until server/client interfaces are selected. Autoreboot ships with its schedule disabled. Watchcat and msd_lite are included for optional use; configure them deliberately before enabling their services.
+SmartDNS and AdGuard Home are installed together, but must use distinct listen endpoints/ports if both are started. Keep the existing DNS service as the only listener on a given address and port, and explicitly configure the upstream direction. The PPPoE relay configuration is empty until server/client interfaces are selected. Autoreboot ships with its schedule disabled. Watchcat is included for optional use. IPTV multicast-to-HTTP forwarding is provided by `rtp2httpd`; the UI provides configuration and monitoring, while actual IPTV operation still requires provider-specific multicast interfaces and stream configuration.
 
 ### ZeroTier: pinned daemon, LuCI UI and fw4
 
