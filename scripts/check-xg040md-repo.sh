@@ -7,7 +7,7 @@ required_files=(
 "diy-part1.sh" "diy-part2.sh"
 "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/prepare-zerotier.sh"
 "scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh"
-"files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp"
+"files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp" "files/etc/sysctl.d/99-xg040md-network.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
 "files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh"
 "upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
@@ -72,4 +72,15 @@ grep -Fq 'CONFIG_PACKAGE_rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { e
 grep -Fq 'CONFIG_PACKAGE_luci-app-rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd LuCI app is not selected"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-cn=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd Chinese translation is not selected"; exit 1; }
 grep -Fq '# CONFIG_PACKAGE_msd_lite is not set' configs/nokia_xg-040g-md-ubi.config || { echo "::error::msd_lite must remain disabled"; exit 1; }
+grep -Fq 'net.core.rmem_max = 16777216' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::16 MiB socket receive-buffer ceiling missing"; exit 1; }
+grep -Fq 'net.core.wmem_max = 16777216' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::16 MiB socket send-buffer ceiling missing"; exit 1; }
+grep -Fq 'net.ipv4.tcp_rmem = 4096 87380 16777216' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::TCP receive-buffer ceiling missing"; exit 1; }
+grep -Fq 'net.ipv4.tcp_wmem = 4096 65536 16777216' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::TCP send-buffer ceiling missing"; exit 1; }
+grep -Fq 'net.core.netdev_max_backlog = 16384' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::netdev backlog tuning missing"; exit 1; }
+grep -Fq 'net.core.netdev_budget = 600' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::netdev budget tuning missing"; exit 1; }
+grep -Fq 'net.core.dev_weight = 128' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::NAPI dev_weight tuning missing"; exit 1; }
+grep -Fq 'vm.percpu_pagelist_high_fraction = 128' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::per-CPU page-list tuning missing"; exit 1; }
+grep -Fq 'priority -301' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::LAN discovery NOTRACK must run before conntrack"; exit 1; }
+grep -Fq 'ip daddr 239.255.255.250 udp dport 1900 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
+grep -Fq 'udp dport 3702 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WS-Discovery NOTRACK rule missing"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
