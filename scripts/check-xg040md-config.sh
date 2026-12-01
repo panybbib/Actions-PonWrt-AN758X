@@ -75,6 +75,7 @@ if [ -n "$KERNEL_CONFIG" ]; then
     CONFIG_NET_AIROHA=y
     CONFIG_NET_AIROHA_NPU=y
     CONFIG_NET_AIROHA_FLOW_STATS=y
+    CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y
   )
   kernel_missing=()
   for item in "${kernel_required[@]}"; do
@@ -94,6 +95,14 @@ if grep -Eq "$proxy_re" "$CONFIG"; then
   grep -E "$proxy_re" "$CONFIG"
   exit 1
 fi
+
+
+for p in momo luci-app-momo sing-box samba4 wsdd2 luci-app-samba4; do
+  if grep -qE "^CONFIG_PACKAGE_${p}=(y|m)$" "$CONFIG"; then
+    echo "::error::Unexpected optional service selected: $p"
+    exit 1
+  fi
+done
 
 echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
