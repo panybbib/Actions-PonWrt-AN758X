@@ -70,6 +70,24 @@ python3 "$GITHUB_WORKSPACE/scripts/patch-airoha-npu-dashboard.py" --mode stable 
 [ -f "$PKG_DIR/Makefile" ] || die "$PKG_NAME Makefile missing"
 grep -q 'LUCI_TITLE' "$PKG_DIR/Makefile" || die "Not a LuCI package"
 
+
+# Pin and vendor the per-client HQoS LuCI application.
+# The package probes the AN7581 BSP sysfs backend, but the pinned PonWrt
+# kernel does not provide that driver. Keep CPU/IFB shaping and remove only
+# the unavailable BSP module dependency.
+readonly HQOS_SOURCE_DIR="$PWD/tmp/hqos-luci-source"
+readonly HQOS_DEST="$PWD/package/custom/luci-app-hqos"
+[[ "$HQOS_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid HQoS source commit pin"
+rm -rf "$HQOS_SOURCE_DIR" "$HQOS_DEST"
+git clone --filter=blob:none --no-checkout --depth=1 "$HQOS_REPO" "$HQOS_SOURCE_DIR"
+git -C "$HQOS_SOURCE_DIR" fetch --depth=1 origin "$HQOS_COMMIT"
+git -C "$HQOS_SOURCE_DIR" sparse-checkout init --cone
+git -C "$HQOS_SOURCE_DIR" sparse-checkout set applications/luci-app-hqos
+git -C "$HQOS_SOURCE_DIR" checkout --detach FETCH_HEAD
+cp -a "$HQOS_SOURCE_DIR/applications/luci-app-hqos" "$HQOS_DEST"
+python3 "$GITHUB_WORKSPACE/scripts/patch-hqos-package.py" --package "$HQOS_DEST"
+[ -f "$HQOS_DEST/Makefile" ] || die "HQoS LuCI package was not staged"
+
 bash "$GITHUB_WORKSPACE/scripts/prepare-nft-qos.sh"
 
 # Register package/custom as a local feed; otherwise Kconfig cannot see the package.
@@ -82,6 +100,7 @@ fi
 
 ./scripts/feeds update custom
 ./scripts/feeds install -p custom "$PKG_NAME"
+./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom nft-qos
 ./scripts/feeds install -p custom luci-app-nft-qos
@@ -141,7 +160,7 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in "$PKG_NAME" nft-qos luci-app-nft-qos \
+for p in "$PKG_NAME" luci-app-hqos nft-qos luci-app-nft-qos \
   luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
   openssh-sftp-server; do
