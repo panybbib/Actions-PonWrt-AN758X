@@ -54,7 +54,7 @@ elif new not in text:
     raise SystemExit("nft-qos PO header does not declare zh_CN or zh_Hans")
 path.write_text(text, encoding="utf-8")
 PY
-grep -Fq '"Language: zh_Hans\\n"' "$QOS_PO" || die "Failed to normalize nft-qos PO language header"
+grep -Fq '"Language: zh_Hans\n"' "$QOS_PO" || die "Failed to normalize nft-qos PO language header"
 [ ! -d "$QOS_PO_OLD_DIR" ] || die "Legacy nft-qos po/zh-cn directory remains"
 echo "[OK] nft-qos zh_Hans translation normalized: $QOS_PO"
 sed -i 's|^include ../../luci.mk$|include $(TOPDIR)/feeds/luci/luci.mk|' "$CUSTOM_DIR/luci-app-nft-qos/Makefile"
