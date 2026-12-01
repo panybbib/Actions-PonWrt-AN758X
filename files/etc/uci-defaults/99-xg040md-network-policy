@@ -1,0 +1,21 @@
+#!/bin/sh
+# Preserve packet ordering on XG-040G-MD and allow LLDP frames across br-lan.
+uci -q batch <<'EOF'
+set network.globals.packet_steering='0'
+commit network
+set firewall.@defaults[0].flow_offloading='0'
+set firewall.@defaults[0].flow_offloading_hw='0'
+commit firewall
+EOF
+
+if [ -x /etc/init.d/packet_steering ]; then
+	/etc/init.d/packet_steering disable 2>/dev/null || true
+	/etc/init.d/packet_steering stop 2>/dev/null || true
+fi
+
+if [ -w /sys/class/net/br-lan/bridge/group_fwd_mask ]; then
+	echo 0x4000 > /sys/class/net/br-lan/bridge/group_fwd_mask 2>/dev/null || true
+fi
+
+[ -x /etc/init.d/xg040md-cpufreq ] && /etc/init.d/xg040md-cpufreq enable 2>/dev/null || true
+exit 0
