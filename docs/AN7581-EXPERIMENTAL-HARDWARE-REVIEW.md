@@ -1,7 +1,7 @@
 # AN7581 experimental hardware-feature review
 
-> Branch: `experiment/an7581-hw-risk-review`  
-> Baseline parent: `6f5992d8845000fae0b35bee11cf08f810647399`  
+> Branch: `experiment/an7581-combined`  
+> Integration baseline: `XG-040G-MD-custom` + `experiment/an7581-community-tuning` + `experiment/an7581-hw-risk-review`  
 > Upstream: `pbs05/ponwrt@f6977f2947eb355b106470354feae3d14868fbdd`  
 > Status: **compile/runtime validation pending; do not merge into the stable build branch yet.**
 
