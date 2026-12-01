@@ -10,6 +10,7 @@ s.anonymous = true
 s.template = "cbi/tblsection"
 
 o = s:option(Flag, "enabled", translate("Enabled"))
+o.default = "1"
 o.rmempty = false
 
 -- rp-pppoe-relay's init script calls network_get_physdev() for each value.
@@ -32,13 +33,21 @@ end
 local hint = translate("Select a logical network interface, not a physical device name such as eth0.")
 o = s:option(ListValue, "server_interface", translate("Server Interface"))
 add_networks(o)
-o.rmempty = true
+o.rmempty = false
 o.description = hint
 
 o = s:option(ListValue, "client_interface", translate("Client Interface"))
 add_networks(o)
-o.rmempty = true
+o.rmempty = false
 o.description = hint
+
+-- The upstream daemon is a procd service. Its own UCI/interface triggers are
+-- registered when it starts, so explicitly enable and restart it after the
+-- first configuration save as well as subsequent saves.
+m.on_after_commit = function(self)
+	sys.call("/etc/init.d/pppoe-relay enable >/dev/null 2>&1")
+	sys.call("/etc/init.d/pppoe-relay restart >/dev/null 2>&1")
+end
 
 o = s:option(Button, "is_run", translate("Check"))
 function o.write(self, section)
