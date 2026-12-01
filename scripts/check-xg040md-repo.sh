@@ -6,7 +6,7 @@ required_files=(
 "configs/nokia_xg-040g-md-ubi.config"
 "diy-part1.sh" "diy-part2.sh"
 "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/prepare-zerotier.sh"
-"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/xg040md-ppe-bind-rate.sh" "scripts/patch-hqos-package.py"
+"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/xg040md-ppe-bind-rate.sh" "scripts/patch-hqos-package.py" "scripts/prepare-rtp2httpd.sh"
 "files/etc/sysctl.d/99-xg040md-community-net.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
 "files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp" "files/etc/init.d/xg040md-cpufreq"
 "upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
@@ -16,6 +16,7 @@ for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f";
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
 python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec"); compile(open("scripts/patch-hqos-package.py", encoding="utf-8").read(), "scripts/patch-hqos-package.py", "exec")'
 sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh scripts/xg040md-ppe-bind-rate.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq
+bash -n scripts/prepare-rtp2httpd.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
@@ -78,6 +79,10 @@ grep -Fq 'net.core.netdev_max_backlog = 16384' files/etc/sysctl.d/99-xg040md-com
 grep -Fq 'net.ipv4.tcp_rmem = 4096 262144 16777216' files/etc/sysctl.d/99-xg040md-community-net.conf || { echo "::error::16 MiB TCP rmem ceiling missing"; exit 1; }
 grep -Fq 'xg040md-ssdp-v4-notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
 grep -Fq 'xg040md-wsd-v4-notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WSD NOTRACK rule missing"; exit 1; }
+grep -Fxq 'RTP2HTTPD_REPO=https://github.com/stackia/rtp2httpd' upstream.lock || { echo "::error::rtp2httpd repository pin missing"; exit 1; }
+grep -Fxq 'RTP2HTTPD_VERSION=3.17.2' upstream.lock || { echo "::error::rtp2httpd version pin missing"; exit 1; }
+grep -Fxq 'RTP2HTTPD_COMMIT=a54b5ebfbfd7155054900e4dd6e88387053d2160' upstream.lock || { echo "::error::rtp2httpd commit pin missing"; exit 1; }
+grep -Fq 'prepare-rtp2httpd.sh' diy-part1.sh || { echo "::error::rtp2httpd source staging missing"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd daemon is not selected"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-app-rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd LuCI app is not selected"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-cn=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd Chinese translation is not selected"; exit 1; }
