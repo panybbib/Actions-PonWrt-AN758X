@@ -100,7 +100,7 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in "$PKG_NAME" nft-qos luci-app-nft-qos; do
+for p in "$PKG_NAME" nft-qos luci-app-nft-qos luci-app-pppoe-relay; do
   grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
 done
 echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
