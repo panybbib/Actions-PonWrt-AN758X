@@ -28,6 +28,36 @@ grep -Fq "option limit_enable '1'" "$QOS_CONFIG" || die "Unexpected nft-qos defa
 sed -i "s/option limit_enable '1'/option limit_enable '0'/" "$QOS_CONFIG"
 grep -Fq "option limit_enable '0'" "$QOS_CONFIG" || die "Failed to disable default rate limiting"
 cp -a "$SRC_DIR/repo/luci-app-nft-qos" "$CUSTOM_DIR/luci-app-nft-qos"
+
+# The source repository still stores Simplified Chinese under the legacy
+# zh-cn directory. luci.mk discovers languages from po/<LUCI_LANG> and this
+# firmware enables zh_Hans, so normalize the feed layout before package scan.
+readonly QOS_PO_OLD_DIR="$CUSTOM_DIR/luci-app-nft-qos/po/zh-cn"
+readonly QOS_PO_DIR="$CUSTOM_DIR/luci-app-nft-qos/po/zh_Hans"
+if [ -d "$QOS_PO_OLD_DIR" ]; then
+  mkdir -p "$QOS_PO_DIR"
+  cp -a "$QOS_PO_OLD_DIR/." "$QOS_PO_DIR/"
+  rm -rf "$QOS_PO_OLD_DIR"
+fi
+readonly QOS_PO="$QOS_PO_DIR/nft-qos.po"
+[ -f "$QOS_PO" ] || die "nft-qos Simplified Chinese translation po/zh_Hans/nft-qos.po missing"
+python3 - "$QOS_PO" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+old = '"Language: zh_CN\\n"'
+new = '"Language: zh_Hans\\n"'
+if old in text:
+    text = text.replace(old, new, 1)
+elif new not in text:
+    raise SystemExit("nft-qos PO header does not declare zh_CN or zh_Hans")
+path.write_text(text, encoding="utf-8")
+PY
+grep -Fq '"Language: zh_Hans\\n"' "$QOS_PO" || die "Failed to normalize nft-qos PO language header"
+[ ! -d "$QOS_PO_OLD_DIR" ] || die "Legacy nft-qos po/zh-cn directory remains"
+echo "[OK] nft-qos zh_Hans translation normalized: $QOS_PO"
 # This package used a feed-relative include from the old feeds/luci tree.
 # The package now lives under package/custom, so resolve current LuCI makefile
 # directly through TOPDIR and retain legacy CBI runtime support.
