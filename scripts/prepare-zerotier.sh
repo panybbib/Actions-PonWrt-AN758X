@@ -57,6 +57,17 @@ grep -Fq 'PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz' "$ZT_MAKEFILE" || die "
 grep -Fq 'PKG_SOURCE_URL:=https://codeload.github.com/zerotier/ZeroTierOne/tar.gz/$(PKG_VERSION)?' "$ZT_MAKEFILE" || die "Unexpected ZeroTier source URL"
 grep -Fq 'PKG_BUILD_DIR:=$(BUILD_DIR)/ZeroTierOne-$(PKG_VERSION)' "$ZT_MAKEFILE" || die "Unexpected ZeroTier build directory"
 
+# This firmware target is AArch64 (Cortex-A53), not 32-bit ARM Cortex-A7.
+# The packages-feed 0003 patch is specifically for arm_cortex-a7-neon and its
+# ZeroTier 1.14.2 hunk no longer matches the pinned source. AArch64 GCC already
+# defines __ARM_NEON for this target, so the original NEON autodetection works;
+# skip only this ARMv7-specific patch and retain the other ZeroTier patches.
+readonly ZT_ARMV7_PATCH="$PWD/feeds/packages/net/zerotier/patches/0003-fix-compilation-for-arm_cortex-a7-neon.patch"
+if [ -f "$ZT_ARMV7_PATCH" ]; then
+  rm -f "$ZT_ARMV7_PATCH"
+  echo "[OK] Skipped ARMv7-only NEON patch for AArch64 Cortex-A53 target"
+fi
+
 # The current packages feed carries a miniupnpc 2.2.8 compatibility patch
 # written against 1.16.x formatting. Backport the same API-version guard using
 # the exact 1.14.2 source context so the patch applies instead of failing later.
