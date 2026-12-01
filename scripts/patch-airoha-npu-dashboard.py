@@ -203,6 +203,91 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
               "rate helper insertion")
     js = once(js, "function renderFeDiagram(fe, st) {", "function renderFeDiagram(fe, st, rates) {", "Frame Engine rate argument")
 
+    # Distinguish historical PSE counters from drops observed during the latest poll.
+    pse_helper = (
+        "\tvar ports = Array.isArray(fe.pse_ports) ? fe.pse_ports : [];\n"
+        "\tvar baseline = {};\n"
+        "\ttry { baseline = JSON.parse(localStorage.getItem('airoha_pse_drop_baseline') || '{}'); } catch(e) {}\n"
+        "\tvar lastPseDrops = window._lastPseDrops || {};\n"
+        "\twindow._lastPseDrops = lastPseDrops;\n"
+        "\tfunction dropState(port, value) {\n"
+        "\t\tvar current = Number(value) || 0;\n"
+        "\t\tvar base = Number(baseline[port]) || 0;\n"
+        "\t\tif (current < base) {\n"
+        "\t\t\tbase = 0;\n"
+        "\t\t\tbaseline[port] = 0;\n"
+        "\t\t\ttry { localStorage.setItem('airoha_pse_drop_baseline', JSON.stringify(baseline)); } catch(e) {}\n"
+        "\t\t}\n"
+        "\t\tvar previous = lastPseDrops[port];\n"
+        "\t\tvar active = previous !== undefined && current > previous;\n"
+        "\t\tlastPseDrops[port] = current;\n"
+        "\t\treturn { count: Math.max(0, current - base), active: active };\n"
+        "\t}\n"
+    )
+    js = once(js, "\tvar ports = Array.isArray(fe.pse_ports) ? fe.pse_ports : [];\n",
+              pse_helper, "PSE drop-state helper")
+    js = once(
+        js,
+        "var p7 = ports[7] || { iq: 0, oq: 0, drops: 0 };",
+        "var p7 = ports[7] || { iq: 0, oq: 0, drops: 0 };\n\tvar p7Drop = dropState(7, p7.drops);",
+        "P7 drop baseline"
+    )
+    js = once(
+        js,
+        "p7.drops > 0 ? E('span', { 'class': 'airoha-npu-error' }, _('Drop %s').format(fmtK(p7.drops))) : null",
+        "p7Drop.count > 0 ? E('span', { 'class': p7Drop.active ? 'airoha-npu-error' : 'airoha-npu-muted', 'title': p7Drop.active ? _('Active packet drops detected') : _('Historical cumulative drops') }, _('Drop %s').format(fmtK(p7Drop.count))) : null",
+        "P7 current/history drop rendering"
+    )
+    port_start = js.find("\tvar portCells = ports.filter(function(p){ return p.port !== 7 && p.port !== 3; }).map(function(p) {")
+    port_end_marker = "\n\t});\n\n\treturn E('div', {}, ["
+    port_end = js.find(port_end_marker, port_start)
+    if port_start < 0 or port_end < 0:
+        die("upstream PSE port-cell block not found")
+    port_cells = (
+        "\tvar portCells = ports.filter(function(p){ return p.port !== 7 && p.port !== 3; }).map(function(p) {\n"
+        "\t\tvar name = psePortMap[p.port] || '';\n"
+        "\t\tvar drop = dropState(p.port, p.drops);\n"
+        "\t\tvar cellCls = drop.active ? ' airoha-npu-pse-cell-drop' : '';\n"
+        "\t\tvar badge = null;\n"
+        "\t\tif (drop.active)\n"
+        "\t\t\tbadge = E('span', { 'class': 'airoha-npu-error', 'title': _('Active packet drops detected') }, fmtK(drop.count));\n"
+        "\t\telse if (drop.count > 0)\n"
+        "\t\t\tbadge = E('span', { 'class': 'airoha-npu-muted', 'title': _('Historical cumulative drops') }, fmtK(drop.count));\n"
+        "\t\treturn E('div', { 'class': 'airoha-npu-pse-cell' + cellCls }, [\n"
+        "\t\t\tE('div', { 'class': 'airoha-npu-text', 'style': 'font-weight:600;font-size:11px' }, ('P'+p.port+' '+name).trim()),\n"
+        "\t\t\tE('div', { 'style': 'display:flex;gap:8px;font-size:11px;margin-top:2px' }, [\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, 'IQ '+p.iq),\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, 'OQ '+p.oq),\n"
+        "\t\t\t\tbadge\n"
+        "\t\t\t].filter(Boolean))\n"
+        "\t\t]);\n"
+        "\t});"
+    )
+    js = js[:port_start] + port_cells + js[port_end + len("\n\t});"):]
+    old_pse_title = (
+        "\t\tE('div', { 'class': 'airoha-npu-text', 'style': 'font-size:12px;font-weight:600;margin-bottom:6px' }, _('PSE Port Queue Status')),\n"
+        "\t\tE('div', { 'class': 'airoha-npu-pse-grid' }, portCells)"
+    )
+    new_pse_title = (
+        "\t\tE('div', { 'style': 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px' }, [\n"
+        "\t\t\tE('span', { 'class': 'airoha-npu-text', 'style': 'font-size:12px;font-weight:600' }, _('PSE Port Queue Status')),\n"
+        "\t\t\tE('button', {\n"
+        "\t\t\t\t'class': 'cbi-button cbi-button-neutral',\n"
+        "\t\t\t\t'style': 'padding:1px 6px;font-size:11px;line-height:1.4',\n"
+        "\t\t\t\t'click': function(ev) {\n"
+        "\t\t\t\t\tev.preventDefault();\n"
+        "\t\t\t\t\tvar b = {};\n"
+        "\t\t\t\t\tports.forEach(function(port){ b[port.port] = Number(port.drops) || 0; });\n"
+        "\t\t\t\t\ttry { localStorage.setItem('airoha_pse_drop_baseline', JSON.stringify(b)); } catch(e) {}\n"
+        "\t\t\t\t\tvar fc = document.getElementById('airoha-npu-fe-container');\n"
+        "\t\t\t\t\tif (fc) { fc.innerHTML = ''; fc.appendChild(renderFeDiagram(fe, st, rates)); }\n"
+        "\t\t\t\t}\n"
+        "\t\t\t}, _('Reset Drop Baseline'))\n"
+        "\t\t]),\n"
+        "\t\tE('div', { 'class': 'airoha-npu-pse-grid' }, portCells)"
+    )
+    js = once(js, old_pse_title, new_pse_title, "PSE baseline reset button")
+
     gdm_start = js.find("\tfunction gdmCard(")
     gdm_end = js.find("\n\t// Helper: CDM offload bar", gdm_start)
     if gdm_start < 0 or gdm_end < 0:
@@ -316,6 +401,14 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
             die("could not update SoC Status menu translation")
     else:
         po_text = po_text.rstrip() + '\n\nmsgid "SoC Status"\nmsgstr "主控芯片状态"\n'
+    for msgid, msgstr in {
+        "Reset Drop Baseline": "重置丢包基准",
+        "Active packet drops detected": "检测到新增丢包",
+        "Historical cumulative drops": "历史累计丢包",
+    }.items():
+        if 'msgid "' + msgid + '"' not in po_text:
+            po_text = po_text.rstrip() + '\n\nmsgid "' + msgid + '"\nmsgstr "' + msgstr + '"\n'
+
     if po_target_path.exists():
         die("airoha-npu.po already exists; review duplicate translation catalogs")
     po_source_path.replace(po_target_path)
