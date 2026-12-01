@@ -93,7 +93,8 @@ make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
 for p in "$PKG_NAME" nft-qos luci-app-nft-qos \
   luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
-  luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn; do
+  luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
+  openssh-sftp-server; do
   grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
 done
 echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
