@@ -60,13 +60,31 @@ readonly AIROHA_RING_PATCH="$AIROHA_PATCH_DIR/182-v7.4-net-airoha-grow-the-small
 rm -f "$AIROHA_PATCH_DIR/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"
 grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" || die "Unexpected patch 182 revision; expected upstream commit e84b89f17a12"
 
+# Protect the AN7581 PPE and multicast fixes already reviewed in the pinned source.
+readonly AIROHA_PPE_BIND_PATCH="$AIROHA_PATCH_DIR/928-net-airoha-expose-PPE-bind-rate-threshold.patch"
+readonly AIROHA_NATIVE_L2B_PATCH="$AIROHA_PATCH_DIR/930-net-airoha-fix-native-l2b-entry-layout.patch"
+readonly AIROHA_FRAGLIST_GRO_PATCH="$AIROHA_PATCH_DIR/980-revert-fraglist-gro-by-default.patch"
+readonly AIROHA_LRO_PATCH="$AIROHA_PATCH_DIR/194-v7.2-net-airoha-add-LRO-offload-support.patch"
+for patch in "$AIROHA_PPE_BIND_PATCH" "$AIROHA_NATIVE_L2B_PATCH" \
+             "$AIROHA_FRAGLIST_GRO_PATCH" "$AIROHA_LRO_PATCH"; do
+  [ -f "$patch" ] || die "Required reviewed Airoha patch missing from pinned PonWrt source: $patch"
+done
+grep -Fq 'debugfs_create_file("bind_rate"' "$AIROHA_PPE_BIND_PATCH" || die "PPE bind-rate debugfs patch content mismatch"
+grep -Fq 'PPE_BIND_RATE_L2B_BIND_MASK' "$AIROHA_PPE_BIND_PATCH" || die "PPE bind-rate register fields missing"
+grep -Fq 'struct airoha_foe_l2b' "$AIROHA_NATIVE_L2B_PATCH" || die "AN7581 native L2B layout fix content mismatch"
+grep -Fq 'NETIF_F_GRO_FRAGLIST' "$AIROHA_FRAGLIST_GRO_PATCH" || die "fraglist GRO safety patch content mismatch"
+grep -Fq 'Signed-off-by: ming' "$AIROHA_FRAGLIST_GRO_PATCH" || die "expected ming fraglist GRO fix is missing"
+grep -Fq 'NETIF_F_LRO' "$AIROHA_LRO_PATCH" || die "Airoha hardware LRO patch content mismatch"
+echo "[OK] Pinned source contains PPE bind-rate, AN7581 native L2B, multicast GRO safety and Airoha LRO patches."
+
+
 [[ "$PKG_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid NPU UI commit pin"
 mkdir -p "$(dirname "$PKG_DIR")"
 rm -rf "$PKG_DIR"
 git clone --no-checkout --filter=blob:none "$PKG_REPO" "$PKG_DIR"
 git -C "$PKG_DIR" fetch --depth=1 origin "$PKG_COMMIT"
 git -C "$PKG_DIR" checkout --detach FETCH_HEAD
-python3 "$GITHUB_WORKSPACE/scripts/patch-airoha-npu-dashboard.py" --mode stable --package "$PKG_DIR"
+python3 "$GITHUB_WORKSPACE/scripts/patch-airoha-npu-dashboard.py" --mode experimental --package "$PKG_DIR"
 [ -f "$PKG_DIR/Makefile" ] || die "$PKG_NAME Makefile missing"
 grep -q 'LUCI_TITLE' "$PKG_DIR/Makefile" || die "Not a LuCI package"
 

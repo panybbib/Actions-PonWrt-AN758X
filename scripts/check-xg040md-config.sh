@@ -114,6 +114,7 @@ for p in momo luci-app-momo sing-box samba4 wsdd2 luci-app-samba4 msd_lite luci-
   fi
 done
 
+grep -Fq 'CONFIG_PACKAGE_kmod-crypto-hw-eip93=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::experimental EIP93 package is not selected"; exit 1; }
 echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
 echo "[NOTE] luci-app-iptv provides configuration UI; ISP-specific VLAN, IGMP proxy and multicast behavior still require runtime configuration and testing."

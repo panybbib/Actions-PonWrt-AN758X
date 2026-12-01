@@ -39,7 +39,7 @@ section "Airoha NPU / Ethernet / PHY"; dmesg 2>/dev/null | grep -Ei 'airoha|en75
 section "Interfaces"; ip -br link 2>/dev/null || ip link; ip -br addr 2>/dev/null || ip addr; ip -s link 2>/dev/null || true
 section "Ethernet stats"
 for dev in $(ip -o link show 2>/dev/null | awk -F': ' '{print $2}' | cut -d@ -f1); do
- command -v ethtool >/dev/null 2>&1 || break; echo "--- $dev ---"; ethtool "$dev" 2>/dev/null | grep -E 'Speed:|Duplex:|Link detected:' || true; ethtool -k "$dev" 2>/dev/null | grep -Ei 'generic-receive-offload|large-receive-offload|tcp-segmentation-offload|generic-segmentation-offload' || true; ethtool -S "$dev" 2>/dev/null | grep -Ei 'drop|error|miss|ppe|offload|rx_packets|tx_packets' | head -80 || true
+ command -v ethtool >/dev/null 2>&1 || break; echo "--- $dev ---"; ethtool "$dev" 2>/dev/null | grep -E 'Speed:|Duplex:|Link detected:' || true; ethtool -k "$dev" 2>/dev/null | grep -Ei 'generic-receive-offload|large-receive-offload|rx-gro-list|tcp-segmentation-offload|generic-segmentation-offload' || true; ethtool -S "$dev" 2>/dev/null | grep -Ei 'drop|error|miss|ppe|offload|rx_packets|tx_packets' | head -80 || true
 done
 section "PPPoE / IPv6"; ubus call network.interface.wan status 2>/dev/null || true; ubus call network.interface.wan6 status 2>/dev/null || true; logread 2>/dev/null | grep -Ei 'ppp|pppd|netifd|odhcp6c|odhcpd' | tail -100 || true
 section "nft flow offload"; nft list flowtables 2>/dev/null || true; nft list ruleset 2>/dev/null | grep -n -E 'flowtable|flow add|flow offload' || true

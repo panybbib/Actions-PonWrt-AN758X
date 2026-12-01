@@ -84,4 +84,11 @@ grep -Fq 'vm.percpu_pagelist_high_fraction = 128' files/etc/sysctl.d/99-xg040md-
 grep -Fq 'priority -301' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::LAN discovery NOTRACK must run before conntrack"; exit 1; }
 grep -Fq 'ip daddr 239.255.255.250 udp dport 1900 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
 grep -Fq 'udp dport 3702 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WS-Discovery NOTRACK rule missing"; exit 1; }
+grep -Fq '928-net-airoha-expose-PPE-bind-rate-threshold.patch' diy-part1.sh || { echo "::error::PPE bind-rate debugfs patch requirement missing"; exit 1; }
+grep -Fq '930-net-airoha-fix-native-l2b-entry-layout.patch' diy-part1.sh || { echo "::error::AN7581 native L2B layout patch requirement missing"; exit 1; }
+grep -Fq '980-revert-fraglist-gro-by-default.patch' diy-part1.sh || { echo "::error::multicast GRO safety patch requirement missing"; exit 1; }
+grep -Fq '194-v7.2-net-airoha-add-LRO-offload-support.patch' diy-part1.sh || { echo "::error::Airoha LRO patch requirement missing"; exit 1; }
+grep -Fq -- '--mode experimental' diy-part1.sh || { echo "::error::experimental dashboard mode is not selected"; exit 1; }
+grep -Fq '/etc/airoha-npu-overclock.enabled' scripts/patch-airoha-npu-dashboard.py || { echo "::error::experimental PLL opt-in guard missing"; exit 1; }
+grep -Fq '1450' scripts/patch-airoha-npu-dashboard.py || { echo "::error::experimental PLL ceiling missing"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."

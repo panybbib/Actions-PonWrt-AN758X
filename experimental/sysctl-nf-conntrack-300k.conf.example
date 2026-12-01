@@ -1,0 +1,4 @@
+# EXPERIMENT ONLY — NOT INSTALLED BY THE BUILD
+# Do not copy to /etc/sysctl.d until conntrack memory and load tests justify it.
+# Candidate single setting; hashsize and timeout values are intentionally untouched.
+net.netfilter.nf_conntrack_max=300000

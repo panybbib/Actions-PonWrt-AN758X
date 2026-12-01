@@ -20,7 +20,7 @@ def sub_once(text, pattern, replacement, label, flags=0):
         die(label + ": expected one regex match, found " + str(count))
     return updated
 
-def patch(package):
+def patch(package, mode):
     backend_path = package / "root/usr/libexec/rpcd/luci.airoha_npu"
     acl_path = package / "root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
     js_path = package / "htdocs/luci-static/resources/view/airoha_npu/status.js"
@@ -60,7 +60,7 @@ def patch(package):
     backend = sub_once(
         backend,
         r'(?m)^:.*AIROHA_OC_MAX_MHZ.*1600.*$',
-        "# XG-040G-MD policy ceiling; deliberately not environment-overridable.\nAIROHA_OC_MAX_MHZ=1400",
+        "# XG-040G-MD policy ceiling; deliberately not environment-overridable.\nAIROHA_OC_MAX_MHZ=" + ("1450" if mode == "experimental" else "1400"),
         "backend PLL ceiling"
     )
     backend = once(
@@ -134,7 +134,7 @@ def patch(package):
     # Frontend uses the backend-reported bounds, but independently clamp the
     # displayed maximum to 1400 MHz so a future config/env change cannot
     # accidentally expose a larger UI range.
-    js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || 1400, 1400);", "frontend PLL maximum")
+    js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || " + ("1450" if mode == "experimental" else "1400") + ", " + ("1450" if mode == "experimental" else "1400") + ");", "frontend PLL maximum")
     js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / WDT IRQ lines')", "frontend NPU metric label")
     js = once(js, "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)",
                  "_('%s | %s | %d WDT IRQ lines').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_wdt_irq_lines||0)",
@@ -371,6 +371,14 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
     poll = once(poll, "renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, rates)", "poll rate-aware Frame Engine render")
     js = js[:poll_start] + poll + js[poll_end:]
 
+    if mode == "experimental":
+        backend = once(
+            backend,
+            "set_overclock() {" + chr(10),
+            "set_overclock() {" + chr(10) + "\t[ -f /etc/airoha-npu-overclock.enabled ] || { echo '{\\"error\\":\\"overclock is disabled; create /etc/airoha-npu-overclock.enabled to opt in\\"}'; return; }" + chr(10),
+            "experimental overclock opt-in gate"
+        )
+
     # Keep both the dashboard heading and System Status menu title as
     # gettext keys, and emit the catalog under LUCI_BASENAME (airoha-npu).
     menu = json.loads(menu_path.read_text(encoding="utf-8"))
@@ -420,10 +428,10 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("stable",), default="stable")
+    parser.add_argument("--mode", choices=("stable", "experimental"), default="stable")
     parser.add_argument("--package", type=Path, required=True)
     args = parser.parse_args()
-    patch(args.package.resolve())
+    patch(args.package.resolve(), args.mode)
 
 if __name__ == "__main__":
     main()
