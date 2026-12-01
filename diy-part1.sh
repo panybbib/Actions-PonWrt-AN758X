@@ -83,6 +83,29 @@ readonly PPP_RELAY_FEED_LINE="src-link local $GITHUB_WORKSPACE/package/local"
 [ -f "$PPP_RELAY_LOCAL/Makefile" ] || die "Local luci-app-pppoe-relay source is missing"
 [ -f "$PWD/feeds/packages/net/rp-pppoe/Makefile" ] || die "rp-pppoe daemon package source is missing"
 grep -Fq 'files/pppoe-relay.init $(1)/etc/init.d/pppoe-relay' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay no longer owns the expected init script"
+readonly PPP_RELAY_INIT="$PWD/feeds/packages/net/rp-pppoe/files/pppoe-relay.init"
+[ -f "$PPP_RELAY_INIT" ] || die "rp-pppoe-relay init script is missing"
+python3 - "$PPP_RELAY_INIT" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+old = '[ -z "${NEED_INTFS}" ] || return 1 # need at least 2 interfaces, one for server(s) and one for client(s)'
+new = '''if [ -n "${NEED_INTFS}" ]; then
+		logger -t pppoe-relay "Not started: unable to resolve required netifd interfaces (missing=${NEED_INTFS}; server=${server_interfaces}; client=${client_interfaces})"
+		return 1
+	fi'''
+marker = 'unable to resolve required netifd interfaces'
+if marker not in text:
+    if old not in text:
+        raise SystemExit("unexpected rp-pppoe-relay init script; missing interface validation anchor")
+    text = text.replace(old, new, 1)
+path.write_text(text, encoding="utf-8")
+if marker not in path.read_text(encoding="utf-8"):
+    raise SystemExit("failed to add PPPoE Relay interface-resolution diagnostic")
+PY
+grep -Fq 'unable to resolve required netifd interfaces' "$PPP_RELAY_INIT" || die "PPPoE Relay interface diagnostic patch failed"
 if grep -qE '^src-link[[:space:]]+local[[:space:]]+' feeds.conf.default; then
   grep -qxF "$PPP_RELAY_FEED_LINE" feeds.conf.default || die "A different local feed path is already configured"
 else
