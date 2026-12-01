@@ -42,7 +42,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           TMP="$RUNNER_TEMP/rtp2httpd-work"
-          mkdir -p "$TMP/package/custom"
+          mkdir -p "$TMP/package/custom" "$TMP/include"
+          : > "$TMP/include/toplevel.mk"
           (
             cd "$TMP"
             GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash "$GITHUB_WORKSPACE/scripts/prepare-rtp2httpd.sh"
