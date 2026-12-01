@@ -443,7 +443,7 @@ jobs:
           # 编完发现界面里没这个菜单时才察觉就晚了
           # =========================================================
           OPT_MISS=""
-          for p in luci-app-airoha-npu luci-app-autoreboot luci-app-nft-qos nft-qos luci-app-smartdns luci-app-pppoe-relay luci-app-watchcat luci-app-msd_lite luci-app-hqos openssh-sftp-server; do
+          for p in luci-app-airoha-npu luci-app-autoreboot luci-app-nft-qos nft-qos luci-app-smartdns luci-app-pppoe-relay luci-app-watchcat luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn openssh-sftp-server; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               OPT_MISS="$OPT_MISS $p"
               echo "::warning::${p} 在 defconfig 后未启用"
