@@ -25,7 +25,10 @@ def patch(package):
     acl_path = package / "root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
     js_path = package / "htdocs/luci-static/resources/view/airoha_npu/status.js"
     makefile_path = package / "Makefile"
-    for path in (backend_path, acl_path, js_path, makefile_path):
+    menu_path = package / "root/usr/share/luci/menu.d/luci-app-airoha-npu.json"
+    po_source_path = package / "po/zh_Hans/luci-app-airoha-npu.po"
+    po_target_path = package / "po/zh_Hans/airoha-npu.po"
+    for path in (backend_path, acl_path, js_path, makefile_path, menu_path, po_source_path):
         if not path.is_file():
             die("missing upstream v1.3.0 file: " + str(path))
 
@@ -137,7 +140,7 @@ def patch(package):
                  "_('%s | %s | %d WDT IRQ lines').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_wdt_irq_lines||0)",
                  "frontend NPU metric value")
 
-    js = once(js, "_('Airoha SoC Status')", "_('主控芯片状态')", "dashboard heading Chinese label")
+    # Keep the upstream gettext key; the Chinese msgstr is supplied by the zh_Hans catalog.
 
     # Compute per-second rates from cumulative 32-bit hardware packet counters.
     # A high-to-low transition close to the 32-bit boundary is treated as wrap;
@@ -282,6 +285,43 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
     )
     poll = once(poll, "renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, rates)", "poll rate-aware Frame Engine render")
     js = js[:poll_start] + poll + js[poll_end:]
+
+    # Keep both the dashboard heading and System Status menu title as
+    # gettext keys, and emit the catalog under LUCI_BASENAME (airoha-npu).
+    menu = json.loads(menu_path.read_text(encoding="utf-8"))
+    menu_entry = menu.get("admin/status/npu")
+    if not isinstance(menu_entry, dict) or menu_entry.get("title") != "SoC Status":
+        die("unexpected SoC Status menu entry")
+    menu_path.write_text(json.dumps(menu, ensure_ascii=False, indent="\\t") + "\\n", encoding="utf-8")
+
+    po_text = po_source_path.read_text(encoding="utf-8")
+    if '"Language: zh_Hans\\\\n"' not in po_text:
+        die("Airoha NPU PO header must declare zh_Hans")
+    po_text, po_count = re.subn(
+        r'(?m)^msgid "Airoha SoC Status"\\nmsgstr ".*"
+    js_path.write_text(js, encoding="utf-8")
+    print("[OK] applied XG-040G-MD 500-1400 MHz PLL and telemetry policy to " + str(package))
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("stable",), default="stable")
+    parser.add_argument("--package", type=Path, required=True)
+    args = parser.parse_args()
+    patch(args.package.resolve())
+
+if __name__ == "__main__":
+    main()
+,
+        'msgid "Airoha SoC Status"\\nmsgstr "主控芯片状态"',
+        po_text,
+        count=1
+    )
+    if po_count != 1:
+        die("could not update Airoha SoC Status translation")
+    if 'msgid "SoC Status"' not in po_text:
+        po_text = po_text.rstrip() + '\\n\\nmsgid "SoC Status"\\nmsgstr "主控芯片状态"\\n'
+    po_source_path.replace(po_target_path)
+    po_target_path.write_text(po_text, encoding="utf-8")
 
     backend_path.write_text(backend, encoding="utf-8")
     js_path.write_text(js, encoding="utf-8")
