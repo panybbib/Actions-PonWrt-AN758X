@@ -1,0 +1,9 @@
+# Experimental LAN discovery bypass: only SSDP/WSD multicast.
+# This file is included by firewall4 inside table inet fw4.
+chain xg040md_discovery_notrack {
+	type filter hook prerouting priority -350; policy accept;
+
+	iifname "br-lan" ip daddr 239.255.255.250 udp dport 1900 counter notrack comment "xg040md-ssdp-v4-notrack"
+	iifname "br-lan" ip daddr 239.255.255.250 udp dport 3702 counter notrack comment "xg040md-wsd-v4-notrack"
+	iifname "br-lan" ip6 daddr ff02::c udp dport { 1900, 3702 } counter notrack comment "xg040md-discovery-v6-notrack"
+}
