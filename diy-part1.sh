@@ -101,7 +101,6 @@ fi
 ./scripts/feeds update custom
 ./scripts/feeds install -p custom "$PKG_NAME"
 ./scripts/feeds install -p custom luci-app-hqos
-./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom nft-qos
 ./scripts/feeds install -p custom luci-app-nft-qos
 
