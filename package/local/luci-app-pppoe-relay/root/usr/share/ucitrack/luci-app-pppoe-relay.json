@@ -1,4 +1,4 @@
 {
 	"config": "pppoe",
-	"init": [ "pppoe-relay" ]
+	"init": "pppoe-relay"
 }
