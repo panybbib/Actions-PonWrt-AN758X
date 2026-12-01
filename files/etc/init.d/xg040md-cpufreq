@@ -20,7 +20,7 @@ start_service() {
 		write_tunable "$base" up_threshold 70
 		write_tunable "$base" down_threshold 30
 		write_tunable "$base" freq_step 10
-		write_tunable "$base" sampling_down_factor 2
+		# conservative has no sampling_down_factor tunable in the Linux governor.
 		base="$policy/ondemand"
 		write_tunable "$base" up_threshold 75
 		write_tunable "$base" sampling_down_factor 2
