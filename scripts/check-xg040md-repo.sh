@@ -78,4 +78,8 @@ grep -Fq 'net.core.netdev_max_backlog = 16384' files/etc/sysctl.d/99-xg040md-com
 grep -Fq 'net.ipv4.tcp_rmem = 4096 262144 16777216' files/etc/sysctl.d/99-xg040md-community-net.conf || { echo "::error::16 MiB TCP rmem ceiling missing"; exit 1; }
 grep -Fq 'xg040md-ssdp-v4-notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
 grep -Fq 'xg040md-wsd-v4-notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WSD NOTRACK rule missing"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd daemon is not selected"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-app-rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd LuCI app is not selected"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-cn=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd Chinese translation is not selected"; exit 1; }
+grep -Fq '# CONFIG_PACKAGE_msd_lite is not set' configs/nokia_xg-040g-md-ubi.config || { echo "::error::msd_lite must remain disabled"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
