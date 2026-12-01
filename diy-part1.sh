@@ -59,6 +59,23 @@ fi
 ./scripts/feeds install -p custom nft-qos
 ./scripts/feeds install -p custom luci-app-nft-qos
 
+# Use the repository-owned LuCI PPPoE Relay source instead of the feed copy.
+# The upstream LuCI package ships a legacy /etc/init.d/pppoe-relay that
+# conflicts with the daemon package's procd-managed init script.
+readonly PPP_RELAY_LOCAL="$GITHUB_WORKSPACE/package/local/luci-app-pppoe-relay"
+readonly PPP_RELAY_FEED="$PWD/feeds/luci/applications/luci-app-pppoe-relay"
+[ -f "$PPP_RELAY_LOCAL/Makefile" ] || die "Local luci-app-pppoe-relay source is missing"
+[ -d "$PWD/feeds/luci/applications" ] || die "LuCI applications feed directory is missing"
+[ -f "$PWD/feeds/packages/net/rp-pppoe/Makefile" ] || die "rp-pppoe daemon package source is missing"
+grep -Fq 'files/pppoe-relay.init $(1)/etc/init.d/pppoe-relay' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay no longer owns the expected init script"
+./scripts/feeds install -p luci luci-app-pppoe-relay
+rm -rf "$PPP_RELAY_FEED"
+cp -a "$PPP_RELAY_LOCAL" "$PPP_RELAY_FEED"
+[ -f "$PPP_RELAY_FEED/Makefile" ] || die "Failed to stage local luci-app-pppoe-relay source"
+[ ! -e "$PPP_RELAY_FEED/root/etc/init.d/pppoe-relay" ] || die "Local LuCI package still contains the conflicting init script"
+[ -e "$PWD/package/feeds/luci/luci-app-pppoe-relay" ] || die "LuCI PPPoE Relay package symlink is missing"
+echo "[OK] Local luci-app-pppoe-relay staged; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
+
 bash "$GITHUB_WORKSPACE/scripts/prepare-zerotier.sh"
 
 rm -f tmp/.packageinfo tmp/.targetinfo
