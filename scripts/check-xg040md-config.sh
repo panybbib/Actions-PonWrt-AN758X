@@ -40,6 +40,9 @@ CONFIG_PACKAGE_luci-app-airoha-npu=y
 CONFIG_BUSYBOX_CONFIG_DEVMEM=y
 CONFIG_KERNEL_DEVMEM=y
 CONFIG_PACKAGE_luci-app-iptv=y
+CONFIG_PACKAGE_rtp2httpd=y
+CONFIG_PACKAGE_luci-app-rtp2httpd=y
+CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-cn=y
 CONFIG_PACKAGE_luci-i18n-iptv-zh-cn=y
 CONFIG_PACKAGE_luci-app-autoreboot=y
 CONFIG_PACKAGE_luci-app-nft-qos=y
@@ -63,8 +66,6 @@ CONFIG_PACKAGE_rp-pppoe-common=y
 CONFIG_PACKAGE_rp-pppoe-relay=y
 CONFIG_PACKAGE_luci-app-watchcat=y
 CONFIG_PACKAGE_watchcat=y
-CONFIG_PACKAGE_luci-app-msd_lite=y
-CONFIG_PACKAGE_msd_lite=y
 )
 
 missing=()
@@ -105,7 +106,7 @@ if grep -Eq "$proxy_re" "$CONFIG"; then
   exit 1
 fi
 
-for p in momo luci-app-momo sing-box samba4 wsdd2 luci-app-samba4; do
+for p in momo luci-app-momo sing-box samba4 wsdd2 luci-app-samba4 msd_lite luci-app-msd_lite; do
   if grep -qE "^CONFIG_PACKAGE_${p}=(y|m)$" "$CONFIG"; then
     echo "::error::Unexpected optional service selected: $p"
     exit 1
