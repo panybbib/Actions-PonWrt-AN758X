@@ -84,7 +84,7 @@ if [ -n "$KERNEL_CONFIG" ]; then
     CONFIG_NET_AIROHA=y
     CONFIG_NET_AIROHA_NPU=y
     CONFIG_NET_AIROHA_FLOW_STATS=y
-CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y
+    CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y
   )
   kernel_missing=()
   for item in "${kernel_required[@]}"; do
