@@ -15,7 +15,7 @@ for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f";
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
 python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec"); compile(open("scripts/patch-hqos-package.py", encoding="utf-8").read(), "scripts/patch-hqos-package.py", "exec")'
-sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
+sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
@@ -45,7 +45,6 @@ grep -Fq '*cpu-die*|*cpu_die*' scripts/patch-airoha-npu-dashboard.py || { echo "
 grep -Fq '/lib/firmware/airoha/en7581_npu_rv32.bin' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the driver firmware fallback"; exit 1; }
 grep -Fq 'AIROHA_OC_MAX_MHZ=1400' scripts/patch-airoha-npu-dashboard.py || { echo "::error::AN7581 PLL policy ceiling must be 1400 MHz"; exit 1; }
 grep -Fq 'CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y' diy-part1.sh || { echo "::error::conservative cpufreq default patch is missing"; exit 1; }
-grep -Fq 'CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y' diy-part1.sh || { echo "::error::conservative cpufreq default patch is missing"; exit 1; }
 grep -Fq 'CONFIG_BUSYBOX_CONFIG_DEVMEM=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::BusyBox devmem is required for Frame Engine/PLL register access"; exit 1; }
 grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }
 ! grep -q '^CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Do not use unsupported top-level CONFIG_KERNEL_NET_AIROHA_FLOW_STATS"; exit 1; }
@@ -59,14 +58,10 @@ grep -Fq 'e84b89f17a12a7cfc526eb1c18ac02e8777e18c9' diy-part1.sh || { echo "::er
 ! grep -q 'AIROHA_RX_PATCH' diy-part1.sh || { echo "::error::Do not inject the withdrawn RX_NO_CPU_DSCP interrupt patch"; exit 1; }
 grep -Fq 'rm -f "$AIROHA_PATCH_DIR/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"' diy-part1.sh || { echo "::error::diy-part1.sh must clean a stale withdrawn RX patch from reused build workdirs"; exit 1; }
 grep -Fq 'Reset Drop Baseline' scripts/patch-airoha-npu-dashboard.py || { echo "::error::PSE drop baseline UI is missing"; exit 1; }
-grep -Fq 'luci-app-hqos' diy-part1.sh || { echo "::error::HQoS package is not staged"; exit 1; }
-grep -Fq 'luci-app-hqos=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::HQoS is not selected"; exit 1; }
-grep -Fq 'option flow_offloading=\x270\x27' files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::software flow offload default is not disabled"; exit 1; }
-grep -Fq 'packet_steering=\x270\x27' files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::packet steering default is not disabled"; exit 1; }
-grep -Fq 'Reset Drop Baseline' scripts/patch-airoha-npu-dashboard.py || { echo "::error::PSE drop baseline UI is missing"; exit 1; }
 grep -Fq 'luci-app-hqos' diy-part1.sh || { echo "::error::HQoS package staging is missing"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-app-hqos=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::HQoS is not selected"; exit 1; }
-grep -Fq "flow_offloading='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::software flow offload must default to disabled"; exit 1; }
-grep -Fq "flow_offloading_hw='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::hardware flow offload must default to disabled"; exit 1; }
-grep -Fq "packet_steering='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::packet steering must default to disabled"; exit 1; }
+for key in flow_offloading flow_offloading_hw; do
+  grep -Fq "set firewall.@defaults[0].${key}='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::${key} must default to disabled"; exit 1; }
+done
+grep -Fq "set network.globals.packet_steering='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::packet steering must default to disabled"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
