@@ -27,6 +27,16 @@ The current nft-fullcone package description identifies UDP as the supported ful
 
 FullCone availability is not proof of PPE hardware acceleration. Test four combinations separately: FullCone off/on and software/hardware flow offload. During IPv4 PPPoE NAT tests, inspect nft rules, conntrack behavior, PPE counters, CPU load, packet loss and bidirectional throughput. If FullCone causes missed flows, instability or a throughput regression with PPE, disable FullCone or hardware offload according to the measured result rather than assuming both features compose correctly.
 
+## Community network tuning experiments
+
+The community-tuning branch carries an opt-in comparison profile in `files/etc/sysctl.d/99-xg040md-community-net.conf`. It sets `vm.percpu_pagelist_high_fraction=128`, `netdev_max_backlog=16384`, `netdev_budget=600`, `dev_weight=128`, and 16 MiB maximum/autotune TCP and socket buffer ceilings. The TCP receive/send default remains 256 KiB rather than 16 MiB to avoid multiplying memory use across sockets. `net.core.rmem_max/wmem_max` constrain permitted socket buffer sizes; they do not preallocate that amount for each socket.
+
+Linux 6.18 documents `percpu_pagelist_high_fraction` as the denominator used to calculate the high watermark of hot per-CPU page lists from each zone's managed pages. It is not a universal memory-fragmentation fix; compare allocator pressure, `/proc/vmstat`, latency, free memory and sustained throughput before retaining it. The 16 MiB ceilings and enlarged NAPI budgets are also experiment values, not stable defaults. Larger NAPI budgets can process more packets per polling cycle but should be evaluated against latency and CPU fairness.
+
+The same branch adds `files/etc/nftables.d/30-xg040md-discovery-notrack.nft`, an experimental firewall4 `inet` prerouting chain for LAN SSDP (`239.255.255.250:1900`) and WSD (`239.255.255.250:3702`, `ff02::c`) multicast. It uses NOTRACK before conntrack. The current rules match ingress interface `br-lan`; they must be validated on the actual bridge topology and with firewall4 rule counters before concluding all AP-to-AP bridged multicast is bypassing conntrack. Bridged L2-only frames may follow a different hook path. This is not enabled on the stable branch.
+
+A/B test with the same traffic mix and duration. Capture `nft list chain inet fw4 xg040md_discovery_notrack`, `conntrack -S`, `/proc/net/softnet_stat`, `/proc/vmstat`, socket memory, CPU softirq, packet loss, and latency before and after the change. Revert this file/profile if it worsens latency, memory pressure, IPTV, or router control-plane reachability.
+
 ## NPU/PPE
 
 The pinned AN7581 kernel fragment initially leaves `CONFIG_NET_AIROHA_FLOW_STATS` disabled. This is a native Linux Kconfig symbol, not an OpenWrt top-level `CONFIG_KERNEL_*` option in this source snapshot. `diy-part1.sh` therefore changes the single entry in `target/linux/airoha/an7581/config-6.18` to `CONFIG_NET_AIROHA_FLOW_STATS=y`; the build checker validates that kernel fragment directly after the DIY step. This enables flow-statistics instrumentation for NPU/PPE diagnosis; it is not proof that a flow is hardware-offloaded. Correlate the exposed counters with traffic tests and CPU load.
