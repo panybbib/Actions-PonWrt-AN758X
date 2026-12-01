@@ -21,7 +21,9 @@ def main():
         raise SystemExit("ERROR: HQoS CPU/IFB backend dependencies are incomplete")
     makefile.write_text(text, encoding="utf-8")
     backend_text = backend.read_text(encoding="utf-8")
-    if "/sys/bus/platform/devices/an7581-bsp-ppe.0.auto/hqos_clients" not in backend_text:
+    if ("path = '/sys/bus/platform/devices/an7581-bsp-ppe.0.auto'" not in backend_text
+            or "M.path .. '/hqos_clients'" not in backend_text
+            or "M.path .. '/status'" not in backend_text):
         raise SystemExit("ERROR: HQoS Airoha backend probe changed; review before enabling hardware backend")
     print("[OK] HQoS CPU/IFB dependencies retained; missing BSP PPE kmod dependency removed")
 
