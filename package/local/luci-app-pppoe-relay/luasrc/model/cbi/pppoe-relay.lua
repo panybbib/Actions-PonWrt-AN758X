@@ -5,7 +5,7 @@ local m, s, o
 
 m = Map("pppoe", translate("PPPoE Relay"))
 m.description = translate("Opening the PPPoE relay allows devices in the Intranet to create a separate PPPoE connection that can cross NAT.")
-s = m:section(TypedSection, "service")
+s = m:section(TypedSection, "pppoe_relay")
 s.addremove = true
 s.anonymous = true
 s.template = "cbi/tblsection"
@@ -37,9 +37,7 @@ o.rmempty = true
 
 o = s:option(Button, "is_run", translate("Check"))
 function o.write(self, section)
-	local server = m.uci:get("pppoe-relay", section, "server_interface") or ""
-	local client = m.uci:get("pppoe-relay", section, "client_interface") or ""
-	local running = (sys.call("pgrep -f " .. luci.util.shellquote("/usr/sbin/pppoe-relay -S " .. server .. " -C " .. client) .. " >/dev/null") == 0)
+	local running = (sys.call("pgrep -x pppoe-relay >/dev/null") == 0)
 	o.description = "<script>alert('" .. translate(running and "RUNNING" or "NOT RUNNING") .. "');</script>"
 end
 
