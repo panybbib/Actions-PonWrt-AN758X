@@ -427,7 +427,7 @@ jobs:
           # SSH needs a real login shell, and FinalShell's file pane uses SFTP.
           # Dropbear delegates SFTP to /usr/libexec/sftp-server, installed by
           # openssh-sftp-server. Keep the standard BusyBox ash shell enabled.
-          for sym in CONFIG_PACKAGE_dropbear CONFIG_PACKAGE_openssh-sftp-server CONFIG_DROPBEAR_SFTPSERVER CONFIG_BUSYBOX_DEFAULT_ASH CONFIG_BUSYBOX_DEFAULT_SH_IS_ASH; do
+          for sym in CONFIG_PACKAGE_dropbear CONFIG_PACKAGE_openssh-sftp-server CONFIG_DROPBEAR_SFTPSERVER CONFIG_BUSYBOX_CONFIG_ASH CONFIG_BUSYBOX_CONFIG_SH_IS_ASH CONFIG_BUSYBOX_CONFIG_DEVMEM; do
             if ! grep -qx "${sym}=y" .config; then
               echo "::error::SSH/SFTP runtime prerequisite is missing after defconfig: ${sym}"
               exit 1
