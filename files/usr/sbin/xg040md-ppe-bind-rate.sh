@@ -1,5 +1,7 @@
 #!/bin/sh
-# Runtime-only PPE bind-rate A/B helper. Does not change UCI or boot defaults.
+# Runtime-only PPE bind-rate helper. Does not change UCI or boot defaults.
+# Recommended A/B value: 5 pps for both L2B and L3. With firewall4 flow
+# offloading disabled, this threshold does not create or enable flow entries.
 set -eu
 NODE=/sys/kernel/debug/ppe/bind_rate
 usage() {
@@ -27,7 +29,7 @@ case "${1:-}" in
 		cat "$NODE"
 		;;
 	default)
-		printf '30 30\n' > "$NODE"
+		printf '5 5\n' > "$NODE"
 		cat "$NODE"
 		;;
 	*)
