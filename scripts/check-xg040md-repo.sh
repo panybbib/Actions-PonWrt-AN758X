@@ -64,4 +64,8 @@ for key in flow_offloading flow_offloading_hw; do
   grep -Fq "set firewall.@defaults[0].${key}='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::${key} must default to disabled"; exit 1; }
 done
 grep -Fq "set network.globals.packet_steering='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::packet steering must default to disabled"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd daemon is not selected"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-app-rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd LuCI app is not selected"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-cn=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd Chinese translation is not selected"; exit 1; }
+grep -Fq '# CONFIG_PACKAGE_msd_lite is not set' configs/nokia_xg-040g-md-ubi.config || { echo "::error::msd_lite must remain disabled"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
