@@ -292,14 +292,14 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
     menu_entry = menu.get("admin/status/npu")
     if not isinstance(menu_entry, dict) or menu_entry.get("title") != "SoC Status":
         die("unexpected SoC Status menu entry")
-    menu_path.write_text(json.dumps(menu, ensure_ascii=False, indent="\\t") + "\\n", encoding="utf-8")
+    menu_path.write_text(json.dumps(menu, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
 
     po_text = po_source_path.read_text(encoding="utf-8")
-    if '"Language: zh_Hans\\\\n"' not in po_text:
+    if '"Language: zh_Hans\\n"' not in po_text:
         die("Airoha NPU PO header must declare zh_Hans")
     po_text, po_count = re.subn(
-        r'(?m)^msgid "Airoha SoC Status"\\nmsgstr ".*"$',
-        'msgid "Airoha SoC Status"\\nmsgstr "主控芯片状态"',
+        r'(?m)^msgid "Airoha SoC Status"\nmsgstr ".*"$',
+        'msgid "Airoha SoC Status"\nmsgstr "主控芯片状态"',
         po_text,
         count=1
     )
@@ -307,15 +307,15 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         die("could not update Airoha SoC Status translation")
     if 'msgid "SoC Status"' in po_text:
         po_text, menu_po_count = re.subn(
-            r'(?m)^msgid "SoC Status"\\nmsgstr ".*"$',
-            'msgid "SoC Status"\\nmsgstr "主控芯片状态"',
+            r'(?m)^msgid "SoC Status"\nmsgstr ".*"$',
+            'msgid "SoC Status"\nmsgstr "主控芯片状态"',
             po_text,
             count=1
         )
         if menu_po_count != 1:
             die("could not update SoC Status menu translation")
     else:
-        po_text = po_text.rstrip() + '\\n\\nmsgid "SoC Status"\\nmsgstr "主控芯片状态"\\n'
+        po_text = po_text.rstrip() + '\n\nmsgid "SoC Status"\nmsgstr "主控芯片状态"\n'
     if po_target_path.exists():
         die("airoha-npu.po already exists; review duplicate translation catalogs")
     po_source_path.replace(po_target_path)
