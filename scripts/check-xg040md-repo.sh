@@ -7,6 +7,7 @@ required_files=(
 "diy-part1.sh" "diy-part2.sh"
 "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/prepare-zerotier.sh"
 "scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/xg040md-ppe-bind-rate.sh"
+"files/etc/sysctl.d/99-xg040md-community-net.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
 "upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
@@ -60,4 +61,9 @@ grep -Fq '/sys/kernel/debug/ppe/bind_rate' scripts/xg040md-runtime-check.sh || {
 grep -Fq 'e84b89f17a12a7cfc526eb1c18ac02e8777e18c9' diy-part1.sh || { echo "::error::diy-part1.sh must pin the reviewed RX ring-size patch"; exit 1; }
 ! grep -q 'AIROHA_RX_PATCH' diy-part1.sh || { echo "::error::Do not inject the withdrawn RX_NO_CPU_DSCP interrupt patch"; exit 1; }
 grep -Fq 'rm -f "$AIROHA_PATCH_DIR/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"' diy-part1.sh || { echo "::error::diy-part1.sh must clean a stale withdrawn RX patch from reused build workdirs"; exit 1; }
+grep -Fq 'vm.percpu_pagelist_high_fraction = 128' files/etc/sysctl.d/99-xg040md-community-net.conf || { echo "::error::community VM tuning file is missing pagelist fraction"; exit 1; }
+grep -Fq 'net.core.netdev_max_backlog = 16384' files/etc/sysctl.d/99-xg040md-community-net.conf || { echo "::error::community netdev backlog setting missing"; exit 1; }
+grep -Fq 'net.ipv4.tcp_rmem = 4096 262144 16777216' files/etc/sysctl.d/99-xg040md-community-net.conf || { echo "::error::16 MiB TCP rmem ceiling missing"; exit 1; }
+grep -Fq 'xg040md-ssdp-v4-notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
+grep -Fq 'xg040md-wsd-v4-notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WSD NOTRACK rule missing"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
