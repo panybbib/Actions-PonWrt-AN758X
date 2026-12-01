@@ -104,6 +104,7 @@ cp -a "$HQOS_SOURCE_DIR/applications/luci-app-hqos" "$HQOS_DEST"
 python3 "$GITHUB_WORKSPACE/scripts/patch-hqos-package.py" --package "$HQOS_DEST"
 [ -f "$HQOS_DEST/Makefile" ] || die "HQoS LuCI package was not staged"
 
+bash "$GITHUB_WORKSPACE/scripts/prepare-rtp2httpd.sh"
 bash "$GITHUB_WORKSPACE/scripts/prepare-nft-qos.sh"
 
 # Register package/custom as a local feed; otherwise Kconfig cannot see the package.
@@ -117,6 +118,8 @@ fi
 ./scripts/feeds update custom
 ./scripts/feeds install -p custom "$PKG_NAME"
 ./scripts/feeds install -p custom luci-app-hqos
+./scripts/feeds install -p custom rtp2httpd
+./scripts/feeds install -p custom luci-app-rtp2httpd
 ./scripts/feeds install -p custom nft-qos
 ./scripts/feeds install -p custom luci-app-nft-qos
 
@@ -175,7 +178,7 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in "$PKG_NAME" luci-app-hqos nft-qos luci-app-nft-qos \
+for p in "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn nft-qos luci-app-nft-qos \
   luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
   openssh-sftp-server; do
