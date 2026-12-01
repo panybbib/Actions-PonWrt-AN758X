@@ -1,6 +1,5 @@
 local sys = require "luci.sys"
 local network = require "luci.model.network".init()
-local ifaces = sys.net:devices()
 local m, s, o
 
 m = Map("pppoe", translate("PPPoE Relay"))
@@ -13,27 +12,33 @@ s.template = "cbi/tblsection"
 o = s:option(Flag, "enabled", translate("Enabled"))
 o.rmempty = false
 
-local function add_interfaces(option)
-	for _, iface in ipairs(ifaces) do
-		if iface ~= "lo" and not iface:match("^ifb.*") and not iface:match("^gre.*") then
-			local nets = network:get_interface(iface)
-			nets = nets and nets:get_networks() or {}
-			for k, v in pairs(nets) do
-				nets[k] = v.sid
+-- rp-pppoe-relay's init script calls network_get_physdev() for each value.
+-- That helper expects a netifd logical interface (e.g. "wan" or "lan"), not
+-- a Linux device name (e.g. "eth0"). Resolve the device name inside netifd.
+local function add_networks(option)
+	for _, net in ipairs(network:get_networks()) do
+		local name = net:name()
+		if name and name ~= "loopback" then
+			local proto = net:get_i18n()
+			local label = name
+			if proto and proto ~= "" then
+				label = ("%s (%s)" % { name, proto })
 			end
-			nets = table.concat(nets, ",")
-			option:value(iface, (#nets > 0) and ("%s (%s)" % { iface, nets }) or iface)
+			option:value(name, label)
 		end
 	end
 end
 
+local hint = translate("Select a logical network interface, not a physical device name such as eth0.")
 o = s:option(ListValue, "server_interface", translate("Server Interface"))
-add_interfaces(o)
+add_networks(o)
 o.rmempty = true
+o.description = hint
 
 o = s:option(ListValue, "client_interface", translate("Client Interface"))
-add_interfaces(o)
+add_networks(o)
 o.rmempty = true
+o.description = hint
 
 o = s:option(Button, "is_run", translate("Check"))
 function o.write(self, section)
