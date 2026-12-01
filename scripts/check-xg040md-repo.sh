@@ -5,7 +5,7 @@ required_files=(
 ".github/workflows/verify-xg040md.yml"
 "configs/nokia_xg-040g-md-ubi.config"
 "diy-part1.sh" "diy-part2.sh"
-"scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/prepare-zerotier.sh"
+"scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/prepare-zerotier.sh"
 "scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh"
 "files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp"
 "files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh"
@@ -14,11 +14,14 @@ required_files=(
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
-python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec")'
-sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
+python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec"); compile(open("scripts/patch-hqos-package.py", encoding="utf-8").read(), "scripts/patch-hqos-package.py", "exec")'
+sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
+grep -Fxq 'HQOS_REPO=https://github.com/coolsnowwolf/luci' upstream.lock || { echo "::error::HQoS repository pin is missing"; exit 1; }
+grep -Fxq 'HQOS_COMMIT=0ad50b4efbd663fbba676971b7e67b6949209ed5' upstream.lock || { echo "::error::HQoS source commit pin is missing"; exit 1; }
+grep -Fq 'kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must remove the unavailable BSP PPE module dependency"; exit 1; }
 grep -Fxq 'AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.0 source"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_REPO=https://github.com/Ser9ei/luci-app-zerotier' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI repository"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_TAG=v1.2.4' upstream.lock || { echo "::error::luci-app-zerotier must be pinned to v1.2.4"; exit 1; }
@@ -42,6 +45,7 @@ grep -Fq '*cpu-die*|*cpu_die*' scripts/patch-airoha-npu-dashboard.py || { echo "
 grep -Fq '/lib/firmware/airoha/en7581_npu_rv32.bin' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the driver firmware fallback"; exit 1; }
 grep -Fq 'AIROHA_OC_MAX_MHZ=1400' scripts/patch-airoha-npu-dashboard.py || { echo "::error::AN7581 PLL policy ceiling must be 1400 MHz"; exit 1; }
 grep -Fq 'CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y' diy-part1.sh || { echo "::error::conservative cpufreq default patch is missing"; exit 1; }
+grep -Fq 'CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y' diy-part1.sh || { echo "::error::conservative cpufreq default patch is missing"; exit 1; }
 grep -Fq 'CONFIG_BUSYBOX_CONFIG_DEVMEM=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::BusyBox devmem is required for Frame Engine/PLL register access"; exit 1; }
 grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }
 ! grep -q '^CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Do not use unsupported top-level CONFIG_KERNEL_NET_AIROHA_FLOW_STATS"; exit 1; }
@@ -59,4 +63,10 @@ grep -Fq 'luci-app-hqos' diy-part1.sh || { echo "::error::HQoS package is not st
 grep -Fq 'luci-app-hqos=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::HQoS is not selected"; exit 1; }
 grep -Fq 'option flow_offloading=\x270\x27' files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::software flow offload default is not disabled"; exit 1; }
 grep -Fq 'packet_steering=\x270\x27' files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::packet steering default is not disabled"; exit 1; }
+grep -Fq 'Reset Drop Baseline' scripts/patch-airoha-npu-dashboard.py || { echo "::error::PSE drop baseline UI is missing"; exit 1; }
+grep -Fq 'luci-app-hqos' diy-part1.sh || { echo "::error::HQoS package staging is missing"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-app-hqos=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::HQoS is not selected"; exit 1; }
+grep -Fq "flow_offloading='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::software flow offload must default to disabled"; exit 1; }
+grep -Fq "flow_offloading_hw='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::hardware flow offload must default to disabled"; exit 1; }
+grep -Fq "packet_steering='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::packet steering must default to disabled"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
