@@ -375,7 +375,7 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         backend = once(
             backend,
             "set_overclock() {" + chr(10),
-            "set_overclock() {" + chr(10) + "\t[ -f /etc/airoha-npu-overclock.enabled ] || { echo '{\\"error\\":\\"overclock is disabled; create /etc/airoha-npu-overclock.enabled to opt in\\"}'; return; }" + chr(10),
+            """set_overclock() {\n\t[ -f /etc/airoha-npu-overclock.enabled ] || { echo '{"error":"overclock is disabled; create /etc/airoha-npu-overclock.enabled to opt in"}'; return; }\n""" + chr(10),
             "experimental overclock opt-in gate"
         )
 
