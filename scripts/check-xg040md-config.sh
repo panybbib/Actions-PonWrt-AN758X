@@ -44,6 +44,15 @@ CONFIG_PACKAGE_luci-i18n-iptv-zh-cn=y
 CONFIG_PACKAGE_luci-app-autoreboot=y
 CONFIG_PACKAGE_luci-app-nft-qos=y
 CONFIG_PACKAGE_nft-qos=y
+CONFIG_PACKAGE_luci-app-hqos=y
+CONFIG_PACKAGE_tc-full=y
+CONFIG_PACKAGE_ip-full=y
+CONFIG_PACKAGE_kmod-ifb=y
+CONFIG_PACKAGE_kmod-sched-core=y
+CONFIG_PACKAGE_kmod-sched-flower=y
+CONFIG_PACKAGE_kmod-sched-connmark=y
+CONFIG_PACKAGE_kmod-nft-connlimit=y
+CONFIG_PACKAGE_conntrack=y
 CONFIG_PACKAGE_nftables-json=y
 CONFIG_PACKAGE_kmod-nft-netdev=y
 CONFIG_PACKAGE_luci-compat=y
@@ -75,6 +84,7 @@ if [ -n "$KERNEL_CONFIG" ]; then
     CONFIG_NET_AIROHA=y
     CONFIG_NET_AIROHA_NPU=y
     CONFIG_NET_AIROHA_FLOW_STATS=y
+CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y
   )
   kernel_missing=()
   for item in "${kernel_required[@]}"; do
@@ -95,6 +105,12 @@ if grep -Eq "$proxy_re" "$CONFIG"; then
   exit 1
 fi
 
+for p in momo luci-app-momo sing-box samba4 wsdd2 luci-app-samba4; do
+  if grep -qE "^CONFIG_PACKAGE_${p}=(y|m)$" "$CONFIG"; then
+    echo "::error::Unexpected optional service selected: $p"
+    exit 1
+  fi
+done
 echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
 echo "[NOTE] luci-app-iptv provides configuration UI; ISP-specific VLAN, IGMP proxy and multicast behavior still require runtime configuration and testing."
