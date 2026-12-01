@@ -1,7 +1,7 @@
 module("luci.controller.pppoe-relay", package.seeall)
 
 function index()
-	if not nixio.fs.access("/etc/config/pppoe-relay") then
+	if not nixio.fs.access("/etc/config/pppoe") then
 		return
 	end
 
