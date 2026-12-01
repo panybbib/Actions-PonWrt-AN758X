@@ -114,7 +114,17 @@ for p in momo luci-app-momo sing-box samba4 wsdd2 luci-app-samba4 msd_lite luci-
   fi
 done
 
-grep -Fq 'CONFIG_PACKAGE_kmod-crypto-hw-eip93=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::experimental EIP93 package is not selected"; exit 1; }
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE_CONFIG="$SCRIPT_DIR/../configs/nokia_xg-040g-md-ubi.config"
+[ -f "$PROFILE_CONFIG" ] || { echo "::error::profile config not found: $PROFILE_CONFIG"; exit 1; }
+grep -Eq '^CONFIG_PACKAGE_kmod-crypto-hw-eip93=y([[:space:]]+#.*)?
+echo "[OK] XG-040G-MD config checks passed."
+echo "[OK] luci-app-iptv and nft bridge support are selected."
+echo "[NOTE] luci-app-iptv provides configuration UI; ISP-specific VLAN, IGMP proxy and multicast behavior still require runtime configuration and testing."
+echo "[NOTE] SmartDNS and AdGuard Home are both installed; configure distinct listen addresses/ports before enabling both."
+echo "[NOTE] nft-qos uses native nftables tables. Validate QoS with Airoha PPE/nft flow offload enabled and disabled; offloaded flows may bypass software QoS hooks."
+echo "[NOTE] Package selection alone does not prove PPE hardware forwarding."
+ "$PROFILE_CONFIG" || { echo "::error::experimental EIP93 package is not selected in profile config: $PROFILE_CONFIG"; exit 1; }
 echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
 echo "[NOTE] luci-app-iptv provides configuration UI; ISP-specific VLAN, IGMP proxy and multicast behavior still require runtime configuration and testing."
