@@ -34,3 +34,11 @@ The official ImmortalWrt source already supplies the reviewed RX ring-size backp
 The branch does not copy the entire PonWrt patch series. Parallel-NAND, ESMT SPI-NAND variants, RTL8261/RTL8221 PHYs, AN7583 eFUSE, Wi-Fi/WED and unrelated-board changes are excluded. Patches `310-11` and `310-12` are deferred until their exact contexts are checked against this ImmortalWrt source revision. The large alternative direct-CPU PPE initialization patch is also deferred pending separate hardware review.
 
 These are source-level patches. Full Linux 6.18 patch application, package compilation, a firmware build and device runtime validation are still required. They are not proof by themselves of working PON registration, stable PPPoE or hardware-offload throughput.
+
+## SkyHigh SPI-NAND read reliability
+
+- `600-mtd-spinand-add-skyhigh-robust-read-workaround.patch` adds a bounded, double-read STATUS confirmation after page loads for manufacturer ID `0x01` (SkyHigh), covering both normal page reads and continuous page reads.
+- The Linux 6.18 base already contains the SkyHigh SPI-NAND device driver. This is a read-completion workaround, not an additional flash-ID driver or a change to other manufacturers' wait path.
+- The patch is vendored from [xiangtailiang/openwrt at 1b5709c5074c6e1f67597abadf5a76f91a94d533](https://github.com/xiangtailiang/openwrt/blob/1b5709c5074c6e1f67597abadf5a76f91a94d533/target/linux/generic/pending-6.18/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch) and staged into `target/linux/generic/pending-6.18`, not the Airoha-only patch directory.
+- The device log confirms the SkyHigh manufacturer family and 256 MiB geometry, but does not identify the exact S35ML part number. Treat this as a targeted compatibility workaround; a full kernel patch application, firmware build, reboot and sustained read/write/UBI test are still required.
+
