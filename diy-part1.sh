@@ -102,6 +102,25 @@ grep -Fq 'dev_put(slave_dev)' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || d
 ! grep -Eq '^\+[[:space:]]*.*br_fdb_find_port' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Do not use RTNL-dependent br_fdb_find_port in flowtable offload workqueue"
 echo "[OK] Added reviewed AN7581 IPv6-PPPoE and bridge-slave PPE flow-offload fixes."
 
+# Add the EN7581 PSE shared-buffer fix for Port 7 (CDM4/TDMA).
+# This is a narrow SoC-gated register update; it does not import Wi-Fi/WED
+# configuration. Keep it after the existing PPE flow-offload fixes.
+readonly AIROHA_TDMA_PSE_PATCH="933-net-airoha-enable-tdma-pse-shared-buffer.patch"
+source_patch="$AIROHA_LOCAL_PATCH_DIR/$AIROHA_TDMA_PSE_PATCH"
+target_patch="$AIROHA_PATCH_DIR/$AIROHA_TDMA_PSE_PATCH"
+[ -f "$source_patch" ] || die "Reviewed EN7581 TDMA PSE patch missing: $source_patch"
+if [ -e "$target_patch" ]; then
+  cmp -s "$source_patch" "$target_patch" || die "Conflicting EN7581 TDMA PSE patch already exists: $target_patch"
+else
+  cp "$source_patch" "$target_patch"
+fi
+grep -Fq 'REG_FE_PSE_FC_CFG' "$target_patch" || die "PSE flow-control register definition missing"
+grep -Fq 'PSE_FC_TDMA_SHARE_DIS_MASK' "$target_patch" || die "TDMA shared-buffer disable bit definition missing"
+grep -Fq 'airoha_is_7581(eth)' "$target_patch" || die "PSE shared-buffer update must be gated to EN7581"
+grep -Fq 'airoha_fe_clear(eth, REG_FE_PSE_FC_CFG' "$target_patch" || die "PSE TDMA shared-buffer clear operation missing"
+echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
+
+
 
 [[ "$PKG_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid NPU UI commit pin"
 mkdir -p "$(dirname "$PKG_DIR")"
