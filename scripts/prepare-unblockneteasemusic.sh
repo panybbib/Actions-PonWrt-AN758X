@@ -59,6 +59,13 @@ cp -a "$LUCI_SOURCE" "$LUCI_DEST"
 
 [ -f "$SERVER_DEST/Makefile" ] || die "server package was not staged"
 [ -f "$LUCI_DEST/Makefile" ] || die "LuCI package was not staged"
+# Legacy Lua CBI/controller packages need the compatibility layer on ucode-based LuCI.
+# Keep older LuCI trees working when luci-compat is not part of the feed.
+if [ -f "$PWD/feeds/luci/luci-compat/Makefile" ]; then
+  grep -q '^LUCI_DEPENDS:=.*+luci-compat' "$LUCI_DEST/Makefile" || \
+    sed -i 's/^LUCI_DEPENDS:=/LUCI_DEPENDS:=+luci-compat /' "$LUCI_DEST/Makefile"
+fi
+
 grep -q '^PKG_VERSION:=0.29.0$' "$SERVER_DEST/Makefile" \
   || die "unexpected UnblockNeteaseMusic server package version"
 grep -q '^PKG_VERSION:=2.15$' "$LUCI_DEST/Makefile" \
