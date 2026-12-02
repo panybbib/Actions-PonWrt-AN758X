@@ -21,7 +21,7 @@ No IGMP proxy or UDP-to-HTTP relay is forced into the base image: those are topo
 
 ## FullCone NAT
 
-The pinned PonWrt source already carries the nftables FullCone implementation: the `nft-fullcone` kernel package, nftables/libnftnl expression support, and the firewall4 integration patch. The XG-040G-MD profile now selects `kmod-nft-fullcone`, and the configuration checker requires it so `make defconfig` cannot silently drop the feature.
+The pinned ImmortalWrt base plus the selected EN7581 overlay already carries the nftables FullCone implementation: the `nft-fullcone` kernel package, nftables/libnftnl expression support, and the firewall4 integration patch. The XG-040G-MD profile now selects `kmod-nft-fullcone`, and the configuration checker requires it so `make defconfig` cannot silently drop the feature.
 
 The current nft-fullcone package description identifies UDP as the supported full-cone protocol; other protocols fall back to ordinary masquerading. The firewall4 integration patch defaults IPv4 FullCone on and IPv6 FullCone off. Keep IPv6 FullCone disabled unless there is a specific requirement.
 
@@ -62,7 +62,7 @@ These measurements help diagnose traffic paths but do not prove that a particula
 
 ## RX path reliability (Linux 6.18)
 
-The pinned PonWrt snapshot already includes `182-v7.4-net-airoha-grow-the-small-RX-rings.patch`, from upstream commit [`e84b89f17a12`](https://github.com/torvalds/linux/commit/e84b89f17a12a7cfc526eb1c18ac02e8777e18c9). It raises the fallback RX ring size from 16 to 32 descriptors and assigns 128 descriptors to shared VIP/control ring 4 (alongside rings 2, 11 and 15). Ring 4 receives bursty control traffic including BOOTP, PPPoE discovery and PPP negotiation. The commit explains that a 16-entry ring could leave hardware completion state outside the sequential consumer's reachable range during PPPoE negotiation.
+The pinned ImmortalWrt snapshot already includes `182-v7.4-net-airoha-grow-the-small-RX-rings.patch`, from upstream commit [`e84b89f17a12`](https://github.com/torvalds/linux/commit/e84b89f17a12a7cfc526eb1c18ac02e8777e18c9). It raises the fallback RX ring size from 16 to 32 descriptors and assigns 128 descriptors to shared VIP/control ring 4 (alongside rings 2, 11 and 15). Ring 4 receives bursty control traffic including BOOTP, PPPoE discovery and PPP negotiation. The commit explains that a 16-entry ring could leave hardware completion state outside the sequential consumer's reachable range during PPPoE negotiation.
 
 The ring expansion has a documented memory cost: 544 additional descriptors per QDMA instance, 1,088 total, approximately 2.1 MiB of RX buffers plus 34 KiB of coherent descriptor memory. The upstream commit reports 508 forced reconnects over 20 hours without recurrence on a Nokia XG-040G-MF. That is useful evidence for the shared driver change, but it is not a test of this XG-040G-MD / AN7581 target and must not be represented as such.
 
@@ -127,3 +127,26 @@ The combined experimental branch now stages two reviewed Linux 6.18 patches from
 The reference project's reported ~4% CPU at gigabit dual-stack line rate is maintainer-reported, not independently reproduced and not evidence of 2.5Gbps performance on XG-040G-MD. WED/MT7916-specific patches are excluded. The large direct-CPU PPE initialization patch 991 is deferred because it changes the AN7581 hardware initialization path and needs a separate device-specific justification and test cycle. The latest reference update [d3a1bdbe](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/d3a1bdbe0df270a60698161c352eeca580ef472b) is also carried as local patch 933: on EN7581 it clears PSE flow-control bit 23 so Port 7 / CDM4-TDMA can use the shared PSE page pool. The upstream reproducer involved bursty NPU Wi-Fi RX, which XG-040G-MD does not have; therefore the change is included as a narrowly SoC-gated robustness candidate, not as a proven fix or throughput gain on this wired-only board. Validate PSE counters, PON/PPPoE, bidirectional traffic and IPTV/multicast after building.
 
 Use `/usr/sbin/xg040md-ppe-diagnostics.sh` to collect a read-only snapshot of flowtable, conntrack, PPE and interface counters after each A/B mode. Full firmware build and XG-040G-MD runtime testing remain required.
+
+
+## ImmortalWrt base migration
+
+This branch now builds from official ImmortalWrt master commit
+`73bc086a62f951d96e5d7404f04c4d73e141cad2`, rather than using
+`pbs05/ponwrt` as the complete source tree. The PON feeds are independently
+pinned in `upstream.lock`:
+
+- `openwrt-pon-drivers`: `47ad31349807099cf84c8ca9fb1a3f10120ef9ee`
+- `openwrt-pon-userspace`: `a903fcc80f4b89f9b9e59a02d3ba1fc5550819a5`
+
+The PON data/control kernel API is not part of the official device profile by
+itself. This branch therefore vendors selected PON PCS, GDM2 data/control and
+PPE metadata patches from the pinned PonWrt reference snapshot. The
+`scripts/patch-pon-dts.py` helper merges the optical frontend wiring and
+existing `bosa` / `ri` NVMEM cells into the official DTS without replacing its
+memory limits, NAND ECC settings, UBI geometry, PHY wiring or boot artifacts.
+
+This migration remains source-level until a full ImmortalWrt build completes.
+Before replacing an existing image, verify Linux patch application, PON
+registration and OMCI, optical telemetry, PPPoE IPv4/IPv6, WAN/LAN links, PPE
+counters, IPTV multicast, reboot and recovery on the actual XG-040G-MD.

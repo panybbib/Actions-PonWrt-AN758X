@@ -1,7 +1,7 @@
-name: Verify XG-040G-MD customization
+name: Verify ImmortalWrt XG-040G-MD customization
 on:
   push:
-    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning, experiment/an7581-combined]
+    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning, experiment/an7581-combined, immortalwrt-XG-040G-MD]
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -16,7 +16,7 @@ jobs:
       - name: Shell syntax
         run: |
           set -Eeuo pipefail
-          bash -n diy-part1.sh diy-part2.sh
+          bash -n diy-part1.sh diy-part2.sh scripts/patch-pon-dts.py
           bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
       - name: YAML syntax
@@ -36,6 +36,7 @@ jobs:
           set -Eeuo pipefail
           bash scripts/check-xg040md-repo.sh
           bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config
+          python3 -m py_compile scripts/patch-pon-dts.py
 
 
       - name: Stage and validate pinned rtp2httpd packages

@@ -7,7 +7,7 @@ readonly PKG_DIR="$PWD/package/custom/$PKG_NAME"
 readonly PKG_REPO="$AIROHA_NPU_UI_REPO"
 readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
-[ -f include/toplevel.mk ] || die "Run from PonWrt source root"
+[ -f include/toplevel.mk ] || die "Run from ImmortalWrt source root"
 
 # NET_AIROHA_FLOW_STATS enables optional PPE flow counters; it is not the
 # software/hardware flow-offload switch. Keep it disabled for the first PPE
@@ -60,24 +60,41 @@ readonly AIROHA_RING_PATCH="$AIROHA_PATCH_DIR/182-v7.4-net-airoha-grow-the-small
 rm -f "$AIROHA_PATCH_DIR/181-v7.4-net-airoha-handle-RX_NO_CPU_DSCP-interrupt.patch"
 grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" || die "Unexpected patch 182 revision; expected upstream commit e84b89f17a12"
 
-# Protect the AN7581 PPE and multicast fixes already reviewed in the pinned source.
-readonly AIROHA_PPE_BIND_PATCH="$AIROHA_PATCH_DIR/928-net-airoha-expose-PPE-bind-rate-threshold.patch"
-readonly AIROHA_NATIVE_L2B_PATCH="$AIROHA_PATCH_DIR/930-net-airoha-fix-native-l2b-entry-layout.patch"
-readonly AIROHA_FRAGLIST_GRO_PATCH="$AIROHA_PATCH_DIR/980-revert-fraglist-gro-by-default.patch"
-readonly AIROHA_LRO_PATCH="$AIROHA_PATCH_DIR/194-v7.2-net-airoha-add-LRO-offload-support.patch"
-for patch in "$AIROHA_PPE_BIND_PATCH" "$AIROHA_NATIVE_L2B_PATCH" \
-             "$AIROHA_FRAGLIST_GRO_PATCH" "$AIROHA_LRO_PATCH"; do
-  [ -f "$patch" ] || die "Required reviewed Airoha patch missing from pinned PonWrt source: $patch"
+# The official ImmortalWrt base carries generic AN7581 drivers. Vendor only
+# the reviewed XG-040G-MD PON / PPE deltas from the pinned PON reference snapshot.
+readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
+readonly AIROHA_PON_PATCHES=(
+  "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
+  "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"
+  "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch"
+  "925-net-airoha-add-PON-PPE-offload-metadata.patch"
+  "926-net-airoha-npu-bound-mailbox-wait.patch"
+  "927-net-airoha-select-NBQ-for-PPE-egress-on-external-SerDes.patch"
+  "928-net-airoha-expose-PPE-bind-rate-threshold.patch"
+  "930-net-airoha-fix-native-l2b-entry-layout.patch"
+  "980-revert-fraglist-gro-by-default.patch"
+)
+for name in "${AIROHA_PON_PATCHES[@]}"; do
+  source_patch="$AIROHA_LOCAL_PATCH_DIR/$name"
+  target_patch="$AIROHA_PATCH_DIR/$name"
+  [ -s "$source_patch" ] || die "Required PON/EN7581 patch missing: $source_patch"
+  if [ -e "$target_patch" ]; then
+    cmp -s "$source_patch" "$target_patch" || die "Conflicting Airoha patch already exists: $target_patch"
+  else
+    cp "$source_patch" "$target_patch"
+  fi
 done
-grep -Fq 'debugfs_create_file("bind_rate"' "$AIROHA_PPE_BIND_PATCH" || die "PPE bind-rate debugfs patch content mismatch"
-grep -Fq 'PPE_BIND_RATE_L2B_BIND_MASK' "$AIROHA_PPE_BIND_PATCH" || die "PPE bind-rate register fields missing"
-grep -Fq 'struct airoha_foe_l2b' "$AIROHA_NATIVE_L2B_PATCH" || die "AN7581 native L2B layout fix content mismatch"
-grep -Fq 'NETIF_F_GRO_FRAGLIST' "$AIROHA_FRAGLIST_GRO_PATCH" || die "fraglist GRO safety patch content mismatch"
-grep -Fq 'Signed-off-by: ming' "$AIROHA_FRAGLIST_GRO_PATCH" || die "expected ming fraglist GRO fix is missing"
-grep -Fq 'NETIF_F_LRO' "$AIROHA_LRO_PATCH" || die "Airoha hardware LRO patch content mismatch"
-echo "[OK] Pinned source contains PPE bind-rate, AN7581 native L2B, multicast GRO safety and Airoha LRO patches."
 
-# Add the reviewed AN7581 PPE fixes from the reference PonWrt tree.
+# Official ImmortalWrt already supplies the reviewed RX ring-size and LRO patches.
+readonly AIROHA_LRO_PATCH="$AIROHA_PATCH_DIR/194-v7.2-net-airoha-add-LRO-offload-support.patch"
+[ -f "$AIROHA_LRO_PATCH" ] || die "Required upstream Airoha LRO patch 194 is missing"
+grep -Fq 'NETIF_F_LRO' "$AIROHA_LRO_PATCH" || die "Airoha LRO patch content mismatch"
+grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" || die "Unexpected patch 182 revision"
+
+# Preserve the official DTS baseline and add only the Nokia PON hardware wiring / NVMEM cells.
+python3 "$GITHUB_WORKSPACE/scripts/patch-pon-dts.py" --source "$PWD"
+
+# Add the reviewed AN7581 PPE fixes from the pinned PON/PPE reference tree.
 # Keep them in the device overlay and copy into the pinned Linux 6.18 series
 # after the source checkout; patch numbering makes them follow native L2B 930.
 readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
@@ -225,7 +242,8 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn nft-qos luci-app-nft-qos \
+for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
+  "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn nft-qos luci-app-nft-qos \
   luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
   openssh-sftp-server; do

@@ -1,41 +1,43 @@
-# XG-040G-MD PPWrt custom build
+# ImmortalWrt for Nokia XG-040G-MD (UBI)
 
-Dedicated to **Nokia XG-040G-MD (Airoha AN7581)**.
+This branch builds a PON-capable Nokia XG-040G-MD firmware from the **official ImmortalWrt master source**, with PON support kept in two independently pinned feeds and a narrowly scoped EN7581 hardware patch overlay.
 
-| Item | Selection |
-|---|---|
-| Device | `nokia_xg-040g-md-ubi` |
-| SoC | AN7581 |
-| Flash target | UBI (identify exact NAND/ECC before migration) |
-| Source | `pbs05/ponwrt`, pinned in `upstream.lock` |
-| WAN | PPPoE-ready |
-| Network | IPv4 NAT / IPv6; nftables FullCone NAT support |
-| DNS | AdGuard Home + SmartDNS (configure distinct listen ports) |
-| Remote management | ZeroTier |
-| IPTV | `luci-app-iptv` + Simplified Chinese translation (ISP-specific VLAN/multicast configuration required) |
-| Proxy | None |
-| Additional LuCI apps | Scheduled reboot, nftables QoS, SmartDNS, PPPoE relay, Watchcat, per-client HQoS (CPU/IFB fallback), rtp2httpd (IPTV multicast-to-HTTP) |
+## Source layers
 
-ZeroTier is pinned reproducibly: the LuCI UI uses [Ser9ei/luci-app-zerotier](https://github.com/Ser9ei/luci-app-zerotier) v1.2.4, and the daemon is built from [ZeroTierOne](https://github.com/zerotier/ZeroTierOne) 1.14.2. fw4 remains the firewall backend (nftables); the selected LuCI app manages the ZeroTier service and status but does not create fw4 zones, NAT or forwarding policy. Configure any required ZeroTier-to-LAN/WAN access in firewall4 rather than adding fw3/iptables rules. Note that the app upstream recommends daemon 1.16.2 or later; 1.14.2 is intentionally pinned here per the requested compatibility target and requires on-device validation of all status views.
+| Layer | Source | Pin |
+|---|---|---|
+| Base system and device target | [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt) | `73bc086a62f951d96e5d7404f04c4d73e141cad2` |
+| PON kernel drivers | [pbs05/openwrt-pon-drivers](https://github.com/pbs05/openwrt-pon-drivers) | `47ad31349807099cf84c8ca9fb1a3f10120ef9ee` |
+| PON user space and LuCI | [pbs05/openwrt-pon-userspace](https://github.com/pbs05/openwrt-pon-userspace) | `a903fcc80f4b89f9b9e59a02d3ba1fc5550819a5` |
+| Selected PON/EN7581 patch provenance | [pbs05/ponwrt](https://github.com/pbs05/ponwrt) | `f6977f2947eb355b106470354feae3d14868fbdd` |
 
-The default image also includes `luci-app-autoreboot`, `luci-app-nft-qos`, `luci-app-smartdns`, `luci-app-pppoe-relay`, `luci-app-watchcat` and `luci-app-msd_lite`. `luci-app-nft-qos` and its `nft-qos` backend are pulled from a commit-pinned custom feed because they are absent from the current ImmortalWrt LuCI feed. These are package selections only: configure and enable each service as needed. SmartDNS and AdGuard Home must not bind the same address and port; nft-qos shaping needs A/B validation against the Airoha PPE/flow-offload path.
+All source pins are recorded in `upstream.lock`. The PON reference repository is used only as a patch provenance source; it is no longer the firmware base.
 
-The pinned AN7581 config selects `CONFIG_NET_AIROHA=y`, `CONFIG_NET_AIROHA_NPU=y` and the optional `CONFIG_NET_AIROHA_FLOW_STATS` diagnostic counters. The workflow verifies both built-in driver selections. NPU firmware, nftables offload packages and the LuCI status page do not alone prove PPPoE NAT is handled by PPE. Verify counters and routed WAN-to-LAN tests before claiming 2.5Gbps line rate.
+## PON integration
 
-The LuCI NPU dashboard is pinned to upstream commit `078003a6eba2bd26e0eb042395000eeba214a667` from the v1.3.0 line and then receives the XG-040G-MD telemetry/PLL policy patch. The upstream follow-ups add explicit LuCI feed package naming, prefer the CPU-die thermal sensor, read the firmware version from the path actually requested by the driver, and make failed Frame Engine register reads degrade to valid zero-valued telemetry instead of breaking the JSON response. Stable firmware retains governor/cpufreq controls and the direct PLL module with a strict 500–1400 MHz input range; this is a software input limit, not a stability or safety certification. The backend retains checked PLL writes and rollback, while rpcd ACL does not grant the LuCI session raw `/dev/mem` access. GDM/CDM sampled rates, PPE occupancy trends and accurate WDT IRQ-line labeling are also included. See [dashboard and PLL policy](docs/XG-040G-MD.md#luci-npu-dashboard-and-cpu-pll-policy).
+The two PON feeds provide the EN7581 XPON MAC / EN7572 frontend drivers, `airoha-pond` (OMCI/OAM), `airoha-ponctl`, diagnostics, and the PON/IPTV LuCI applications. The branch vendors only the reviewed PON PCS, PON data/control path, PPE metadata, EN7581 L2B/PPE and multicast-GRO kernel patches needed by this board.
 
-The Linux 6.18 Airoha RX path uses the upstream RX ring-sizing backport `182-v7.4-net-airoha-grow-the-small-RX-rings.patch` (commit `e84b89f17a12`): the default ring size increases from 16 to 32 descriptors and shared ring 4 increases to 128. This branch deliberately does not inject the separate `RX_NO_CPU_DSCP` interrupt patch: its author later asked to drop it after measurements showed it did not address the reproduced stall. See [the technical notes](docs/XG-040G-MD.md#rx-path-reliability-linux-618).
+`scripts/patch-pon-dts.py` adds the PON-specific Nokia DTS nodes and NVMEM cells to the official ImmortalWrt DTS. It preserves the official UBI offsets, NAND ECC settings, usable-memory range, PHY configuration and boot artifacts.
 
-The IPTV LuCI application is included. It provides configuration UI, not a universal ISP profile: VLAN ID, bridge ports, DHCP/routes and IGMP behavior must be configured and tested for the actual provider.
+The PON driver project is explicitly work in progress. Its current README marks XG-PON and 10G/1G EPON tested, while GPON is not implemented and XGS-PON / 10G/10G EPON remain untested. A successful firmware build does not prove ONU registration or optical compatibility.
 
-No unverified NAND patch or bootloader image is included. This branch does not overwrite BL2/FIP/U-Boot, MTD partitions, `ri` or `bosa` calibration data. Identify flash, back up the original device and verify recovery before first UBI migration.
+## Build
 
-See [docs/XG-040G-MD.md](docs/XG-040G-MD.md).
+The GitHub Actions workflow is manual (`workflow_dispatch`) and builds only `nokia_xg-040g-md-ubi`. The build pins the ImmortalWrt base and both PON feeds, stages the EN7581 patch overlay, then applies the existing NPU dashboard, nft-qos, RTP2HTTPD, PPPoE Relay and ZeroTier customizations.
 
-## Firmware retention
+Run the repository/static checks with:
 
-- Only the latest successful XG-040G-MD bare firmware Release is retained by the build workflow.
-- Older `ponwrt-*` firmware Releases are deleted after a replacement Release uploads successfully.
-- The `toolchain-cache` Release is retained because it contains build-cache data, not firmware.
-- Temporary firmware Actions artifacts expire after 2 days; old successful workflow runs are cleaned with a 1-day retention policy (minimum 1 run).
-- Git commit history is preserved for source traceability; no historical firmware binaries are committed to the source tree.
+```sh
+bash scripts/check-xg040md-repo.sh
+bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config
+```
+
+These checks validate source configuration and package staging. They are not a full firmware build or a device test.
+
+## Flash safety
+
+Do not use a generic sysupgrade image from another XG-040G-MD variant. Back up the complete original flash and the device-specific `bosa` and `ri` UBI data before changing firmware. The DTS overlay only exposes these existing data regions through read-only NVMEM cells; it does not write calibration or identity data. Verify serial recovery and the exact SPI-NAND geometry before first installation.
+
+## Acceptance testing
+
+After a complete build and boot on the actual device, test PON registration / OMCI, EN7572 optical readings, PPPoE IPv4 and IPv6, LAN/WAN PHY links, NPU/PPE counters, software and hardware flow offload, IPTV VLAN/IGMP/multicast, reboot and recovery. Do not claim 2.5 Gbit/s PPE performance or full PON compatibility from static checks alone.

@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Apply the Nokia XG-040G-MD PON overlay to an official ImmortalWrt source tree.
+
+Only board-specific PON aliases, GPIO muxing, EN7572, XPON/GDM2 and the
+existing bosa/ri UBI NVMEM cells are added. Official memory limits, NAND ECC,
+PHY setup, USB topology and UBI offsets are deliberately left untouched.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+
+
+def patch_once(path: Path, old: str, new: str, label: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if new in text:
+        return
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"{path}: {label}: expected one anchor, found {count}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def append_block(path: Path, marker: str, block: str, label: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if marker in text:
+        return
+    path.write_text(text.rstrip() + "\n\n" + block.strip() + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", default=".", help="ImmortalWrt source root")
+    args = parser.parse_args()
+    root = Path(args.source).resolve()
+    dts = root / "target/linux/airoha/dts"
+    board = dts / "an7581-nokia_xg-040g-md-common.dtsi"
+    common = dts / "an758x-nokia_xg-040g-common.dtsi"
+    ubi = dts / "an758x-nokia_xg-040g-ubi-parts.dtsi"
+    for path in (board, common, ubi):
+        if not path.is_file():
+            raise SystemExit(f"missing required official ImmortalWrt DTS file: {path}")
+
+    patch_once(
+        board,
+        "/ {\n\tgpio-keys {",
+        "/ {\n\taliases {\n\t\tpon-calibration = &pon_calibration_storage;\n\t};\n\n\tgpio-keys {",
+        "PON calibration alias",
+    )
+    patch_once(
+        board,
+        "\t\tled-1 {\n\t\t\tcolor = <LED_COLOR_ID_GREEN>;\n\t\t\tfunction = LED_FUNCTION_WAN;\n\t\t\tgpios = <&en7581_pinctrl 18 GPIO_ACTIVE_LOW>;\n\t\t};",
+        "\t\tled-1 {\n\t\t\tcolor = <LED_COLOR_ID_GREEN>;\n\t\t\tfunction = LED_FUNCTION_WAN;\n\t\t\tgpios = <&en7581_pinctrl 18 GPIO_ACTIVE_LOW>;\n\t\t\tlinux,default-trigger = \"pon0-registration\";\n\t\t};",
+        "PON registration LED",
+    )
+    patch_once(
+        board,
+        "\t\tled-2 {\n\t\t\tcolor = <LED_COLOR_ID_RED>;\n\t\t\tfunction = LED_FUNCTION_WAN;\n\t\t\tgpios = <&en7581_pinctrl 19 GPIO_ACTIVE_LOW>;\n\t\t};",
+        "\t\tled-2 {\n\t\t\tcolor = <LED_COLOR_ID_RED>;\n\t\t\tfunction = LED_FUNCTION_WAN;\n\t\t\tgpios = <&en7581_pinctrl 19 GPIO_ACTIVE_LOW>;\n\t\t\tlinux,default-trigger = \"pon0-los\";\n\t\t};",
+        "PON LOS LED",
+    )
+    patch_once(
+        board,
+        "\t\tled-3 {\n\t\t\tcolor = <LED_COLOR_ID_GREEN>;\n\t\t\tfunction = LED_FUNCTION_WAN_ONLINE;\n\t\t\tgpios = <&en7581_pinctrl 20 GPIO_ACTIVE_LOW>;\n\t\t};",
+        "\t\tled-3 {\n\t\t\tcolor = <LED_COLOR_ID_GREEN>;\n\t\t\tfunction = LED_FUNCTION_WAN_ONLINE;\n\t\t\tgpios = <&en7581_pinctrl 20 GPIO_ACTIVE_LOW>;\n\t\t\tlinux,default-trigger = \"pon0-online\";\n\t\t};",
+        "PON online LED",
+    )
+    patch_once(
+        board,
+        "\tgpio-ranges = <&en7581_pinctrl 0 13 50>;\n\n\tmdio_pins:",
+        "\tgpio-ranges = <&en7581_pinctrl 0 13 50>;\n\n\tpon_pins: pon-pins {\n\t\tmux {\n\t\t\tfunction = \"pon\";\n\t\t\tgroups = \"pon_tx_disable_gpio\";\n\t\t};\n\t};\n\n\tmdio_pins:",
+        "PON pinmux group",
+    )
+
+    append_block(
+        board,
+        "en7572: optical-front-end@50",
+        """
+&i2c0 {
+    en7572: optical-front-end@50 {
+        compatible = "airoha,en7572";
+        reg = <0x50>;
+        tx-disable-gpios = <&en7581_pinctrl 38 GPIO_ACTIVE_HIGH>;
+        nvmem-cells = <&pon_calibration>;
+        nvmem-cell-names = "calibration";
+    };
+};
+""",
+        "EN7572 frontend node",
+    )
+    append_block(
+        common,
+        "&xpon_mac {",
+        """
+&xpon_mac {
+    pinctrl-names = "default";
+    pinctrl-0 = <&pon_pins>;
+    optical-front-end = <&en7572>;
+    nvmem-cells = <&pon_serial>;
+    nvmem-cell-names = "pon-serial";
+    data-path = <&gdm2>;
+    status = "okay";
+};
+
+&gdm2 {
+    airoha,pon-data-path;
+    nvmem-cell-names = "mac-address";
+    nvmem-cells = <&macaddr_factory_3e 0>;
+    status = "okay";
+};
+""",
+        "XPON MAC and GDM2 data path",
+    )
+    patch_once(
+        ubi,
+        "\t\t\tubi-volume-bosa {\n\t\t\t\tvolname = \"bosa\";\n\t\t\t};",
+        "\t\t\tpon_calibration_storage: ubi-volume-bosa {\n\t\t\t\tvolname = \"bosa\";\n\n\t\t\t\tnvmem-layout {\n\t\t\t\t\tcompatible = \"fixed-layout\";\n\t\t\t\t\t#address-cells = <1>;\n\t\t\t\t\t#size-cells = <1>;\n\n\t\t\t\t\tpon_calibration: calibration@2 {\n\t\t\t\t\t\treg = <0x2 0x200>;\n\t\t\t\t\t};\n\t\t\t\t};\n\t\t\t};",
+        "BOSA calibration NVMEM cell",
+    )
+    patch_once(
+        ubi,
+        "\t\t\t\t\tmacaddr_factory_3e: macaddr@3e {",
+        "\t\t\t\t\tpon_serial: pon-serial@1a {\n\t\t\t\t\t\treg = <0x1a 0xc>;\n\t\t\t\t\t};\n\n\t\t\t\t\tmacaddr_factory_3e: macaddr@3e {",
+        "RI PON serial NVMEM cell",
+    )
+
+    checks = {
+        board: (
+            "pon-calibration = &pon_calibration_storage;",
+            "pon0-registration", "pon0-los", "pon0-online",
+            "pon_tx_disable_gpio", "en7572: optical-front-end@50",
+            "tx-disable-gpios = <&en7581_pinctrl 38 GPIO_ACTIVE_HIGH>;",
+        ),
+        common: ("&xpon_mac {", "data-path = <&gdm2>;", "airoha,pon-data-path;"),
+        ubi: ("pon_calibration: calibration@2", "pon_serial: pon-serial@1a",
+              'volname = "bosa";', 'volname = "ri";'),
+    }
+    for path, needles in checks.items():
+        text = path.read_text(encoding="utf-8")
+        for needle in needles:
+            if needle not in text:
+                raise SystemExit(f"{path}: postcondition missing: {needle}")
+    print("[OK] Nokia XG-040G-MD PON DTS overlay applied; official UBI offsets/ECC/memory limits retained.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

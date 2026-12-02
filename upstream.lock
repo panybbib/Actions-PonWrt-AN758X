@@ -1,7 +1,18 @@
-# Reproducible pins for XG-040G-MD. pbs05/ponwrt has only master, not stable.
-PONWRT_REPO=https://github.com/pbs05/ponwrt
-PONWRT_BRANCH=master
-PONWRT_COMMIT=f6977f2947eb355b106470354feae3d14868fbdd
+# Reproducible source pins: official ImmortalWrt base + independent Airoha PON feeds.
+IMMORTALWRT_REPO=https://github.com/immortalwrt/immortalwrt
+IMMORTALWRT_BRANCH=master
+IMMORTALWRT_COMMIT=73bc086a62f951d96e5d7404f04c4d73e141cad2
+
+PON_DRIVERS_REPO=https://github.com/pbs05/openwrt-pon-drivers
+PON_DRIVERS_BRANCH=main
+PON_DRIVERS_COMMIT=47ad31349807099cf84c8ca9fb1a3f10120ef9ee
+PON_USERSPACE_REPO=https://github.com/pbs05/openwrt-pon-userspace
+PON_USERSPACE_BRANCH=main
+PON_USERSPACE_COMMIT=a903fcc80f4b89f9b9e59a02d3ba1fc5550819a5
+
+# Reference snapshot used only to vendor the reviewed PON/EN7581 kernel patches.
+PONWRT_REFERENCE_REPO=https://github.com/pbs05/ponwrt
+PONWRT_REFERENCE_COMMIT=f6977f2947eb355b106470354feae3d14868fbdd
 AIROHA_NPU_UI_REPO=https://github.com/luanmuc/luci-app-airoha-npu
 AIROHA_NPU_UI_BRANCH=main
 AIROHA_NPU_UI_COMMIT=56febd36be0789b8f2f1fcb46041a3e82cd88ec3

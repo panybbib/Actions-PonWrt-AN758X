@@ -1,4 +1,4 @@
-name: Build PonWrt (Airoha AN758x PON)
+name: Build ImmortalWrt (Nokia XG-040G-MD / AN7581 PON)
 
 # =========================================================
 # 固件版本后缀（显示在 LuCI 概览页「固件版本」后面）
@@ -6,14 +6,14 @@ name: Build PonWrt (Airoha AN758x PON)
 # =========================================================
 env:
   BUILD_ROOT: /workdir
-  SOURCE: ${{ github.event.inputs.source || 'pbs05/ponwrt' }}
+  SOURCE: ${{ github.event.inputs.source || 'immortalwrt/immortalwrt' }}
   # 唯一真相源：固件版本后缀的作者名（LuCI 概览页「固件版本」）
-  # https://github.com/jzhou404gmail/ponwrt/
+  # https://github.com/jzhou404gmail/immortalwrt/
   #https://github.com/yveming/openwrt-pon
   FW_AUTHOR: 'panybbib'
-# https://github.com/wuziwei/ponwrt-ZN504-HG5585F
-# https://github.com/ztb666ai/ponwrt
-  REPO_URL: https://github.com/pbs05/ponwrt
+# https://github.com/wuziwei/immortalwrt-ZN504-HG5585F
+# https://github.com/ztb666ai/immortalwrt
+  REPO_URL: https://github.com/immortalwrt/immortalwrt
   FEEDS_CONF: ''
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
@@ -37,14 +37,14 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: 'PonWrt source for XG-040G-MD'
+        description: 'ImmortalWrt source for XG-040G-MD'
         required: true
-        default: 'pbs05/ponwrt'
+        default: 'immortalwrt/immortalwrt'
         type: choice
         options:
-          - pbs05/ponwrt
+          - immortalwrt/immortalwrt
       branch:
-        description: 'Only master is available in pbs05/ponwrt; the exact commit is pinned'
+        description: 'Official ImmortalWrt master; exact commit pinned in upstream.lock'
         required: true
         default: 'master'
         type: choice
@@ -146,7 +146,7 @@ jobs:
           # 若传入的 soc 与机型冲突，以机型为准
           echo "SOC=$SOC" >> "$GITHUB_ENV"
           echo "PROFILE=$PROFILE" >> "$GITHUB_ENV"
-          echo "DEVICE_NAME=ponwrt-${SOC}-${PROFILE}" >> "$GITHUB_ENV"
+          echo "DEVICE_NAME=immortalwrt-${SOC}-${PROFILE}" >> "$GITHUB_ENV"
           # 每机型一份 config；profile=all 时回退到 SoC 通用配置
           if [ "$PROFILE" = "all" ]; then
             echo "CONFIG_FILE=configs/${SOC}.config" >> "$GITHUB_ENV"
@@ -216,24 +216,25 @@ jobs:
       # =========================================================
       # 2. 克隆源码
       # =========================================================
-      - name: Clone source code
+      - name: Clone official ImmortalWrt source
         id: clone
         run: |
           set -Eeuo pipefail
           cd "$BUILD_ROOT"
           source "$GITHUB_WORKSPACE/upstream.lock"
-          [ "$PONWRT_REPO" = "https://github.com/pbs05/ponwrt" ] || { echo "::error::Unexpected upstream repository"; exit 1; }
-          [ "$PONWRT_BRANCH" = "$REPO_BRANCH" ] || { echo "::error::upstream.lock branch mismatch"; exit 1; }
-          [[ "$PONWRT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::PONWRT_COMMIT must be a full 40-character SHA"; exit 1; }
+          [ "$IMMORTALWRT_REPO" = "$REPO_URL" ] || { echo "::error::ImmortalWrt repository/lock mismatch"; exit 1; }
+          [ "$IMMORTALWRT_BRANCH" = "$REPO_BRANCH" ] || { echo "::error::ImmortalWrt branch/lock mismatch"; exit 1; }
+          [[ "$IMMORTALWRT_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::IMMORTALWRT_COMMIT must be a full 40-character SHA"; exit 1; }
           git init openwrt
-          git -C openwrt remote add origin "$PONWRT_REPO"
-          git -C openwrt fetch --depth=1 origin "$PONWRT_COMMIT"
+          git -C openwrt remote add origin "$IMMORTALWRT_REPO"
+          git -C openwrt fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
           git -C openwrt checkout --detach FETCH_HEAD
+          test "$(git -C openwrt rev-parse HEAD)" = "$IMMORTALWRT_COMMIT"
           ln -s "$BUILD_ROOT/openwrt" "$GITHUB_WORKSPACE/openwrt"
           echo "FW_AUTHOR=${FW_AUTHOR:-panybbib}" >> "$GITHUB_ENV"
           echo "commit=$(git -C openwrt rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git -C openwrt log -1 --oneline
-      # AN7581 driver baseline from the pinned PonWrt source.
+      # AN7581 driver baseline from the pinned ImmortalWrt source.
       # NET_AIROHA / NET_AIROHA_NPU are built-in kernel selections; no ad-hoc modules.
       - name: Verify AN7581 Ethernet and NPU kernel configuration
         run: |
@@ -257,9 +258,9 @@ jobs:
           # 按分支 + 周号：同一周内复用同一条目。
           # 原先用 github.run_number → 每次运行都 save 一份新副本，
           # 10GB 配额会被迅速刷满并淘汰掉有用的旧缓存。
-          key: ponwrt-dl-${{ env.SOURCE }}-${{ env.REPO_BRANCH }}-${{ steps.clone.outputs.commit }}-${{ steps.resolve.outputs.week }}
+          key: immortalwrt-dl-${{ env.SOURCE }}-${{ env.REPO_BRANCH }}-${{ steps.clone.outputs.commit }}-${{ steps.resolve.outputs.week }}
           restore-keys: |
-            ponwrt-dl-${{ env.SOURCE }}-${{ env.REPO_BRANCH }}-${{ steps.clone.outputs.commit }}-
+            immortalwrt-dl-${{ env.SOURCE }}-${{ env.REPO_BRANCH }}-${{ steps.clone.outputs.commit }}-
           # 关键：即使后面编译失败也要保住已下载的源码包
           save-always: true
 
@@ -268,16 +269,34 @@ jobs:
       # =========================================================
       - name: Update & install feeds
         run: |
+          set -Eeuo pipefail
           cd "$BUILD_ROOT/openwrt"
+          source "$GITHUB_WORKSPACE/upstream.lock"
           if [ -n "${FEEDS_CONF}" ] && [ -e "$GITHUB_WORKSPACE/${FEEDS_CONF}" ]; then
             cp "$GITHUB_WORKSPACE/${FEEDS_CONF}" feeds.conf.default
           fi
+
+          # PON drivers and user space are independent feeds, pinned to immutable commits.
+          sed -i '/^src-git pon_drivers /d; /^src-git pon_userspace /d' feeds.conf.default
+          printf '%s\n' \
+            "src-git pon_drivers $PON_DRIVERS_REPO" \
+            "src-git pon_userspace $PON_USERSPACE_REPO" >> feeds.conf.default
           ./scripts/feeds update -a
+
+          for feed in pon_drivers pon_userspace; do
+            case "$feed" in
+              pon_drivers) repo="$PON_DRIVERS_REPO"; commit="$PON_DRIVERS_COMMIT" ;;
+              pon_userspace) repo="$PON_USERSPACE_REPO"; commit="$PON_USERSPACE_COMMIT" ;;
+            esac
+            [ -d "feeds/$feed/.git" ] || { echo "::error::Missing PON feed checkout: $feed"; exit 1; }
+            git -C "feeds/$feed" fetch --depth=1 "$repo" "$commit"
+            git -C "feeds/$feed" checkout --detach FETCH_HEAD
+            actual="$(git -C "feeds/$feed" rev-parse HEAD)"
+            [ "$actual" = "$commit" ] || { echo "::error::$feed commit mismatch: $actual != $commit"; exit 1; }
+            echo "[OK] $feed pinned at $actual"
+          done
+
           ./scripts/feeds install -a
-          # replace the openclash with latest version
-          #rm -rf feeds/luci/applications/luci-app-openclash
-          #git clone --depth=1 -b dev https://github.com/vernesong/OpenClash.git feeds/luci/applications/luci-app-openclash
-          #./scripts/feeds install -a
 
       # =========================================================
       # 5. diy-part1.sh —— 拉取可选插件
@@ -416,7 +435,7 @@ jobs:
           # 这里显式确认 PON 核心链路还在，否则编出来光口不通
           # =========================================================
           MISSING=""
-          for p in kmod-airoha-xpon kmod-airoha-pon-frontend airoha-pond airoha-ponctl luci-app-pon zerotier luci-app-zerotier; do
+          for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv zerotier luci-app-zerotier; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               MISSING="$MISSING $p"
             fi
@@ -484,8 +503,8 @@ jobs:
           TOOLS_HASH=$(find tools toolchain -type f \( -name "Makefile" -o -name "*.mk" \) \
             -exec md5sum {} + 2>/dev/null | sort | md5sum | cut -d' ' -f1)
 
-          CACHE_KEY="ponwrt-toolchain-${TARGET}-${SUBTARGET}-${TOOLS_HASH:0:16}"
-          CACHE_PREFIX="ponwrt-toolchain-${TARGET}-${SUBTARGET}"
+          CACHE_KEY="immortalwrt-toolchain-${TARGET}-${SUBTARGET}-${TOOLS_HASH:0:16}"
+          CACHE_PREFIX="immortalwrt-toolchain-${TARGET}-${SUBTARGET}"
 
           echo "CACHE_KEY=$CACHE_KEY"     >> "$GITHUB_OUTPUT"
           echo "CACHE_PREFIX=$CACHE_PREFIX" >> "$GITHUB_OUTPUT"
@@ -724,9 +743,9 @@ jobs:
         continue-on-error: true
         with:
           path: ${{ env.BUILD_ROOT }}/openwrt/.ccache
-          key: ponwrt-ccache-${{ env.SOC }}-${{ steps.resolve.outputs.week }}
+          key: immortalwrt-ccache-${{ env.SOC }}-${{ steps.resolve.outputs.week }}
           restore-keys: |
-            ponwrt-ccache-${{ env.SOC }}-
+            immortalwrt-ccache-${{ env.SOC }}-
 
       # =========================================================
       # 16. SSH 调试（仅受控场景开启）
@@ -878,7 +897,7 @@ jobs:
           echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           touch release.txt
           {
-            echo "## PonWrt 自动编译固件"
+            echo "## ImmortalWrt 自动编译固件"
             echo ""
             echo "### 编译信息"
             echo "| 项目 | 详情 |"
@@ -952,7 +971,7 @@ jobs:
       # Release 清理：仅保留当前 XG-040G-MD bare 固件和 toolchain-cache。
       # =========================================================
       # Keep only newest XG-040G-MD bare firmware and toolchain-cache.
-      # Delete historical PonWrt firmware releases only after successful new upload.
+      # Delete historical ImmortalWrt firmware releases only after successful new upload.
       - name: Delete old firmware releases
         if: env.UPLOAD_RELEASE == 'true' && steps.tag.outputs.status == 'success' && steps.release_upload.outcome == 'success'
         env:
@@ -968,7 +987,7 @@ jobs:
               [ -n "$tag" ] || continue
               if printf '%s\n' $KEEP | grep -qxF "$tag"; then
                 echo "Keep: $tag"
-              elif [[ "$tag" == ponwrt-* ]]; then
+              elif [[ "$tag" == immortalwrt-* ]]; then
                 echo "Delete historical firmware release: $tag"
                 gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes </dev/null
               else
