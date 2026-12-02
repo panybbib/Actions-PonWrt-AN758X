@@ -120,6 +120,28 @@ grep -Fq 'airoha_is_7581(eth)' "$target_patch" || die "PSE shared-buffer update 
 grep -Fq 'airoha_fe_clear(eth, REG_FE_PSE_FC_CFG' "$target_patch" || die "PSE TDMA shared-buffer clear operation missing"
 echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 
+# Add the SkyHigh SPI-NAND robust-read workaround.
+# Linux 6.18 already has the SkyHigh device driver; this patch only improves
+# post-read READY confirmation for manufacturer ID 0x01. Other NAND vendors
+# retain the normal upstream spinand_wait() path.
+readonly SKYHIGH_PATCH_NAME="600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
+readonly SKYHIGH_PATCH_SOURCE="$AIROHA_LOCAL_PATCH_DIR/$SKYHIGH_PATCH_NAME"
+readonly SKYHIGH_PATCH_DIR="$PWD/target/linux/generic/pending-6.18"
+[ -d "$SKYHIGH_PATCH_DIR" ] || die "Missing Linux 6.18 generic pending patch directory: $SKYHIGH_PATCH_DIR"
+[ -s "$SKYHIGH_PATCH_SOURCE" ] || die "SkyHigh SPI-NAND workaround patch is missing: $SKYHIGH_PATCH_SOURCE"
+readonly SKYHIGH_PATCH_TARGET="$SKYHIGH_PATCH_DIR/$SKYHIGH_PATCH_NAME"
+if [ -e "$SKYHIGH_PATCH_TARGET" ]; then
+  cmp -s "$SKYHIGH_PATCH_SOURCE" "$SKYHIGH_PATCH_TARGET" || die "Conflicting SkyHigh SPI-NAND patch already exists: $SKYHIGH_PATCH_TARGET"
+else
+  cp "$SKYHIGH_PATCH_SOURCE" "$SKYHIGH_PATCH_TARGET"
+fi
+grep -Fq 'spinand_read_page_wait' "$SKYHIGH_PATCH_TARGET" || die "SkyHigh READY polling helper missing"
+grep -Fq 'spinand->id.data[0] == 0x01' "$SKYHIGH_PATCH_TARGET" || die "SkyHigh manufacturer-ID guard missing"
+grep -Fq 'msecs_to_jiffies(400)' "$SKYHIGH_PATCH_TARGET" || die "SkyHigh bounded read timeout missing"
+grep -Fq 'spinand_mtd_continuous_page_r' "$SKYHIGH_PATCH_TARGET" || die "SkyHigh continuous-read path workaround missing"
+echo "[OK] Added SkyHigh SPI-NAND robust-read workaround to generic Linux 6.18 patch series."
+
+
 
 
 [[ "$PKG_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid NPU UI commit pin"
