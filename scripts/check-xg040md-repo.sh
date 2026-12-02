@@ -120,3 +120,9 @@ grep -Fq '1500' scripts/patch-airoha-npu-dashboard.py || { echo "::error::experi
 grep -Fq 'uci_persist_cpufreq() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::v1.3.1 cpufreq persistence integration missing"; exit 1; }
 grep -Fq 'set_min_freq() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::v1.3.1 min-frequency integration missing"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
+
+# Argon 3.x settings are integrated into luci-theme-argon; build the pinned
+# empty compatibility package under the legacy luci-app-argon-config name.
+grep -Fq 'CONFIG_PACKAGE_luci-app-argon-config=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Argon config LuCI app is not selected"; exit 1; }
+grep -Fxq 'ARGON_CONFIG_COMMIT=9f096c916c16be8075610dd137d3b18982f81f1e' upstream.lock || { echo "::error::Argon 3.x compatibility package source is not pinned"; exit 1; }
+grep -Fq 'luci-app-argon-config' diy-part1.sh || { echo "::error::Argon config package staging is missing"; exit 1; }
