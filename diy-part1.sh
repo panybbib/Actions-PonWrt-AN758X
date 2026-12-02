@@ -9,6 +9,9 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from PonWrt source root"
 
+# Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
+bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
+
 # NET_AIROHA_FLOW_STATS is a native Linux Kconfig symbol. This source snapshot
 # does not expose a matching top-level KERNEL_NET_AIROHA_FLOW_STATS option,
 # so enable it in the target kernel fragment rather than the root OpenWrt .config.
