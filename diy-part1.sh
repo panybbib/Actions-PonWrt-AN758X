@@ -11,6 +11,7 @@ die() { echo "::error::$*" >&2; exit 1; }
 
 # Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
+bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
 
 # NET_AIROHA_FLOW_STATS enables optional PPE flow counters; it is not the
 # software/hardware flow-offload switch. Keep it disabled for the first PPE
@@ -205,6 +206,8 @@ fi
 ./scripts/feeds update custom
 
 ./scripts/feeds install -p custom "$PKG_NAME"
+./scripts/feeds install -p custom UnblockNeteaseMusic
+./scripts/feeds install -p custom luci-app-unblockneteasemusic
 ./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
@@ -267,6 +270,7 @@ rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
 for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
+  UnblockNeteaseMusic luci-app-unblockneteasemusic \
   "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn nft-qos luci-app-nft-qos \
   luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
