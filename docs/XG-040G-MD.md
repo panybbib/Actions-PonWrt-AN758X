@@ -118,3 +118,12 @@ Use two 2.5GbE endpoints on opposite sides of the router. Test the original no-o
 - `luanmuc/luci-app-airoha-npu`: refreshed from v1.3.0 to v1.3.1. The new minimum-frequency RPC, shared cpufreq UCI persistence, boot-time re-apply service, corrected GDM/PPE reporting and 10-second hidden-tab-aware polling are retained. Product-specific 1400 MHz stable / 1500 MHz experimental ARM CPU PLL limits are applied after checkout.
 - `zerotier/ZeroTierOne`: refreshed from 1.14.2 to 1.16.2 using the active ImmortalWrt packages-feed source hash and MPL-2.0 configuration; miniupnpc 2.2.8 compatibility follows the 1.16.2 source context.
 - `pbs05/ponwrt`, `rosywrt/nft-qos`, `stackia/rtp2httpd`, `Ser9ei/luci-app-zerotier` and the pinned HQoS subtree were checked. Their current relevant content is unchanged from the existing pins, so no speculative revision bump was made.
+
+
+## Reference-derived AN7581 PPE fixes
+
+The combined experimental branch now stages two reviewed Linux 6.18 patches from [wuziwei/ponwrt-ZN504-HG5585F](https://github.com/wuziwei/ponwrt-ZN504-HG5585F): patch 931 fixes AN7581 IPv6 PPPoE flow-offload state, PPPoE session-ID preservation and frame-size headroom; patch 932 resolves `br-lan` bridge-master egress to a physical bridge slave using the lockless forwarding-path API. Their exact source provenance and the reference project's earlier IPv6 CDN regression/re-enable history are recorded in [AN7581 PPE reference review](AN7581-PPE-FLOW-OFFLOAD-REFERENCE.md). These patches are staged after the existing native-L2B patch 930.
+
+The reference project's reported ~4% CPU at gigabit dual-stack line rate is maintainer-reported, not independently reproduced and not evidence of 2.5Gbps performance on XG-040G-MD. WED/MT7916-specific patches are excluded. The large direct-CPU PPE initialization patch 991 is deferred because it changes the AN7581 hardware initialization path and needs a separate device-specific justification and test cycle.
+
+Use `/usr/sbin/xg040md-ppe-diagnostics.sh` to collect a read-only snapshot of flowtable, conntrack, PPE and interface counters after each A/B mode. Full firmware build and XG-040G-MD runtime testing remain required.
