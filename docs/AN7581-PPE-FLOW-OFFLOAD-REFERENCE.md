@@ -1,0 +1,84 @@
+# AN7581 PPE Flow Offload: Reference Review and XG-040G-MD Test Plan
+
+## Scope and source revisions
+
+The target repository builds from `pbs05/ponwrt` commit `f6977f2947eb355b106470354feae3d14868fbdd` (Linux 6.18.60). The comparison repository is [wuziwei/ponwrt-ZN504-HG5585F](https://github.com/wuziwei/ponwrt-ZN504-HG5585F), whose current master snapshot reviewed here is [943daccd](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/943daccd07e31c73a31772f91bc10f7bd308076c). Its dedicated `feat/hg5585f-wed-npu-offload-6.18` branch is 12 commits behind master; use master for the current reference, not the older feature branch.
+
+The reference project is a multi-board AN7581 build for ZN504/HG5585F and includes MT7916 Wi-Fi. Its board, DTS, firmware and wireless tuning are not directly transferable to XG-040G-MD. The two PPE patches below are the narrow changes judged relevant to XG-040G-MD's PPPoE WAN and `br-lan` egress.
+
+## Relevant source changes imported
+
+### Patch 931 — IPv6 PPPoE PPE correctness
+
+Source: [reference commit eb0f261](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/eb0f26122c2d92f89ef47fa30c5ce0de4c4a70aa).
+
+The patch addresses four related defects in the AN7581 PPE path:
+
+- Prevents routed IPv6 packets from falling through to the bridge L2-subflow learning path when the routed entry is absent or not committed.
+- Preserves `AIROHA_FOE_MAC_PPPOE_ID` when constructing IPv6 subflow entries.
+- Skips unverified AN7581 NPU statistics access for IPv6 route entries (and native L2B entries).
+- Adds 16 bytes of WAN/PPE frame-size headroom for PPPoE and VLAN encapsulation.
+
+The statistics guard is not a replacement for the kernel `CONFIG_NET_AIROHA_FLOW_STATS` setting. This branch continues to keep the optional statistics feature disabled; patch 931 also makes the AN7581 IPv6 path safer if statistics instrumentation is enabled in a later experiment.
+
+### Patch 932 — bridge-master egress resolution
+
+Source: [initial implementation 8a5c64a](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/8a5c64affaef2f9c4f565b6241f673bb784a2c98), VLAN correction [b0ac32c](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/b0ac32c09986f9e57b7021d1a2471d8fbae8ab52), final patch content in [reference snapshot 943daccd](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/tree/943daccd07e31c73a31772f91bc10f7bd308076c).
+
+When routed traffic exits through `br-lan`, the flowtable driver may receive the bridge master rather than a physical GDM/DSA port. The final reference patch resolves the forwarding path with `dev_fill_forward_path()` under RCU, takes a device reference on the bridge slave, validates the physical egress, and releases the reference. This is preferable to the initial `br_fdb_find_port()` approach because flowtable offload callbacks run in a lockless workqueue context and must not assume RTNL.
+
+Both patches are stored under `patches/xg-040g-md/` and staged by `diy-part1.sh` into the pinned source's `target/linux/airoha/patches-6.18/` directory. Numeric patch ordering places them after the existing native-L2B patch 930.
+
+## What the reference project's history says about enabling both switches
+
+The reference repository's own history is particularly useful because it records an actual regression and subsequent fix:
+
+1. [db7a5dc](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/db7a5dc33bfae23fa282682807948b380f9eeb65) initially enabled software and hardware flow offload together.
+2. [ed4508d](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/ed4508d5cbaa56aa1f0a541f52166d0e9ee6cb98) then kept software flow offload enabled but disabled hardware PPE offload because of IPv6 PPPoE CDN packet loss/stalls.
+3. [eb0f261](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/eb0f26122c2d92f89ef47fa30c5ce0de4c4a70aa) added patch 931 to address the AN7581 IPv6 PPPoE defects.
+4. [1ed9c88](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/1ed9c88c94ca3b6ab476ea53630bb0ed91c55475) re-enabled both switches after adding protocol-aware steering; the current reference master documents the later full-dual-stack patch-931 configuration.
+5. [8a5c64a](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/8a5c64affaef2f9c4f565b6241f673bb784a2c98) and [b0ac32c](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/b0ac32c09986f9e57b7021d1a2471d8fbae8ab52) added and corrected bridge-slave egress resolution.
+
+The reference project's current README/release notes report gigabit dual-stack PPE forwarding with roughly 4% CPU after patch 931. This is a project-maintainer-reported result, not an independent reproduction and not a 2.5Gbps XG-040G-MD benchmark. The same repository separately reports 5GHz Wi-Fi throughput around 1.1–1.2Gbps; that is a Wi-Fi test and must not be presented as WAN PPPoE/PPE throughput.
+
+The important lesson is not simply “enable both.” The reference history shows that enabling hardware offload without the AN7581 IPv6 PPPoE fixes caused a real regression. The two imported patches address the most directly relevant reported defects, but XG-040G-MD still requires its own build and device validation.
+
+## Deliberately deferred reference changes
+
+- Patches 990 and 992–994 add WED/MT7916 WLAN integration or firmware compatibility. XG-040G-MD has no Wi-Fi device, so these are not selected.
+- Patch 995 addresses a mailbox doorbell race reported with the vendor MT7916 98K Wi-Fi firmware. Do not apply it to the generic XG-040G-MD NPU firmware without reproducing the same mailbox failure.
+- Patch 991 replaces AN7581 NPU PPE initialization with a large direct-CPU register-programming sequence and changes PPE lifecycle handling. It is a materially different hardware initialization strategy, not a small compatibility fix. It is deferred until the 931/932 series has been built and tested on XG-040G-MD and a specific NPU/PPE initialization failure justifies evaluating it.
+
+## XG-040G-MD A/B test matrix
+
+Use identical topology, PPPoE credentials, MTU, endpoint NICs, test duration and iperf3 parameters for each mode. Test from a clean reboot or flush existing conntrack state between modes so old entries do not contaminate the result.
+
+| Mode | `flow_offloading` | `flow_offloading_hw` | Purpose |
+|---|---:|---:|---|
+| A | 0 | 0 | CPU forwarding baseline |
+| B | 1 | 0 | Software flowtable only |
+| C | 1 | 1 | Software flowtable plus PPE request |
+
+For each mode, record:
+
+- IPv4 PPPoE NAT and IPv6 PPPoE routed traffic separately.
+- LAN-to-WAN and WAN-to-LAN throughput, one and multiple TCP streams, UDP loss/jitter, CPU per-core utilization and temperature.
+- New-flow learning and steady-state throughput; inspect nft flowtables, conntrack `[OFFLOAD]`/`[HW_OFFLOAD]` flags, and PPE bind/entries counters.
+- Repeated PPPoE redial, WAN link flap, reboot, DHCPv6/PD renewal, and at least 24-hour stability.
+- VoIP call setup and long calls, IPTV VLAN/IGMP join/leave/channel changes, LLDP, and QoS shaping with offload enabled/disabled.
+
+For a bridge-egress test, use a client behind `br-lan` and confirm that the bridge-slave patch allows eligible WAN-to-LAN flows to bind in PPE. A `[HW_OFFLOAD]` flag or an `in_hw` rule is not sufficient by itself: verify that PPE entries/counters advance and that payload packets arrive without loss or reordering.
+
+Run the read-only snapshot helper after each mode:
+
+```sh
+/usr/sbin/xg040md-ppe-diagnostics.sh
+```
+
+The helper records UCI settings, nft flowtables, conntrack offload flags, PPE debugfs files, link/ethtool counters, softirqs, interrupts and relevant kernel logs. It does not change firewall or PPE state.
+
+## Acceptance and rollback
+
+Do not promote the configuration to the stable branch based on CI success or a single speed test. Require a successful full firmware build, successful XG-040G-MD boot, PPPoE/PON stability, repeatable bidirectional throughput, no material IPv6 loss, correct bridge egress binding, and clean VoIP/IPTV/IGMP behavior. If mode C regresses IPv6, VoIP, IPTV or packet ordering, revert to mode B while preserving the 931/932 source fixes for further diagnosis.
+
+No reference-repository benchmark is a substitute for these XG-040G-MD measurements.
