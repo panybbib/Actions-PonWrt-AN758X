@@ -9,7 +9,7 @@ required_files=(
 "scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh"
 "files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp" "files/etc/sysctl.d/99-xg040md-network.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
 "files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh" "files/usr/sbin/xg040md-ppe-diagnostics.sh"
-"upstream.lock" "docs/XG-040G-MD.md" "docs/AN7581-PPE-FLOW-OFFLOAD-REFERENCE.md" "patches/xg-040g-md/README.md" "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch" "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch" "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
+"upstream.lock" "docs/XG-040G-MD.md" "docs/AN7581-PPE-FLOW-OFFLOAD-REFERENCE.md" "patches/xg-040g-md/README.md" "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch" "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch" "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch" "patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
@@ -116,5 +116,9 @@ grep -Fq '/etc/airoha-npu-overclock.enabled' scripts/patch-airoha-npu-dashboard.
 grep -Fq '1500' scripts/patch-airoha-npu-dashboard.py || { echo "::error::experimental PLL ceiling missing"; exit 1; }
 grep -Fq 'uci_persist_cpufreq() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::v1.3.1 cpufreq persistence integration missing"; exit 1; }
 grep -Fq 'set_min_freq() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::v1.3.1 min-frequency integration missing"; exit 1; }
+grep -Fq 'SKYHIGH_PATCH_NAME' diy-part1.sh || { echo "::error::SkyHigh SPI-NAND workaround is not staged"; exit 1; }
+grep -Fq 'spinand_read_page_wait' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh read-wait helper missing"; exit 1; }
+grep -Fq 'spinand->id.data[0] == 0x01' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh manufacturer-ID guard missing"; exit 1; }
+grep -Fq 'msecs_to_jiffies(400)' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh bounded timeout missing"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
 
