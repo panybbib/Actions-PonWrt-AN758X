@@ -35,7 +35,6 @@ readonly ADD_SMARTDNS=false       # luci-app-smartdns
 # ---------------------------------------------------------
 readonly PKG_LIST=(
   "luci-app-airoha-npu|${ADD_AIROHA_NPU}|https://github.com/luanmuc/luci-app-airoha-npu|main"
-  "luci-app-argon-config|true|https://github.com/jerrykuku/luci-app-argon-config|master"
   "openwrt-passwall-packages|${ADD_PASSWALL}|https://github.com/xiaorouji/openwrt-passwall-packages|main"
   "openwrt-passwall|${ADD_PASSWALL}|https://github.com/xiaorouji/openwrt-passwall|main"
   "luci-app-mosdns|${ADD_MOSDNS}|https://github.com/sbwml/luci-app-mosdns|v5"
@@ -127,13 +126,6 @@ for entry in "${PKG_LIST[@]}"; do
   fi
 done
 
-# Pin the Argon 3.x compatibility package to the reviewed upstream revision.
-ARGON_CONFIG_DIR="$PKG_DIR/luci-app-argon-config"
-ARGON_CONFIG_COMMIT="9f096c916c16be8075610dd137d3b18982f81f1e"
-git -C "$ARGON_CONFIG_DIR" fetch --depth=1 origin "$ARGON_CONFIG_COMMIT"
-git -C "$ARGON_CONFIG_DIR" checkout --detach FETCH_HEAD
-grep -Fq 'Argon configuration compatibility package' "$ARGON_CONFIG_DIR/Makefile" || die "Expected Argon 3.x compatibility package"
-
 endgroup
 
 # 特殊处理：passwall 仓库里嵌套了 luci-app-passwall2，需要剔除
@@ -189,7 +181,7 @@ endgroup
 
 group "必装插件硬校验"
 # config 里已写 =y 的包都必须出现在这里，否则 defconfig 会静默剔除
-CRITICAL_PKGS=(luci-app-airoha-npu luci-app-argon-config)
+CRITICAL_PKGS=(luci-app-airoha-npu)
 # 若以后新增必装包，在这里追加，例如：
 # CRITICAL_PKGS+=(luci-app-passwall luci-app-mosdns)
 
