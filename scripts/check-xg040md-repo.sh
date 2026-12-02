@@ -6,16 +6,16 @@ required_files=(
 "configs/nokia_xg-040g-md-ubi.config"
 "diy-part1.sh" "diy-part2.sh"
 "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/prepare-zerotier.sh"
-"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/xg040md-ppe-diagnostics.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh"
+"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh"
 "files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp" "files/etc/sysctl.d/99-xg040md-network.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
-"files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh"
-"upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md" "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch" "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
+"files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh" "files/usr/sbin/xg040md-ppe-diagnostics.sh"
+"upstream.lock" "docs/XG-040G-MD.md" "docs/AN7581-PPE-FLOW-OFFLOAD-REFERENCE.md" "patches/xg-040g-md/README.md" "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch" "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh
 python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec"); compile(open("scripts/patch-hqos-package.py", encoding="utf-8").read(), "scripts/patch-hqos-package.py", "exec")'
-sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh scripts/xg040md-ppe-diagnostics.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
+sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/usr/sbin/xg040md-ppe-diagnostics.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode experimental' diy-part1.sh || { echo "::error::diy-part1.sh must apply the experimental NPU dashboard patch on the combined branch"; exit 1; }
