@@ -1,7 +1,7 @@
 # XG-040G-MD / AN7581 custom build
 
 ## Source and target
-The requested upstream `stable` branch does not exist in `pbs05/ponwrt` as of 2026-12-02; its branch listing exposes only `master`. This build therefore pins commit `f6977f2947eb355b106470354feae3d14868fbdd` from master in `upstream.lock`. This is reproducible, but not an official stable branch.
+The build base is official [ImmortalWrt master](https://github.com/immortalwrt/immortalwrt), pinned to `73bc086a62f951d96e5d7404f04c4d73e141cad2`. PON kernel drivers and PON user space are pulled from the separately pinned `pbs05/openwrt-pon-drivers` and `pbs05/openwrt-pon-userspace` feeds. The `pbs05/ponwrt` snapshot `f6977f2947eb355b106470354feae3d14868fbdd` is retained only as provenance for selected kernel patches.
 
 Target: Nokia XG-040G-MD, AN7581, profile `nokia_xg-040g-md-ubi`, kernel config `target/linux/airoha/an7581/config-6.18`.
 
@@ -38,7 +38,7 @@ The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as
 
 ## HQoS and forwarding-order policy
 
-The image includes the pinned per-client `luci-app-hqos` interface. The package's current Airoha backend probes `/sys/bus/platform/devices/an7581-bsp-ppe.0.auto/hqos_clients` and requires a matching BSP driver status. The pinned `pbs05/ponwrt` AN7581 source does not define `kmod-airoha-an7581-ppe` or that sysfs interface, so the build removes only that unavailable package dependency. On this source pin, HQoS therefore uses the supported CPU/IFB software-shaping backend; it does not constitute native Airoha PPE HQoS. The service is disabled by default and must be explicitly enabled/configured.
+The image includes the pinned per-client `luci-app-hqos` interface. The package's current Airoha backend probes `/sys/bus/platform/devices/an7581-bsp-ppe.0.auto/hqos_clients` and requires a matching BSP driver status. The official ImmortalWrt base and the selected PON feeds do not define `kmod-airoha-an7581-ppe` or that BSP sysfs interface, so the build removes only that unavailable package dependency. HQoS therefore uses the supported CPU/IFB software-shaping backend; it does not constitute native Airoha PPE HQoS. The service is disabled by default and must be explicitly enabled/configured.
 
 The stable branch keeps `flow_offloading=0` and `flow_offloading_hw=0`. This combined experimental branch changes both to `1` to test nftables software flowtable plus Airoha PPE hardware offload. `packet_steering` remains `0` and its init service remains disabled; LLDP forwarding through `br-lan` with bridge `group_fwd_mask=0x4000` is retained as an independent bridge policy. This is an experiment, not a claim that offload is already proven stable: compare software-only, hardware-offload and baseline forwarding for PPPoE NAT, bidirectional traffic, VoIP, IPTV/IGMP, LLDP and QoS before considering any stable-branch change.
 

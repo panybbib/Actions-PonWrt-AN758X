@@ -95,6 +95,12 @@ def main() -> int:
         "nvmem-cells = <&macaddr_factory_3e (1)>;",
         "GDM1 LAN MAC address slot",
     )
+    patch_once(
+        common,
+        "nvmem-cells = <&macaddr_factory_3e (0)>;",
+        "nvmem-cells = <&macaddr_factory_3e (1)>;",
+        "GDM1 LAN MAC address slot",
+    )
     append_block(
         common,
         "&xpon_mac {",

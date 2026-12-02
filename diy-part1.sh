@@ -150,8 +150,8 @@ grep -q 'LUCI_TITLE' "$PKG_DIR/Makefile" || die "Not a LuCI package"
 
 
 # Pin and vendor the per-client HQoS LuCI application.
-# The package probes the AN7581 BSP sysfs backend, but the pinned PonWrt
-# kernel does not provide that driver. Keep CPU/IFB shaping and remove only
+# The package probes the AN7581 BSP sysfs backend, but neither the official ImmortalWrt
+# base nor the selected PON feeds provides that BSP driver. Keep CPU/IFB shaping and remove only
 # the unavailable BSP module dependency.
 readonly HQOS_SOURCE_DIR="$PWD/tmp/hqos-luci-source"
 readonly HQOS_DEST="$PWD/package/custom/luci-app-hqos"

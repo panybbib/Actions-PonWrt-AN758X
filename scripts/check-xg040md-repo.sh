@@ -61,6 +61,7 @@ grep -Fq 'dev_fill_forward_path' patches/xg-040g-md/932-net-airoha-ppe-support-b
 grep -Fq 'PSE_FC_TDMA_SHARE_DIS_MASK' patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch
 grep -Fq 'pon_calibration: calibration@2' scripts/patch-pon-dts.py
 grep -Fq 'pon_serial: pon-serial@1a' scripts/patch-pon-dts.py
+grep -Fq 'macaddr_factory_3e (1)' scripts/patch-pon-dts.py
 ! grep -Fq 'PONWRT_REPO=' upstream.lock
 ! grep -Fq 'PONWRT_COMMIT=' upstream.lock
 echo "[OK] ImmortalWrt base, PON feed pins, DTS overlay and EN7581 patch overlay checks passed."

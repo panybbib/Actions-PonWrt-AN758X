@@ -39,6 +39,46 @@ jobs:
           python3 -m py_compile scripts/patch-pon-dts.py
 
 
+      - name: Validate pinned PON feeds and ImmortalWrt DTS overlay
+        run: |
+          set -Eeuo pipefail
+          source upstream.lock
+          TMP="$RUNNER_TEMP/pon-migration-validation"
+          mkdir -p "$TMP"
+
+          for feed in pon_drivers pon_userspace; do
+            case "$feed" in
+              pon_drivers) repo="$PON_DRIVERS_REPO"; commit="$PON_DRIVERS_COMMIT" ;;
+              pon_userspace) repo="$PON_USERSPACE_REPO"; commit="$PON_USERSPACE_COMMIT" ;;
+            esac
+            git init "$TMP/$feed"
+            git -C "$TMP/$feed" remote add origin "$repo"
+            git -C "$TMP/$feed" fetch --depth=1 origin "$commit"
+            git -C "$TMP/$feed" checkout --detach FETCH_HEAD
+            test "$(git -C "$TMP/$feed" rev-parse HEAD)" = "$commit"
+          done
+
+          for path in airoha-xpon/Makefile airoha-pon-frontends/Makefile; do
+            test -s "$TMP/pon_drivers/$path"
+          done
+          for path in airoha-pon-daemons/Makefile airoha-ponctl/Makefile luci-app-pon/Makefile luci-app-iptv/Makefile; do
+            test -s "$TMP/pon_userspace/$path"
+          done
+
+          git init "$TMP/immortalwrt"
+          git -C "$TMP/immortalwrt" remote add origin "$IMMORTALWRT_REPO"
+          git -C "$TMP/immortalwrt" fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
+          git -C "$TMP/immortalwrt" sparse-checkout init --cone
+          git -C "$TMP/immortalwrt" sparse-checkout set target/linux/airoha/dts
+          git -C "$TMP/immortalwrt" checkout --detach FETCH_HEAD
+          python3 scripts/patch-pon-dts.py --source "$TMP/immortalwrt"
+          python3 scripts/patch-pon-dts.py --source "$TMP/immortalwrt"
+          DTS="$TMP/immortalwrt/target/linux/airoha/dts"
+          grep -Fq 'linux,usable-memory-range' "$DTS/an758x-nokia_xg-040g-common.dtsi"
+          grep -Fq 'pon_calibration: calibration@2' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
+          grep -Fq 'pon_serial: pon-serial@1a' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
+          grep -Fq 'macaddr_factory_3e (1)' "$DTS/an758x-nokia_xg-040g-common.dtsi"
+          echo "[OK] Both PON feeds and the idempotent Nokia PON DTS overlay validated."
       - name: Stage and validate pinned rtp2httpd packages
         run: |
           set -Eeuo pipefail
