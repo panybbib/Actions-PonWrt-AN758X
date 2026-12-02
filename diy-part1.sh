@@ -99,7 +99,7 @@ grep -Fq 'VLAN_ETH_HLEN + 16' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || di
 grep -Fq 'dev_fill_forward_path' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Lockless bridge-port resolution hunk missing"
 grep -Fq 'dev_hold(slave_dev)' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Bridge slave device reference acquisition missing"
 grep -Fq 'dev_put(slave_dev)' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Bridge slave device reference release missing"
-! grep -Eq '^\\+[[:space:]]*.*br_fdb_find_port' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Do not use RTNL-dependent br_fdb_find_port in flowtable offload workqueue"
+! grep -Eq '^\+[[:space:]]*.*br_fdb_find_port' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Do not use RTNL-dependent br_fdb_find_port in flowtable offload workqueue"
 echo "[OK] Added reviewed AN7581 IPv6-PPPoE and bridge-slave PPE flow-offload fixes."
 
 
