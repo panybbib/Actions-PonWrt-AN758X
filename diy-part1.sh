@@ -112,6 +112,7 @@ endgroup
 
 # Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
+bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
 
 group "克隆插件仓库（共 ${#PKG_LIST[@]} 项清单）"
 ENABLED_COUNT=0
@@ -184,7 +185,7 @@ endgroup
 
 group "必装插件硬校验"
 # config 里已写 =y 的包都必须出现在这里，否则 defconfig 会静默剔除
-CRITICAL_PKGS=(luci-app-airoha-npu)
+CRITICAL_PKGS=(luci-app-airoha-npu UnblockNeteaseMusic luci-app-unblockneteasemusic)
 # 若以后新增必装包，在这里追加，例如：
 # CRITICAL_PKGS+=(luci-app-passwall luci-app-mosdns)
 
