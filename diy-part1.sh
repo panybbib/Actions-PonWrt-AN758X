@@ -110,6 +110,9 @@ group "拉取可选插件 (diy-part1.sh)"
 mkdir -p "$PKG_DIR"
 endgroup
 
+# Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
+bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
+
 group "克隆插件仓库（共 ${#PKG_LIST[@]} 项清单）"
 ENABLED_COUNT=0
 FAILED_PKGS=()
