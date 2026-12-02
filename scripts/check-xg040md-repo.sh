@@ -9,7 +9,7 @@ required_files=(
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
-  "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch"
+  "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch" "patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
   "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 pon_patches=(
@@ -64,4 +64,8 @@ grep -Fq 'pon_serial: pon-serial@1a' scripts/patch-pon-dts.py
 grep -Fq 'macaddr_factory_3e (1)' scripts/patch-pon-dts.py
 ! grep -Fq 'PONWRT_REPO=' upstream.lock
 ! grep -Fq 'PONWRT_COMMIT=' upstream.lock
+grep -Fq 'SKYHIGH_PATCH_NAME' diy-part1.sh || { echo "::error::SkyHigh SPI-NAND workaround is not staged"; exit 1; }
+grep -Fq 'spinand_read_page_wait' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh read-wait helper missing"; exit 1; }
+grep -Fq 'spinand->id.data[0] == 0x01' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh manufacturer-ID guard missing"; exit 1; }
+grep -Fq 'msecs_to_jiffies(400)' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh bounded timeout missing"; exit 1; }
 echo "[OK] ImmortalWrt base, PON feed pins, DTS overlay and EN7581 patch overlay checks passed."
