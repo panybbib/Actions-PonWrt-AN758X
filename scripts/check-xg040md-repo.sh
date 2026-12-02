@@ -5,7 +5,7 @@ required_files=(
   "configs/nokia_xg-040g-md-ubi.config" "diy-part1.sh" "diy-part2.sh" "upstream.lock"
   "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-pon-dts.py"
   "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py"
-  "scripts/prepare-zerotier.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh"
+  "scripts/prepare-zerotier.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-unblockneteasemusic.sh"
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
@@ -39,7 +39,7 @@ source upstream.lock
 [ "$PONWRT_REFERENCE_COMMIT" = "f6977f2947eb355b106470354feae3d14868fbdd" ]
 
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
-bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh
+bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh
 python3 - <<'PY'
 from pathlib import Path
 for path in ("scripts/patch-airoha-npu-dashboard.py", "scripts/patch-hqos-package.py", "scripts/patch-pon-dts.py"):
