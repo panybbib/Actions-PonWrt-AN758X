@@ -85,5 +85,10 @@ grep -Fq 'vm.percpu_pagelist_high_fraction = 128' files/etc/sysctl.d/99-xg040md-
 grep -Fq 'priority -301' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::LAN discovery NOTRACK must run before conntrack"; exit 1; }
 grep -Fq 'ip daddr 239.255.255.250 udp dport 1900 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
 grep -Fq 'udp dport 3702 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WS-Discovery NOTRACK rule missing"; exit 1; }
+grep -Fq 'prepare-unblockneteasemusic.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage UnblockNeteaseMusic server and LuCI packages"; exit 1; }
+grep -Fq 'UnblockNeteaseMusic luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::both UnblockNeteaseMusic packages must be indexed"; exit 1; }
+grep -Fq 'luci-compat' scripts/prepare-unblockneteasemusic.sh || { echo "::error::Legacy Lua LuCI compatibility dependency handling is missing"; exit 1; }
+grep -Fq 'SOURCE_COMMIT="14ce7c68f8576329f9fa41ea9288a0f03bfdbf45"' scripts/prepare-unblockneteasemusic.sh || { echo "::error::UnblockNeteaseMusic source commit pin changed"; exit 1; }
+
 echo "[OK] XG-040G-MD repository checks passed."
 
