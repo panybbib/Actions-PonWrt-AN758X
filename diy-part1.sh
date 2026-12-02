@@ -9,6 +9,9 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from PonWrt source root"
 
+# Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
+bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
+
 # NET_AIROHA_FLOW_STATS enables optional PPE flow counters; it is not the
 # software/hardware flow-offload switch. Keep it disabled for the first PPE
 # offload experiment so PPE initialization does not depend on NPU stats support.
