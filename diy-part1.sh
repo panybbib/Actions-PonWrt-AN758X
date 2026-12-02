@@ -77,6 +77,31 @@ grep -Fq 'Signed-off-by: ming' "$AIROHA_FRAGLIST_GRO_PATCH" || die "expected min
 grep -Fq 'NETIF_F_LRO' "$AIROHA_LRO_PATCH" || die "Airoha hardware LRO patch content mismatch"
 echo "[OK] Pinned source contains PPE bind-rate, AN7581 native L2B, multicast GRO safety and Airoha LRO patches."
 
+# Add the reviewed AN7581 PPE fixes from the reference PonWrt tree.
+# Keep them in the device overlay and copy into the pinned Linux 6.18 series
+# after the source checkout; patch numbering makes them follow native L2B 930.
+readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
+readonly AIROHA_IPV6_PPPOE_PATCH="931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
+readonly AIROHA_BRIDGE_PORT_PATCH="932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
+for name in "$AIROHA_IPV6_PPPOE_PATCH" "$AIROHA_BRIDGE_PORT_PATCH"; do
+  source_patch="$AIROHA_LOCAL_PATCH_DIR/$name"
+  target_patch="$AIROHA_PATCH_DIR/$name"
+  [ -f "$source_patch" ] || die "Reviewed local Airoha patch missing: $source_patch"
+  if [ -e "$target_patch" ]; then
+    cmp -s "$source_patch" "$target_patch" || die "Conflicting Airoha patch already exists: $target_patch"
+  else
+    cp "$source_patch" "$target_patch"
+  fi
+done
+grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || die "IPv6 PPPoE session-ID preservation hunk missing"
+grep -Fq 'PPE_PKT_TYPE_IPV6_ROUTE_3T' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || die "AN7581 IPv6 stats exclusion hunk missing"
+grep -Fq 'VLAN_ETH_HLEN + 16' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || die "PPPoE/VLAN frame-size headroom hunk missing"
+grep -Fq 'dev_fill_forward_path' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Lockless bridge-port resolution hunk missing"
+grep -Fq 'dev_hold(slave_dev)' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Bridge slave device reference acquisition missing"
+grep -Fq 'dev_put(slave_dev)' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Bridge slave device reference release missing"
+! grep -Fq 'br_fdb_find_port' "$AIROHA_PATCH_DIR/$AIROHA_BRIDGE_PORT_PATCH" || die "Do not use RTNL-dependent br_fdb_find_port in flowtable offload workqueue"
+echo "[OK] Added reviewed AN7581 IPv6-PPPoE and bridge-slave PPE flow-offload fixes."
+
 
 [[ "$PKG_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid NPU UI commit pin"
 mkdir -p "$(dirname "$PKG_DIR")"
