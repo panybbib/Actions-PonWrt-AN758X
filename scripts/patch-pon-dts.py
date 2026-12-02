@@ -89,6 +89,12 @@ def main() -> int:
 """,
         "EN7572 frontend node",
     )
+    patch_once(
+        common,
+        "nvmem-cells = <&macaddr_factory_3e (0)>;",
+        "nvmem-cells = <&macaddr_factory_3e (1)>;",
+        "GDM1 LAN MAC address slot",
+    )
     append_block(
         common,
         "&xpon_mac {",
@@ -132,7 +138,7 @@ def main() -> int:
             "pon_tx_disable_gpio", "en7572: optical-front-end@50",
             "tx-disable-gpios = <&en7581_pinctrl 38 GPIO_ACTIVE_HIGH>;",
         ),
-        common: ("&xpon_mac {", "data-path = <&gdm2>;", "airoha,pon-data-path;"),
+        common: ("&xpon_mac {", "data-path = <&gdm2>;", "airoha,pon-data-path;", "nvmem-cells = <&macaddr_factory_3e (1)>;"),
         ubi: ("pon_calibration: calibration@2", "pon_serial: pon-serial@1a",
               'volname = "bosa";', 'volname = "ri";'),
     }

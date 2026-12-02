@@ -51,7 +51,7 @@ PY
 echo "[OK] AN7581 cpufreq default set to conservative; ondemand remains available."
 
 # Require the reviewed upstream RX-ring sizing backport.
-# The pinned PonWrt source carries commit e84b89f17a12; do not inject the
+# The official ImmortalWrt base carries commit e84b89f17a12; do not inject the
 # later-withdrawn RX_NO_CPU_DSCP interrupt patch.
 readonly AIROHA_PATCH_DIR="$PWD/target/linux/airoha/patches-6.18"
 readonly AIROHA_RING_PATCH="$AIROHA_PATCH_DIR/182-v7.4-net-airoha-grow-the-small-RX-rings.patch"
@@ -97,7 +97,6 @@ python3 "$GITHUB_WORKSPACE/scripts/patch-pon-dts.py" --source "$PWD"
 # Add the reviewed AN7581 PPE fixes from the pinned PON/PPE reference tree.
 # Keep them in the device overlay and copy into the pinned Linux 6.18 series
 # after the source checkout; patch numbering makes them follow native L2B 930.
-readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
 readonly AIROHA_IPV6_PPPOE_PATCH="931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
 readonly AIROHA_BRIDGE_PORT_PATCH="932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
 for name in "$AIROHA_IPV6_PPPOE_PATCH" "$AIROHA_BRIDGE_PORT_PATCH"; do
