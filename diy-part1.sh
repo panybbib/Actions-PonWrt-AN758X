@@ -174,6 +174,7 @@ git -C "$ARGON_CONFIG_DIR" fetch --depth=1 origin "$ARGON_CONFIG_COMMIT"
 git -C "$ARGON_CONFIG_DIR" checkout --detach FETCH_HEAD
 [ -f "$ARGON_CONFIG_DIR/Makefile" ] || die "luci-app-argon-config Makefile missing"
 grep -Fq 'Argon configuration compatibility package' "$ARGON_CONFIG_DIR/Makefile" || die "Expected Argon 3.x compatibility package; refusing legacy duplicate payload"
+./scripts/feeds update custom
 
 ./scripts/feeds install -p custom "$PKG_NAME"
 ./scripts/feeds install -p custom luci-app-argon-config
