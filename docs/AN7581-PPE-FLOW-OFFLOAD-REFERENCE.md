@@ -43,6 +43,16 @@ The reference project's [README at the reviewed snapshot](https://github.com/wuz
 
 The important lesson is not simply “enable both.” The reference history shows that enabling hardware offload without the AN7581 IPv6 PPPoE fixes caused a real regression. The two imported patches address the most directly relevant reported defects, but XG-040G-MD still requires its own build and device validation.
 
+## Latest upstream PSE / TDMA fix (2026-12-02)
+
+The reference repository added [commit d3a1bdbe](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/d3a1bdbe0df270a60698161c352eeca580ef472b), titled “fix(airoha): enable PSE shared buffer for EN7581 TDMA flow control (PSE_FC_CFG BIT(23))”. It adds patch 948 in the reference tree. This XG-040G-MD overlay carries the same narrowly scoped change as local patch 933, staged after patches 931/932.
+
+The patch defines `REG_FE_PSE_FC_CFG` as `0x0098` and `PSE_FC_TDMA_SHARE_DIS_MASK` as `BIT(23)`. In `airoha_fe_init()`, after `airoha_fe_vip_setup()` and before `airoha_fe_pse_ports_init()`, it clears that bit only when `airoha_is_7581(eth)` is true. The intended effect is to let PSE Port 7 (CDM4/TDMA) borrow pages from the shared PSE pool instead of remaining constrained by its per-port input-queue allocation.
+
+The reference commit attributes the failure to bursty NPU Wi-Fi RX / 5GHz block-ack reordering, where Port 7 can hit its 128-page IQ cap and leave TDMA flow control stuck despite free shared pages. XG-040G-MD is a wired-only board and does not have that Wi-Fi workload. The SoC-gated register fix is still relevant to the shared EN7581 PSE implementation, but the specific reported trigger and expected benefit cannot be assumed on this board. Treat this as a candidate PSE robustness fix, not as a demonstrated throughput improvement. After a full build, verify boot, PON registration, PPPoE, sustained bidirectional traffic, IPTV/multicast, and PSE queue/drop counters. If any regression appears, remove patch 933 and compare against the same workload without it.
+
+The source commit cites vendor SDK revision `lotusmomo/airoha_sdk@32b5aa356c2406edef8806aaf75451ff0a5286f2`; that provenance is recorded in the upstream patch header. It does not justify importing the reference project's Wi-Fi/WED, board DTS, or firmware changes.
+
 ## Deliberately deferred reference changes
 
 - Patches 990 and 992–994 add WED/MT7916 WLAN integration or firmware compatibility. XG-040G-MD has no Wi-Fi device, so these are not selected.
