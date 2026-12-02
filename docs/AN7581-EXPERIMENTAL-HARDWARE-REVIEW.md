@@ -7,6 +7,8 @@
 
 This branch isolates optional experiments from `XG-040G-MD-custom`. It does not alter BL2/FIP/U-Boot, MTD layout, `ri`/ `bosa` calibration data, PON identity data, or the MD DTS interrupt definitions.
 
+The combined experiment enables `flow_offloading=1` and `flow_offloading_hw=1` while leaving `packet_steering=0`. Optional `CONFIG_NET_AIROHA_FLOW_STATS` remains disabled in the AN7581 kernel fragment; statistics instrumentation is not treated as a prerequisite for PPE offload.
+
 ## Decision summary
 
 | Candidate | Decision in this branch | Risk | Reason / gate |
@@ -14,6 +16,7 @@ This branch isolates optional experiments from `XG-040G-MD-custom`. It does not 
 | Fixed 1.4 GHz CPU overclock | Not implemented | Critical | AN7581 DTS OPP table tops out at 1.2 GHz and uses the Airoha CPU power-domain/SMCC path. No evidence that secure firmware accepts a 1.4 GHz level or that voltage/thermal limits support it. |
 | 300,000 conntrack entries and sysctl bundle | Not enabled | High | A fixed table limit can reserve/consume substantial kernel memory and alter hash-chain pressure, timeout behavior and reclaim load. No measured concurrent-flow requirement or RAM budget was supplied. |
 | EIP93 hardware crypto | Enabled only on this experimental branch | Medium-high | AN7581 DTS contains `inside-secure,safexcel-eip93ies` at `0x1fb70000`, IRQ SPI 44; upstream `crypto.mk` provides `kmod-crypto-hw-eip93` for `TARGET_airoha`. This establishes a plausible hardware/driver match, not successful runtime acceleration. |
+| nft software + Airoha PPE hardware flow offload | Enabled for this experimental branch only | Medium-high | Tests the complete flowtable-to-PPE path while keeping optional `CONFIG_NET_AIROHA_FLOW_STATS` disabled; requires runtime proof of PPE binding and packet-ordering/VoIP/IPTV stability. Stable branch remains unchanged. |
 | Bulk GPIO export / forced GPIO scripts | Not implemented | Critical | Board DTS assigns GPIO0 reset; GPIO17-20 LEDs; GPIO24 USB 5V enable; GPIO31 EN8811H reset; GPIO38 optical TX-disable; GPIO34/35 USB LEDs; GPIO44-46 PHY LED mux. Blind export or writes can conflict with active kernel consumers and optical/PHY control. |
 | Delete/rewrite DTS interrupts | Explicitly prohibited | Critical | MD DTS assigns switch PHY2/3/4 interrupts. It documents that MD uses PHY2 link-change IRQ; TF removes the property and relies on phylib polling. Blanket deletion is not a safe generic workaround. |
 
