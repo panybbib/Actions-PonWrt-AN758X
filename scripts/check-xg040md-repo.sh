@@ -18,7 +18,7 @@ python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-
 sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
-grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
+grep -Fq 'patch-airoha-npu-dashboard.py" --mode experimental' diy-part1.sh || { echo "::error::diy-part1.sh must apply the experimental NPU dashboard patch on the combined branch"; exit 1; }
 grep -Fxq 'HQOS_REPO=https://github.com/coolsnowwolf/luci' upstream.lock || { echo "::error::HQoS repository pin is missing"; exit 1; }
 grep -Fxq 'HQOS_COMMIT=0ad50b4efbd663fbba676971b7e67b6949209ed5' upstream.lock || { echo "::error::HQoS source commit pin is missing"; exit 1; }
 grep -Fq 'kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must remove the unavailable BSP PPE module dependency"; exit 1; }
