@@ -805,7 +805,7 @@ jobs:
           cd "$BUILD_ROOT/openwrt"
 
           echo "========== 1. LOCATE Airoha PCS HEADER / REJECT =========="
-          find build_dir -type f \\( -path '*/drivers/net/pcs/airoha/pcs-airoha.h' -o -path '*/drivers/net/pcs/airoha/pcs-airoha.h.rej' -o -path '*/drivers/net/pcs/airoha/pcs-airoha.h.orig' \\) -print 2>/dev/null
+          find build_dir -type f \( -path '*/drivers/net/pcs/airoha/pcs-airoha.h' -o -path '*/drivers/net/pcs/airoha/pcs-airoha.h.rej' -o -path '*/drivers/net/pcs/airoha/pcs-airoha.h.orig' \) -print 2>/dev/null
 
           KDIR="$(find build_dir -type f -path '*/drivers/net/pcs/airoha/pcs-airoha.h' -print -quit 2>/dev/null | sed 's#/drivers/net/pcs/airoha/pcs-airoha.h$##')"
           if [ -z "$KDIR" ]; then
