@@ -101,22 +101,7 @@ fi
 
 ./scripts/feeds update custom
 
-# Stage the current Argon 3.x compatibility package. The settings UI and RPC
-# implementation are integrated into luci-theme-argon; this empty package
-# preserves the legacy package name without duplicating theme-owned files.
-readonly ARGON_CONFIG_DIR="$PWD/package/custom/luci-app-argon-config"
-[[ "$ARGON_CONFIG_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid Argon config source commit pin"
-rm -rf "$ARGON_CONFIG_DIR"
-git clone --no-checkout --filter=blob:none "$ARGON_CONFIG_REPO" "$ARGON_CONFIG_DIR"
-git -C "$ARGON_CONFIG_DIR" fetch --depth=1 origin "$ARGON_CONFIG_COMMIT"
-git -C "$ARGON_CONFIG_DIR" checkout --detach FETCH_HEAD
-[ -f "$ARGON_CONFIG_DIR/Makefile" ] || die "luci-app-argon-config Makefile missing"
-grep -Fq 'Argon configuration compatibility package' "$ARGON_CONFIG_DIR/Makefile" || die "Expected Argon 3.x compatibility package; refusing legacy duplicate payload"
-./scripts/feeds update custom
-
 ./scripts/feeds install -p custom "$PKG_NAME"
-./scripts/feeds install -p custom luci-app-argon-config
-grep -qx "Package: luci-app-argon-config" tmp/.packageinfo || die "luci-app-argon-config not indexed"
 ./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
