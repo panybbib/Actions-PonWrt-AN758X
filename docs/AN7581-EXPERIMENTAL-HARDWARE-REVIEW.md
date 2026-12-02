@@ -83,3 +83,10 @@ Keep the MD DTS interrupt declarations unchanged. If a specific IRQ malfunction 
 No full firmware build or device test is started by this branch commit.
 
 The NPU dashboard source is pinned to upstream v1.3.1. This version adds minimum-frequency selection and persists governor/min/max cpufreq policy through the shared `/etc/config/cpufreq` schema, re-applying it at boot with `/etc/init.d/airoha-npu`. Direct PLL overclock requests remain temporary and are not re-applied at boot.
+
+
+## Reference-derived PPE flow-offload changes
+
+The experimental source now includes AN7581 PPE patch 931 (IPv6 PPPoE state/MTU/statistics safety) and patch 932 (bridge-master to physical-slave egress resolution). They are staged after native-L2B patch 930. See [the reference comparison and A/B test plan](AN7581-PPE-FLOW-OFFLOAD-REFERENCE.md).
+
+The reference repository history records a prior IPv6 CDN regression when hardware PPE offload was enabled, a temporary software-only policy, and subsequent re-enablement after patch 931. Its current gigabit/~4% CPU statement is a maintainer-reported benchmark, not an XG-040G-MD result. Do not merge this policy into stable until the exact device passes IPv4/IPv6 PPPoE, bridge egress, VoIP, IPTV/IGMP, QoS and 24-hour stability tests.
