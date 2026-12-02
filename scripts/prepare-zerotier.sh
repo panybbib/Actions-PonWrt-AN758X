@@ -42,8 +42,8 @@ grep -Fxq 'PKG_VERSION:=1.2.4' "$LUCI_DIR/Makefile" || die "Unexpected upstream 
 grep -Fq 'LUCI_DEPENDS:=+zerotier' "$LUCI_DIR/Makefile" || die "LuCI package must depend on the zerotier daemon"
 grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' "$LUCI_DIR/Makefile" || die "LuCI package is not using the active LuCI feed"
 
-# Keep the current OpenWrt package recipe and toolchain integration, but pin
-# the daemon source version/hash and the 1.16.x MPL-2.0 license.
+# Keep the active ImmortalWrt packages-feed recipe and toolchain integration,
+# pinning the daemon source version/hash and the 1.16.x MPL-2.0 license.
 readonly ZT_MAKEFILE="$PWD/feeds/packages/net/zerotier/Makefile"
 [ -f "$ZT_MAKEFILE" ] || die "ZeroTier feed Makefile is missing"
 
@@ -55,7 +55,7 @@ set_make_var() {
 }
 
 set_make_var PKG_VERSION "$ZEROTIER_VERSION"
-set_make_var PKG_RELEASE "2"
+set_make_var PKG_RELEASE "1"
 set_make_var PKG_HASH "$ZEROTIER_SHA256"
 set_make_var PKG_LICENSE "MPL-2.0"
 grep -Fq 'ZT_NONFREE=0' "$ZT_MAKEFILE" || die "ZeroTier must be built without non-free controller components"

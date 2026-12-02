@@ -32,6 +32,7 @@ grep -Fq 'refs/tags/$ZEROTIER_VERSION^{}' scripts/prepare-zerotier.sh || { echo 
 grep -Fxq 'ZEROTIER_SHA256=2c607f573c6e38815433af289d364a689a203b18b51125f06c4472014d0657f0' upstream.lock || { echo "::error::Unexpected ZeroTier 1.16.2 source hash"; exit 1; }
 grep -Fq 'ZT_NONFREE=0' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier build must exclude non-free controller components"; exit 1; }
 grep -Fq 'PKG_LICENSE "MPL-2.0"' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier 1.16.2 MPL-2.0 license pin is missing"; exit 1; }
+grep -Fq 'set_make_var PKG_RELEASE "1"' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier PKG_RELEASE must match the active ImmortalWrt feed"; exit 1; }
 grep -Fxq 'NFT_QOS_REPO=https://github.com/rosywrt/nft-qos' upstream.lock || { echo "::error::Unexpected nft-qos source repository"; exit 1; }
 grep -Fxq 'NFT_QOS_COMMIT=2458d96e93964df4366cc01aa02a4b2296188eb6' upstream.lock || { echo "::error::Unexpected nft-qos source commit"; exit 1; }
 grep -Fq 'prepare-nft-qos.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned nft-qos packages"; exit 1; }

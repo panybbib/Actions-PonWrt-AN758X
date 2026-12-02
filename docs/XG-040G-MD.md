@@ -96,7 +96,7 @@ SmartDNS and AdGuard Home are installed together, but must use distinct listen e
 
 The build replaces the feed-provided `luci-app-zerotier` with the pinned [Ser9ei/luci-app-zerotier](https://github.com/Ser9ei/luci-app-zerotier) v1.2.4 commit `aa4d96c319adb11ff24b06a6a3945fa979fd9faf`. The LuCI package is an RPC/ubus management interface and depends on the separate `zerotier` daemon package.
 
-The daemon is pinned to ZeroTierOne tag `1.16.2` / commit `fc5c3ec22090b5b2a0f274e863651fe9ca489bf4`, with source archive SHA256 `2c607f573c6e38815433af289d364a689a203b18b51125f06c4472014d0657f0`. The current OpenWrt 25.12 package recipe uses the same version/hash and `MPL-2.0` license; the build helper preserves the feed's toolchain integration, excludes non-free controller components (`ZT_NONFREE=0`) and pins the matching miniupnpc 2.2.8 API-18 compatibility patch.
+The daemon is pinned to ZeroTierOne tag `1.16.2` / commit `fc5c3ec22090b5b2a0f274e863651fe9ca489bf4`, with source archive SHA256 `2c607f573c6e38815433af289d364a689a203b18b51125f06c4472014d0657f0`. The active `immortalwrt/packages` feed recipe uses the same version/hash, `PKG_RELEASE:=1` and `MPL-2.0` license; the build helper preserves the feed's toolchain integration, excludes non-free controller components (`ZT_NONFREE=0`) and pins the matching miniupnpc 2.2.8 API-18 compatibility patch.
 
 The selected app does not invoke legacy `iptables`/`ip6tables` commands or install firewall3 rules. It also does not automatically create firewall zones, masquerading or forwarding policy. The system continues to use `firewall4`/nftables; configure the needed ZeroTier interface zone and forwarding policy there. Do not mix legacy fw3 rules into this image.
 
@@ -116,5 +116,5 @@ Use two 2.5GbE endpoints on opposite sides of the router. Test NAT baseline, sof
 ## Upstream refresh audit (2026-12-02)
 
 - `luanmuc/luci-app-airoha-npu`: refreshed from v1.3.0 to v1.3.1. The new minimum-frequency RPC, shared cpufreq UCI persistence, boot-time re-apply service, corrected GDM/PPE reporting and 10-second hidden-tab-aware polling are retained. Product-specific 1400 MHz stable / 1500 MHz experimental ARM CPU PLL limits are applied after checkout.
-- `zerotier/ZeroTierOne`: refreshed from 1.14.2 to 1.16.2 using the current OpenWrt 25.12 source hash and MPL-2.0 configuration; miniupnpc 2.2.8 compatibility follows the 1.16.2 source context.
+- `zerotier/ZeroTierOne`: refreshed from 1.14.2 to 1.16.2 using the active ImmortalWrt packages-feed source hash and MPL-2.0 configuration; miniupnpc 2.2.8 compatibility follows the 1.16.2 source context.
 - `pbs05/ponwrt`, `rosywrt/nft-qos`, `stackia/rtp2httpd`, `Ser9ei/luci-app-zerotier` and the pinned HQoS subtree were checked. Their current relevant content is unchanged from the existing pins, so no speculative revision bump was made.
