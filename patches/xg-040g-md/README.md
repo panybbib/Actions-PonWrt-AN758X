@@ -18,3 +18,11 @@ The following reference-repository changes are intentionally **not** copied whol
 - AN7581 direct-CPU PPE register initialization (991): this is a large alternate hardware initialization path. It is deferred until the 931/932 patch series is built and tested on XG-040G-MD; it must not be transplanted merely because it exists in the reference tree.
 
 These patches are source-level fixes, not proof of successful hardware acceleration. A full Linux 6.18 patch application/build and on-device tests are required. Never copy the reference repository's complete source tree, DTS, firmware, Wi-Fi settings, or board configuration into the XG-040G-MD profile.
+
+## SkyHigh SPI-NAND read reliability
+
+- `600-mtd-spinand-add-skyhigh-robust-read-workaround.patch` adds a bounded, double-read STATUS confirmation after page loads for manufacturer ID `0x01` (SkyHigh), covering both normal page reads and continuous page reads.
+- The Linux 6.18 base already contains the SkyHigh SPI-NAND device driver. This is a read-completion workaround, not an additional flash-ID driver or a change to other manufacturers' wait path.
+- The patch is vendored from [xiangtailiang/openwrt at 1b5709c5074c6e1f67597abadf5a76f91a94d533](https://github.com/xiangtailiang/openwrt/blob/1b5709c5074c6e1f67597abadf5a76f91a94d533/target/linux/generic/pending-6.18/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch) and staged into `target/linux/generic/pending-6.18`, not the Airoha-only patch directory.
+- The device log confirms the SkyHigh manufacturer family and 256 MiB geometry, but does not identify the exact S35ML part number. Treat this as a targeted compatibility workaround; a full kernel patch application, firmware build, reboot and sustained read/write/UBI test are still required.
+
