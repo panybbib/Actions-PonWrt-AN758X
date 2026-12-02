@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply XG-040G-MD policy and telemetry additions to pinned upstream luci-app-airoha-npu v1.3.0."""
+"""Apply XG-040G-MD policy and telemetry additions to pinned upstream luci-app-airoha-npu v1.3.1."""
 from pathlib import Path
 import argparse
 import json
@@ -28,9 +28,11 @@ def patch(package, mode):
     menu_path = package / "root/usr/share/luci/menu.d/luci-app-airoha-npu.json"
     po_source_path = package / "po/zh_Hans/luci-app-airoha-npu.po"
     po_target_path = package / "po/zh_Hans/airoha-npu.po"
-    for path in (backend_path, acl_path, js_path, makefile_path, menu_path, po_source_path):
+    init_path = package / "root/etc/init.d/airoha-npu"
+    defaults_path = package / "root/etc/uci-defaults/90-airoha-npu"
+    for path in (backend_path, acl_path, js_path, makefile_path, menu_path, po_source_path, init_path, defaults_path):
         if not path.is_file():
-            die("missing upstream v1.3.0 file: " + str(path))
+            die("missing upstream v1.3.1 file: " + str(path))
 
     backend = backend_path.read_text(encoding="utf-8")
     acl_text = acl_path.read_text(encoding="utf-8")
@@ -39,8 +41,8 @@ def patch(package, mode):
 
     if "XG-040G-MD telemetry and PLL policy" in backend:
         die("dashboard policy patch already applied")
-    if "PKG_VERSION:=1.3.0" not in makefile:
-        die("expected luci-app-airoha-npu v1.3.0; update upstream lock and review the patcher")
+    if "PKG_VERSION:=1.3.1" not in makefile:
+        die("expected luci-app-airoha-npu v1.3.1; update upstream lock and review the patcher")
     # Require the latest upstream v1.3.0 resilience fixes; do not regress them.
     if "devmem_dec() {" not in backend:
         die("upstream Frame Engine safe-read fallback is missing; update the NPU source pin")
@@ -54,13 +56,23 @@ def patch(package, mode):
         die("upstream CPU-die temperature-selection fix is missing; update the NPU source pin")
     if "/lib/firmware/airoha/en7581_npu_rv32.bin" not in backend:
         die("upstream driver firmware fallback path is missing; update the NPU source pin")
+    if "uci_persist_cpufreq() {" not in backend or "set_min_freq() {" not in backend:
+        die("upstream v1.3.1 cpufreq persistence/min-frequency controls are missing")
+    if "setMinFreq" not in acl_text or "+jsonfilter" not in makefile:
+        die("upstream v1.3.1 RPC ACL or jsonfilter dependency is missing")
+    init_text = init_path.read_text(encoding="utf-8")
+    defaults_text = defaults_path.read_text(encoding="utf-8")
+    if "config_load cpufreq" not in init_text or "START=96" not in init_text:
+        die("upstream CPU settings boot-reapply service is missing or unexpected")
+    if "/etc/init.d/airoha-npu enable" not in defaults_text:
+        die("upstream CPU settings UCI defaults hook is missing")
 
-    # Pin the product's direct PLL register policy. Do not permit an rpcd
-    # environment override to raise the ceiling above 1400 MHz.
+    # Pin the product's direct ARM CPU PLL policy. Do not permit an rpcd
+    # environment override to raise the ceiling above this mode-specific limit.
     backend = sub_once(
         backend,
         r'(?m)^:.*AIROHA_OC_MAX_MHZ.*1600.*$',
-        "# XG-040G-MD policy ceiling; deliberately not environment-overridable.\nAIROHA_OC_MAX_MHZ=" + ("1450" if mode == "experimental" else "1400"),
+        "# XG-040G-MD policy ceiling; deliberately not environment-overridable.\nAIROHA_OC_MAX_MHZ=" + ("1500" if mode == "experimental" else "1400"),
         "backend PLL ceiling"
     )
     backend = once(
@@ -88,8 +100,8 @@ def patch(package, mode):
     )
 
     # The IRQ handler name is a watchdog IRQ label, not a count of NPU cores.
-    if backend.count("npu_cores") != 3:
-        die("unexpected upstream NPU metric layout")
+    if backend.count("npu_cores") != 6:
+        die("unexpected upstream v1.3.1 NPU watchdog-interrupt metric layout")
     backend = backend.replace("npu_cores", "npu_wdt_irq_lines")
     backend = backend.replace(
         "# Airoha SoC Status RPC backend for LuCI (NPU + CPU + Overclock)",
@@ -115,26 +127,29 @@ def patch(package, mode):
         backend,
         '\tif [ "${actual:-0}" -eq 0 ]; then\n'
         '\t\tpll_restore\n'
-        '\t\techo \'{"error":"could not read back the new frequency; registers restored"}\'\n'
+        '\t\trestore_governor "$prev_gov"\n'
+        '\t\techo \'{"error":"could not read back the new frequency; registers and governor restored"}\'\n'
         '\t\treturn\n'
         '\tfi\n',
         '\tif [ "${actual:-0}" -eq 0 ]; then\n'
         '\t\tpll_restore\n'
-        '\t\techo \'{"error":"could not read back the new frequency; registers restored"}\'\n'
+        '\t\trestore_governor "$prev_gov"\n'
+        '\t\techo \'{"error":"could not read back the new frequency; registers and governor restored"}\'\n'
         '\t\treturn\n'
         '\tfi\n'
         '\tif [ "$actual" -ne "$target_mhz" ]; then\n'
         '\t\tpll_restore\n'
-        '\t\techo \'{"error":"PLL readback did not match requested frequency; registers restored"}\'\n'
+        '\t\trestore_governor "$prev_gov"\n'
+        '\t\techo \'{"error":"PLL readback did not match requested frequency; registers and governor restored"}\'\n'
         '\t\treturn\n'
         '\tfi\n',
         "exact PLL frequency readback"
     )
 
     # Frontend uses the backend-reported bounds, but independently clamp the
-    # displayed maximum to 1400 MHz so a future config/env change cannot
-    # accidentally expose a larger UI range.
-    js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || " + ("1450" if mode == "experimental" else "1400") + ", " + ("1450" if mode == "experimental" else "1400") + ");", "frontend PLL maximum")
+    # displayed maximum to the mode-specific policy ceiling so future
+    # upstream config/env changes cannot expose a larger UI range.
+    js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || " + ("1500" if mode == "experimental" else "1400") + ", " + ("1500" if mode == "experimental" else "1400") + ");", "frontend PLL maximum")
     js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / WDT IRQ lines')", "frontend NPU metric label")
     js = once(js, "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)",
                  "_('%s | %s | %d WDT IRQ lines').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_wdt_irq_lines||0)",
@@ -345,7 +360,7 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
     )
     js = js[:ppe_start] + ppe + js[ppe_end:]
 
-    # Keep a previous sample for the 5-second poll. The first rendered view
+    # Keep a previous sample for the 10-second poll. The first rendered view
     # intentionally has no rate until a second sample has been collected.
     js = once(
         js,
@@ -355,7 +370,7 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "initial counter sample"
     )
     poll_start = js.find("\t\tpoll.add(L.bind(function()")
-    poll_end = js.find("\n\t\t},this), 5);", poll_start)
+    poll_end = js.find("\n\t\t},this), 10);", poll_start)
     if poll_start < 0 or poll_end < 0:
         die("upstream poll block not found")
     poll = js[poll_start:poll_end]

@@ -44,9 +44,9 @@ If the driver fails to probe cleanly, causes kernel warnings, or degrades PON/NP
 
 ### CPU frequency / direct PLL overclock (experimental only)
 
-The AN7581 base DTS declares OPPs from 500 MHz through 1.2 GHz and connects CPU performance to `airoha,en7581-cpufreq` / SMCC OPP levels. This branch now carries the XG-040G-MD direct-PLL control path only as an explicitly gated experiment. The stable branch removes the PLL write RPC, PLL register fallback reads and the overclock UI.
+The AN7581 base DTS declares OPPs from 500 MHz through 1.2 GHz and connects CPU performance to `airoha,en7581-cpufreq` / SMCC OPP levels. Both branches retain the SoC Status direct ARM CPU PLL control: stable mode caps it at 1400 MHz, while the combined experimental branch caps it at 1500 MHz and adds an explicit opt-in file gate.
 
-The experimental RPC is **disabled by default**. After boot, deliberate opt-in requires creating `/etc/airoha-npu-overclock.enabled`; remove that file to disable the operation again. The UI/backend validation ceiling is 1450 MHz. This limit is a guardrail, not a safe operating-frequency certification. The implementation changes PLL registers directly and has no voltage/AVS control; it does not extend the DTS OPP table or prove that the installed BL31 firmware supports the selected operating point. A failed transition may hang the router or require hardware recovery.
+The experimental RPC is **disabled by default**. After boot, deliberate opt-in requires creating `/etc/airoha-npu-overclock.enabled`; remove that file to disable the operation again. The UI/backend input ceiling is 1500 MHz. Upstream v1.3.1 still marks 1400 MHz as the highest tested frequency, so requests from 1400 to 1500 MHz require explicit confirmation and remain unvalidated on this board. This limit is a software guardrail, not a safe operating-frequency certification. The implementation changes the ARM CPU PLL registers directly and has no voltage/AVS control; it does not change the NPU accelerator clock, extend the DTS OPP table or prove that the installed BL31 firmware supports the selected operating point. A failed transition may hang the router or require hardware recovery. A failed transition may hang the router or require hardware recovery.
 
 Do not enable this on a production gateway. Before any board test, back up configuration and flash/recovery data, establish serial/UART recovery, confirm the exact BL31 variant, and test conservative frequency steps with cold boots, sustained CPU stress, thermal monitoring, PON registration/OMCI, PPPoE redial and concurrent PPE forwarding. Compile success and PLL readback alone are not stability evidence. Keep the feature disabled unless full runtime testing demonstrates repeatable stability and acceptable thermals.
 
@@ -78,3 +78,5 @@ Keep the MD DTS interrupt declarations unchanged. If a specific IRQ malfunction 
 - Merge only the individually validated change. Do not merge the entire experimental branch solely because it builds.
 
 No full firmware build or device test is started by this branch commit.
+
+The NPU dashboard source is pinned to upstream v1.3.1. This version adds minimum-frequency selection and persists governor/min/max cpufreq policy through the shared `/etc/config/cpufreq` schema, re-applying it at boot with `/etc/init.d/airoha-npu`. Direct PLL overclock requests remain temporary and are not re-applied at boot.

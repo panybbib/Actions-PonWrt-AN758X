@@ -15,11 +15,17 @@ die() { echo "::error::$*" >&2; exit 1; }
 [[ "${ZEROTIER_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || die "Invalid ZEROTIER_COMMIT"
 [[ "${ZEROTIER_SHA256:-}" =~ ^[0-9a-f]{64}$ ]] || die "Invalid ZEROTIER_SHA256"
 [ "${LUCI_ZEROTIER_TAG:-}" = "v1.2.4" ] || die "Unexpected luci-app-zerotier tag"
-[ "${ZEROTIER_VERSION:-}" = "1.14.2" ] || die "Unexpected ZeroTier version"
+[ "${ZEROTIER_VERSION:-}" = "1.16.2" ] || die "Unexpected ZeroTier version"
 
 # Resolve the immutable version tag to the commit recorded in upstream.lock.
 readonly ZEROTIER_REPO="https://github.com/zerotier/ZeroTierOne"
-resolved_zerotier_commit="$(git ls-remote "$ZEROTIER_REPO" "refs/tags/$ZEROTIER_VERSION" | awk 'NR == 1 { print $1 }')"
+resolved_zerotier_commit="$(
+  git ls-remote "$ZEROTIER_REPO" "refs/tags/$ZEROTIER_VERSION" "refs/tags/$ZEROTIER_VERSION^{}" |
+    awk -v tag="refs/tags/$ZEROTIER_VERSION" '
+      $2 == tag { direct=$1 }
+      $2 == tag "^{}" { peeled=$1 }
+      END { print (peeled != "" ? peeled : direct) }'
+)"
 [ "$resolved_zerotier_commit" = "$ZEROTIER_COMMIT" ] || die "ZeroTier tag/commit mismatch: expected $ZEROTIER_COMMIT, got ${resolved_zerotier_commit:-<missing>}"
 
 # Replace the feed-provided LuCI package with the reviewed, immutable upstream
@@ -36,8 +42,8 @@ grep -Fxq 'PKG_VERSION:=1.2.4' "$LUCI_DIR/Makefile" || die "Unexpected upstream 
 grep -Fq 'LUCI_DEPENDS:=+zerotier' "$LUCI_DIR/Makefile" || die "LuCI package must depend on the zerotier daemon"
 grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' "$LUCI_DIR/Makefile" || die "LuCI package is not using the active LuCI feed"
 
-# Keep the existing OpenWrt package recipe and its toolchain integration, but
-# pin the daemon source version/hash. The 1.14.2 source is BSL 1.1 licensed.
+# Keep the current OpenWrt package recipe and toolchain integration, but pin
+# the daemon source version/hash and the 1.16.x MPL-2.0 license.
 readonly ZT_MAKEFILE="$PWD/feeds/packages/net/zerotier/Makefile"
 [ -f "$ZT_MAKEFILE" ] || die "ZeroTier feed Makefile is missing"
 
@@ -49,37 +55,35 @@ set_make_var() {
 }
 
 set_make_var PKG_VERSION "$ZEROTIER_VERSION"
-set_make_var PKG_RELEASE "1"
+set_make_var PKG_RELEASE "2"
 set_make_var PKG_HASH "$ZEROTIER_SHA256"
-set_make_var PKG_LICENSE "BSL 1.1"
+set_make_var PKG_LICENSE "MPL-2.0"
+grep -Fq 'ZT_NONFREE=0' "$ZT_MAKEFILE" || die "ZeroTier must be built without non-free controller components"
 
 grep -Fq 'PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz' "$ZT_MAKEFILE" || die "Unexpected ZeroTier source archive naming"
 grep -Fq 'PKG_SOURCE_URL:=https://codeload.github.com/zerotier/ZeroTierOne/tar.gz/$(PKG_VERSION)?' "$ZT_MAKEFILE" || die "Unexpected ZeroTier source URL"
 grep -Fq 'PKG_BUILD_DIR:=$(BUILD_DIR)/ZeroTierOne-$(PKG_VERSION)' "$ZT_MAKEFILE" || die "Unexpected ZeroTier build directory"
 
-# This firmware target is AArch64 (Cortex-A53), not 32-bit ARM Cortex-A7.
-# The packages-feed 0003 patch is specifically for arm_cortex-a7-neon and its
-# ZeroTier 1.14.2 hunk no longer matches the pinned source. AArch64 GCC already
-# defines __ARM_NEON for this target, so the original NEON autodetection works;
-# skip only this ARMv7-specific patch and retain the other ZeroTier patches.
+# This is an AArch64 Cortex-A53 target. The current packages-feed 0003 patch
+# recognizes __aarch64__; retain it when present so this target uses the
+# same reviewed ARM feature-detection logic as the current feed.
 readonly ZT_ARMV7_PATCH="$PWD/feeds/packages/net/zerotier/patches/0003-fix-compilation-for-arm_cortex-a7-neon.patch"
 if [ -f "$ZT_ARMV7_PATCH" ]; then
-  rm -f "$ZT_ARMV7_PATCH"
-  echo "[OK] Skipped ARMv7-only NEON patch for AArch64 Cortex-A53 target"
+  grep -Fq 'defined(__aarch64__)' "$ZT_ARMV7_PATCH" || die "Unexpected ARM NEON patch for ZeroTier 1.16.2"
+  echo "[OK] Keeping AArch64-compatible NEON detection patch"
 fi
 
-# The current packages feed carries a miniupnpc 2.2.8 compatibility patch
-# written against 1.16.x formatting. Backport the same API-version guard using
-# the exact 1.14.2 source context so the patch applies instead of failing later.
+# Keep the miniupnpc 2.2.8 API-version guard pinned to the exact 1.16.2 source
+# context, matching the current OpenWrt packages-feed call signature.
 readonly ZT_PATCH="$PWD/feeds/packages/net/zerotier/patches/0006-add-support-for-miniupnpc-2.2.8.patch"
 [ -f "$ZT_PATCH" ] || die "Expected miniupnpc 2.2.8 patch is missing from the packages feed"
 cp "$GITHUB_WORKSPACE/patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch" "$ZT_PATCH"
 grep -Fq 'MINIUPNPC_API_VERSION < 18' "$ZT_PATCH" || die "miniupnpc API compatibility guard missing"
-grep -Fq 'lanaddr,sizeof(lanaddr),NULL,0' "$ZT_PATCH" || die "miniupnpc 2.2.8 call signature missing"
+grep -Fq 'UPNP_GetValidIGD(devlist, &urls, &data, lanaddr, sizeof(lanaddr), NULL, 0)' "$ZT_PATCH" || die "miniupnpc 2.2.8 call signature missing"
 
 [ -e package/feeds/luci/luci-app-zerotier ] || ./scripts/feeds install -p luci luci-app-zerotier
 [ -e package/feeds/packages/zerotier ] || ./scripts/feeds install -p packages zerotier
 
 echo "[OK] luci-app-zerotier ${LUCI_ZEROTIER_TAG} (${actual_luci_commit}) installed"
 echo "[OK] ZeroTier ${ZEROTIER_VERSION} pinned; source SHA256=${ZEROTIER_SHA256}"
-echo "[OK] miniupnpc 2.2.8 compatibility patch backported for ZeroTier 1.14.2"
+echo "[OK] miniupnpc 2.2.8 compatibility patch verified for ZeroTier 1.16.2"

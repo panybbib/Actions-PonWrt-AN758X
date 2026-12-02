@@ -31,6 +31,7 @@ CONFIG_PACKAGE_kmod-pppoe=y
 CONFIG_PACKAGE_ppp=y
 CONFIG_PACKAGE_ppp-mod-pppoe=y
 CONFIG_PACKAGE_dnsmasq-full=y
+CONFIG_PACKAGE_jsonfilter=y
 CONFIG_PACKAGE_adguardhome=y
 CONFIG_PACKAGE_luci-app-adguardhome=y
 CONFIG_PACKAGE_zerotier=y

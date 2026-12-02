@@ -68,29 +68,35 @@ jobs:
           grep -Fq 'kmod-sched-flower' "$PKG_DIR/applications/luci-app-hqos/Makefile"
 
       - name: Apply and validate the pinned NPU dashboard patch
-        env:
-          DASHBOARD_PATCH_MODE: stable
         run: |
           set -Eeuo pipefail
           source ./upstream.lock
           PKG_DIR="$RUNNER_TEMP/luci-app-airoha-npu"
+          STABLE_DIR="$RUNNER_TEMP/luci-app-airoha-npu-stable"
           git clone --no-checkout --filter=blob:none "$AIROHA_NPU_UI_REPO" "$PKG_DIR"
           git -C "$PKG_DIR" fetch --depth=1 origin "$AIROHA_NPU_UI_COMMIT"
           git -C "$PKG_DIR" checkout --detach FETCH_HEAD
-          python3 scripts/patch-airoha-npu-dashboard.py --mode "$DASHBOARD_PATCH_MODE" --package "$PKG_DIR"
-          sh -n "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          node --check "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          python3 -m json.tool "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json" >/dev/null
-          grep -Fq 'AIROHA_OC_MIN_MHZ=500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          grep -Fq 'AIROHA_OC_MAX_MHZ=1400' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          grep -Fq 'setOverclock' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          grep -Fq 'case "$target_mhz" in' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          grep -Fq 'target_mhz % 25' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          grep -Fq 'target_mhz % 50' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          grep -Fq 'PLL readback did not match requested frequency' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
-          grep -Fq 'setOverclock' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1400, 1400);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          grep -Fq 'function counterRate(current, previous, elapsedMs)' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          grep -Fq 'function buildFeRates(' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          grep -Fq 'WDT IRQ lines' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
-          ! grep -q '/dev/mem' "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+          cp -a "$PKG_DIR" "$STABLE_DIR"
+          python3 scripts/patch-airoha-npu-dashboard.py --mode stable --package "$STABLE_DIR"
+          python3 scripts/patch-airoha-npu-dashboard.py --mode experimental --package "$PKG_DIR"
+          for DIR in "$STABLE_DIR" "$PKG_DIR"; do
+            sh -n "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            node --check "$DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            python3 -m json.tool "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json" >/dev/null
+            grep -Fq 'AIROHA_OC_MIN_MHZ=500' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'setOverclock' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'setMinFreq' "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+            grep -Fq 'uci_persist_cpufreq' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'set_min_freq()' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'config_load cpufreq' "$DIR/root/etc/init.d/airoha-npu"
+            grep -Fq '/etc/init.d/airoha-npu enable' "$DIR/root/etc/uci-defaults/90-airoha-npu"
+            grep -Fq '+jsonfilter' "$DIR/Makefile"
+            grep -Fq 'var OC_TESTED_MHZ = 1400;' "$DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            ! grep -q '/dev/mem' "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+          done
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1400' "$STABLE_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1400, 1400);' "$STABLE_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          ! grep -Fq '/etc/airoha-npu-overclock.enabled' "$STABLE_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1500, 1500);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq '/etc/airoha-npu-overclock.enabled' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"

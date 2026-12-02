@@ -22,28 +22,31 @@ grep -Fq 'patch-airoha-npu-dashboard.py" --mode experimental' diy-part1.sh || { 
 grep -Fxq 'HQOS_REPO=https://github.com/coolsnowwolf/luci' upstream.lock || { echo "::error::HQoS repository pin is missing"; exit 1; }
 grep -Fxq 'HQOS_COMMIT=0ad50b4efbd663fbba676971b7e67b6949209ed5' upstream.lock || { echo "::error::HQoS source commit pin is missing"; exit 1; }
 grep -Fq 'kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must remove the unavailable BSP PPE module dependency"; exit 1; }
-grep -Fxq 'AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.0 source"; exit 1; }
+grep -Fxq 'AIROHA_NPU_UI_COMMIT=56febd36be0789b8f2f1fcb46041a3e82cd88ec3' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.1 source"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_REPO=https://github.com/Ser9ei/luci-app-zerotier' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI repository"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_TAG=v1.2.4' upstream.lock || { echo "::error::luci-app-zerotier must be pinned to v1.2.4"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_COMMIT=aa4d96c319adb11ff24b06a6a3945fa979fd9faf' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI commit"; exit 1; }
-grep -Fxq 'ZEROTIER_VERSION=1.14.2' upstream.lock || { echo "::error::ZeroTier daemon must be pinned to 1.14.2"; exit 1; }
-grep -Fxq 'ZEROTIER_COMMIT=185a3a2c76e6bf1b1c0415871f43076638eb007c' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source commit"; exit 1; }
-grep -Fq 'git ls-remote "$ZEROTIER_REPO" "refs/tags/$ZEROTIER_VERSION"' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier tag must resolve to the locked commit"; exit 1; }
-grep -Fxq 'ZEROTIER_SHA256=c2f64339fccf5148a7af089b896678d655fbfccac52ddce7714314a59d7bddbb' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source hash"; exit 1; }
+grep -Fxq 'ZEROTIER_VERSION=1.16.2' upstream.lock || { echo "::error::ZeroTier daemon must be pinned to 1.16.2"; exit 1; }
+grep -Fxq 'ZEROTIER_COMMIT=fc5c3ec22090b5b2a0f274e863651fe9ca489bf4' upstream.lock || { echo "::error::Unexpected ZeroTier 1.16.2 source commit"; exit 1; }
+grep -Fq 'refs/tags/$ZEROTIER_VERSION^{}' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier annotated tag must resolve to the locked commit"; exit 1; }
+grep -Fxq 'ZEROTIER_SHA256=2c607f573c6e38815433af289d364a689a203b18b51125f06c4472014d0657f0' upstream.lock || { echo "::error::Unexpected ZeroTier 1.16.2 source hash"; exit 1; }
+grep -Fq 'ZT_NONFREE=0' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier build must exclude non-free controller components"; exit 1; }
+grep -Fq 'PKG_LICENSE "MPL-2.0"' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier 1.16.2 MPL-2.0 license pin is missing"; exit 1; }
 grep -Fxq 'NFT_QOS_REPO=https://github.com/rosywrt/nft-qos' upstream.lock || { echo "::error::Unexpected nft-qos source repository"; exit 1; }
 grep -Fxq 'NFT_QOS_COMMIT=2458d96e93964df4366cc01aa02a4b2296188eb6' upstream.lock || { echo "::error::Unexpected nft-qos source commit"; exit 1; }
 grep -Fq 'prepare-nft-qos.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned nft-qos packages"; exit 1; }
 grep -Fq 'luci-app-nft-qos' diy-part1.sh || { echo "::error::luci-app-nft-qos must be installed from custom feed"; exit 1; }
 grep -Fq "option limit_enable '0'" scripts/prepare-nft-qos.sh || { echo "::error::nft-qos must default to disabled rate limiting"; exit 1; }
 grep -Fq 'prepare-zerotier.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned ZeroTier packages"; exit 1; }
-grep -Fq 'MINIUPNPC_API_VERSION < 18' patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch || { echo "::error::ZeroTier 1.14.2 miniupnpc compatibility patch is missing"; exit 1; }
+grep -Fq 'MINIUPNPC_API_VERSION < 18' patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch || { echo "::error::ZeroTier miniupnpc 2.2.8 compatibility patch is missing"; exit 1; }
+grep -Fq 'UPNP_GetValidIGD(devlist, &urls, &data, lanaddr, sizeof(lanaddr), NULL, 0)' patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch || { echo "::error::miniupnpc 2.2.8 call signature missing"; exit 1; }
 grep -Fq 'devmem_dec() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the upstream Frame Engine safe-read fix"; exit 1; }
 grep -Fq "tr -d" scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require JSON control-character escaping"; exit 1; }
 grep -Fq 'a-zA-Z0-9' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the expanded firmware-version parser"; exit 1; }
 grep -Fq 'LUCI_NAME:=luci-app-airoha-npu' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require explicit feed package naming"; exit 1; }
 grep -Fq '*cpu-die*|*cpu_die*' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require CPU-die temperature selection"; exit 1; }
 grep -Fq '/lib/firmware/airoha/en7581_npu_rv32.bin' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the driver firmware fallback"; exit 1; }
-grep -Fq '("1450" if mode == "experimental" else "1400")' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must enforce 1400 MHz stable and 1450 MHz experimental PLL ceilings"; exit 1; }
+grep -Fq '("1500" if mode == "experimental" else "1400")' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must enforce 1400 MHz stable and 1500 MHz experimental PLL ceilings"; exit 1; }
 grep -Fq 'CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y' diy-part1.sh || { echo "::error::conservative cpufreq default patch is missing"; exit 1; }
 grep -Fq 'CONFIG_BUSYBOX_CONFIG_DEVMEM=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::BusyBox devmem is required for Frame Engine/PLL register access"; exit 1; }
 grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }
@@ -90,5 +93,7 @@ grep -Fq '980-revert-fraglist-gro-by-default.patch' diy-part1.sh || { echo "::er
 grep -Fq '194-v7.2-net-airoha-add-LRO-offload-support.patch' diy-part1.sh || { echo "::error::Airoha LRO patch requirement missing"; exit 1; }
 grep -Fq -- '--mode experimental' diy-part1.sh || { echo "::error::experimental dashboard mode is not selected"; exit 1; }
 grep -Fq '/etc/airoha-npu-overclock.enabled' scripts/patch-airoha-npu-dashboard.py || { echo "::error::experimental PLL opt-in guard missing"; exit 1; }
-grep -Fq '1450' scripts/patch-airoha-npu-dashboard.py || { echo "::error::experimental PLL ceiling missing"; exit 1; }
+grep -Fq '1500' scripts/patch-airoha-npu-dashboard.py || { echo "::error::experimental PLL ceiling missing"; exit 1; }
+grep -Fq 'uci_persist_cpufreq() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::v1.3.1 cpufreq persistence integration missing"; exit 1; }
+grep -Fq 'set_min_freq() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::v1.3.1 min-frequency integration missing"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
