@@ -177,6 +177,7 @@ grep -Fq 'Argon configuration compatibility package' "$ARGON_CONFIG_DIR/Makefile
 
 ./scripts/feeds install -p custom "$PKG_NAME"
 ./scripts/feeds install -p custom luci-app-argon-config
+grep -qx "Package: luci-app-argon-config" tmp/.packageinfo || die "luci-app-argon-config not indexed"
 ./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
