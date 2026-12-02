@@ -7,6 +7,10 @@ This overlay carries two reviewed AN7581 PPE fixes from [wuziwei/ponwrt-ZN504-HG
 
 The pinned source already contains the reviewed AN7581 native L2B layout fix (930), PON PPE metadata (925), PPE bind-rate debugfs (928), and RX-ring sizing backport (182). `diy-part1.sh` stages 931 and 932 after those source patches; numeric patch ordering keeps them in the Linux 6.18 Airoha patch series.
 
+3. `933-net-airoha-enable-tdma-pse-shared-buffer.patch` — from upstream commit [d3a1bdbe](https://github.com/wuziwei/ponwrt-ZN504-HG5585F/commit/d3a1bdbe0df270a60698161c352eeca580ef472b). On EN7581 only, clears `PSE_FC_TDMA_SHARE_DIS_MASK` (bit 23) in `REG_FE_PSE_FC_CFG` so PSE Port 7 (CDM4/TDMA) can borrow from the shared page pool. The reference reports a Port 7 input-queue limit/TDMA flow-control lockup under bursty NPU Wi-Fi RX traffic. XG-040G-MD is wired-only, so that exact Wi-Fi trigger is not present; the patch is retained as a narrowly SoC-gated PSE resource fix, but its benefit on this board must be established by runtime tests.
+
+`diy-part1.sh` stages 931, 932 and 933 into the pinned Linux 6.18 Airoha patch series. The new 933 patch is ordered after the PPE flow-offload fixes.
+
 The following reference-repository changes are intentionally **not** copied wholesale:
 
 - WED and MT7916/MT7996 WLAN/NPU patches (990, 992–994): XG-040G-MD has no Wi-Fi device.
