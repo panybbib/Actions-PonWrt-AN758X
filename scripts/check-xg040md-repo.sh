@@ -9,7 +9,7 @@ required_files=(
 "scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh"
 "files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp" "files/etc/sysctl.d/99-xg040md-network.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
 "files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh" "files/usr/sbin/xg040md-ppe-diagnostics.sh"
-"upstream.lock" "docs/XG-040G-MD.md" "docs/AN7581-PPE-FLOW-OFFLOAD-REFERENCE.md" "patches/xg-040g-md/README.md" "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch" "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
+"upstream.lock" "docs/XG-040G-MD.md" "docs/AN7581-PPE-FLOW-OFFLOAD-REFERENCE.md" "patches/xg-040g-md/README.md" "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch" "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch" "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
@@ -68,6 +68,13 @@ grep -Fq "printf '5 5\\n' > \"\$NODE\"" files/usr/sbin/xg040md-ppe-bind-rate.sh 
 grep -Fq 'CONFIG_PACKAGE_luci-app-hqos=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::HQoS is not selected"; exit 1; }
 grep -Fxq 'AIROHA_PPE_REFERENCE_REPO=https://github.com/wuziwei/ponwrt-ZN504-HG5585F' upstream.lock || { echo "::error::AN7581 PPE reference repository pin missing"; exit 1; }
 grep -Fxq 'AIROHA_PPE_REFERENCE_COMMIT=943daccd07e31c73a31772f91bc10f7bd308076c' upstream.lock || { echo "::error::AN7581 PPE reference snapshot pin missing"; exit 1; }
+grep -Fxq 'AIROHA_PSE_TDMA_SHARED_BUFFER_FIX_COMMIT=d3a1bdbe0df270a60698161c352eeca580ef472b' upstream.lock || { echo "::error::EN7581 TDMA PSE fix commit pin missing"; exit 1; }
+grep -Fq 'AIROHA_TDMA_PSE_PATCH' diy-part1.sh || { echo "::error::diy-part1.sh must stage the EN7581 TDMA PSE shared-buffer fix"; exit 1; }
+grep -Fq 'PSE_FC_TDMA_SHARE_DIS_MASK' patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch || { echo "::error::EN7581 TDMA PSE shared-buffer disable bit patch missing"; exit 1; }
+grep -Fq 'REG_FE_PSE_FC_CFG' patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch || { echo "::error::PSE flow-control register patch missing"; exit 1; }
+grep -Fq 'airoha_is_7581(eth)' patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch || { echo "::error::PSE TDMA fix must be gated to EN7581"; exit 1; }
+grep -Fq 'airoha_fe_clear(eth, REG_FE_PSE_FC_CFG' patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch || { echo "::error::PSE TDMA shared-buffer clear operation missing"; exit 1; }
+
 grep -Fq 'AIROHA_IPV6_PPPOE_PATCH' diy-part1.sh || { echo "::error::diy-part1.sh must stage the AN7581 IPv6 PPPoE PPE fix"; exit 1; }
 grep -Fq 'AIROHA_BRIDGE_PORT_PATCH' diy-part1.sh || { echo "::error::diy-part1.sh must stage the bridge-slave PPE offload fix"; exit 1; }
 grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch || { echo "::error::PPPoE session-ID preservation patch hunk missing"; exit 1; }
