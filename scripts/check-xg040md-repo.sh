@@ -50,7 +50,8 @@ grep -Fq '/lib/firmware/airoha/en7581_npu_rv32.bin' scripts/patch-airoha-npu-das
 grep -Fq '("1500" if mode == "experimental" else "1400")' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must enforce 1400 MHz stable and 1500 MHz experimental PLL ceilings"; exit 1; }
 grep -Fq 'CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y' diy-part1.sh || { echo "::error::conservative cpufreq default patch is missing"; exit 1; }
 grep -Fq 'CONFIG_BUSYBOX_CONFIG_DEVMEM=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::BusyBox devmem is required for Frame Engine/PLL register access"; exit 1; }
-grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must enable flow stats in the AN7581 kernel config fragment"; exit 1; }
+grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS is not set' diy-part1.sh || { echo "::error::diy-part1.sh must keep optional AN7581 flow stats disabled for the first PPE offload experiment"; exit 1; }
+! grep -Fq 'CONFIG_NET_AIROHA_FLOW_STATS=y' diy-part1.sh || { echo "::error::diy-part1.sh must not force-enable optional flow statistics"; exit 1; }
 ! grep -q '^CONFIG_KERNEL_NET_AIROHA_FLOW_STATS=' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Do not use unsupported top-level CONFIG_KERNEL_NET_AIROHA_FLOW_STATS"; exit 1; }
 ! grep -q "DIY_P3_SH" .github/workflows/build-ponwrt.yml
 ! grep -q "QiuSimons/luci-app-dae" diy-part1.sh
@@ -66,7 +67,8 @@ grep -Fq 'luci-app-hqos' diy-part1.sh || { echo "::error::HQoS package staging i
 grep -Fq "printf '5 5\\n' > \"\$NODE\"" files/usr/sbin/xg040md-ppe-bind-rate.sh || { echo "::error::PPE recommended bind threshold must be 5 pps for L2B/L3"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-app-hqos=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::HQoS is not selected"; exit 1; }
 for key in flow_offloading flow_offloading_hw; do
-  grep -Fq "set firewall.@defaults[0].${key}='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::${key} must default to disabled"; exit 1; }
+  grep -Fq "set firewall.@defaults[0].${key}='1'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::experimental ${key} must default to enabled"; exit 1; }
+  ! grep -Fq "set firewall.@defaults[0].${key}='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::experimental ${key} must not be forced off"; exit 1; }
 done
 grep -Fq "set network.globals.packet_steering='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::packet steering must default to disabled"; exit 1; }
 grep -Fxq 'RTP2HTTPD_REPO=https://github.com/stackia/rtp2httpd' upstream.lock || { echo "::error::rtp2httpd repository pin missing"; exit 1; }
