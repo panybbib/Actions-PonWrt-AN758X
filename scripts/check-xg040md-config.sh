@@ -85,7 +85,6 @@ if [ -n "$KERNEL_CONFIG" ]; then
   kernel_required=(
     CONFIG_NET_AIROHA=y
     CONFIG_NET_AIROHA_NPU=y
-    CONFIG_NET_AIROHA_FLOW_STATS=y
     CONFIG_CPU_FREQ_DEFAULT_GOV_CONSERVATIVE=y
   )
   kernel_missing=()
@@ -97,7 +96,11 @@ if [ -n "$KERNEL_CONFIG" ]; then
     printf '  %s\n' "${kernel_missing[@]}"
     exit 1
   fi
-  echo "[OK] AN7581 kernel config includes Airoha Ethernet, NPU and flow statistics."
+  grep -Fxq '# CONFIG_NET_AIROHA_FLOW_STATS is not set' "$KERNEL_CONFIG" || {
+    echo "::error::Optional NET_AIROHA_FLOW_STATS must remain disabled for this experimental PPE test."
+    exit 1
+  }
+  echo "[OK] AN7581 Ethernet/NPU drivers selected; optional flow-stat counters disabled."
 fi
 
 proxy_re='^CONFIG_PACKAGE_(openclash|luci-app-openclash|dae|daed|luci-app-dae|honk|luci-app-honk|luci-app-passwall|luci-app-passwall2|luci-app-nikki)=(y|m)$'
