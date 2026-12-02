@@ -89,3 +89,9 @@ grep -Fq 'priority -301' files/etc/nftables.d/30-xg040md-discovery-notrack.nft |
 grep -Fq 'ip daddr 239.255.255.250 udp dport 1900 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
 grep -Fq 'udp dport 3702 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WS-Discovery NOTRACK rule missing"; exit 1; }
 echo "[OK] XG-040G-MD repository checks passed."
+
+# Argon 3.x settings are integrated into luci-theme-argon; build the pinned
+# empty compatibility package under the legacy luci-app-argon-config name.
+grep -Fq 'CONFIG_PACKAGE_luci-app-argon-config=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Argon config LuCI app is not selected"; exit 1; }
+grep -Fxq 'ARGON_CONFIG_COMMIT=9f096c916c16be8075610dd137d3b18982f81f1e' upstream.lock || { echo "::error::Argon 3.x compatibility package source is not pinned"; exit 1; }
+grep -Fq 'luci-app-argon-config' diy-part1.sh || { echo "::error::Argon config package staging is missing"; exit 1; }
