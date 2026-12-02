@@ -29,7 +29,7 @@ FullCone availability is not proof of PPE hardware acceleration. Test four combi
 
 ## NPU/PPE
 
-The pinned AN7581 kernel fragment initially leaves `CONFIG_NET_AIROHA_FLOW_STATS` disabled. This is a native Linux Kconfig symbol, not an OpenWrt top-level `CONFIG_KERNEL_*` option in this source snapshot. `diy-part1.sh` therefore changes the single entry in `target/linux/airoha/an7581/config-6.18` to `CONFIG_NET_AIROHA_FLOW_STATS=y`; the build checker validates that kernel fragment directly after the DIY step. This enables flow-statistics instrumentation for NPU/PPE diagnosis; it is not proof that a flow is hardware-offloaded. Correlate the exposed counters with traffic tests and CPU load.
+The pinned AN7581 kernel fragment leaves `CONFIG_NET_AIROHA_FLOW_STATS` disabled, and this experimental branch deliberately keeps it disabled. This is an optional statistics feature, not the software or hardware flow-offload switch. `diy-part1.sh` enforces the disabled state so the first PPE offload experiment does not depend on NPU flow-statistics setup. Revisit this option separately after confirming that the matching NPU firmware supports the driver's statistics interface.
 
 The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as built-in kernel drivers. The workflow checks both. The image also includes the EN7581 NPU firmware.
 
@@ -40,7 +40,7 @@ The pinned source selects `CONFIG_NET_AIROHA=y` and `CONFIG_NET_AIROHA_NPU=y` as
 
 The image includes the pinned per-client `luci-app-hqos` interface. The package's current Airoha backend probes `/sys/bus/platform/devices/an7581-bsp-ppe.0.auto/hqos_clients` and requires a matching BSP driver status. The pinned `pbs05/ponwrt` AN7581 source does not define `kmod-airoha-an7581-ppe` or that sysfs interface, so the build removes only that unavailable package dependency. On this source pin, HQoS therefore uses the supported CPU/IFB software-shaping backend; it does not constitute native Airoha PPE HQoS. The service is disabled by default and must be explicitly enabled/configured.
 
-The stable image sets `flow_offloading=0`, `flow_offloading_hw=0` and `packet_steering=0`, disables the `packet_steering` init service, and forwards LLDP through `br-lan` with bridge `group_fwd_mask=0x4000`. This is the selected packet-ordering policy for the current image. It deliberately prioritizes preserving the observed media/VoIP traffic behavior over enabling flowtable acceleration.
+The stable branch keeps `flow_offloading=0` and `flow_offloading_hw=0`. This combined experimental branch changes both to `1` to test nftables software flowtable plus Airoha PPE hardware offload. `packet_steering` remains `0` and its init service remains disabled; LLDP forwarding through `br-lan` with bridge `group_fwd_mask=0x4000` is retained as an independent bridge policy. This is an experiment, not a claim that offload is already proven stable: compare software-only, hardware-offload and baseline forwarding for PPPoE NAT, bidirectional traffic, VoIP, IPTV/IGMP, LLDP and QoS before considering any stable-branch change.
 
 The PSE dashboard distinguishes drops newly observed during the current polling interval from historical cumulative hardware counters. Its **Reset Drop Baseline** button stores a per-browser baseline; it does not clear hardware counters. A counter reset/wrap below the saved baseline automatically reinitializes that port's baseline.
 
@@ -111,7 +111,7 @@ The build installs:
 - `/usr/sbin/xg040md-flash-info.sh`: read-only MTD/ECC/UBI identification.
 
 ## Acceptance
-Use two 2.5GbE endpoints on opposite sides of the router. Test NAT baseline, software offload and hardware offload separately. Verify PPE counters during IPv4 PPPoE NAT and IPv6 forwarding; test both directions, single/multiple iperf3 streams, 24-hour stability, redial, WAN link flap, reboot and services-on load. For IPTV, separately test VLAN tagging, STB DHCP, unicast VOD, IGMP join/leave, channel switching, multicast loss and WAN route isolation. Record throughput, loss, CPU, PHY/PPE counters and temperature. Disable offload if unstable.
+Use two 2.5GbE endpoints on opposite sides of the router. Test the original no-offload baseline, software-only flow offload and software+hardware flow offload separately. Confirm the runtime UCI values, inspect nftables flowtable flags and conntrack `[HW_OFFLOAD]` state where exposed, and verify that PPE counters change during eligible IPv4 PPPoE NAT flows. Test IPv4/IPv6 separately, both directions, single/multiple iperf3 streams, CPU load, packet loss, 24-hour stability, redial, WAN link flap, reboot and services-on load. For IPTV, separately test VLAN tagging, STB DHCP, unicast VOD, IGMP join/leave, channel switching, multicast loss and WAN route isolation. Record throughput, loss, CPU, PHY/PPE counters and temperature. Disable offload if unstable.
 
 ## Upstream refresh audit (2026-12-02)
 
