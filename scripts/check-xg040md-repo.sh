@@ -71,6 +71,10 @@ grep -Fxq 'RTP2HTTPD_COMMIT=a54b5ebfbfd7155054900e4dd6e88387053d2160' upstream.l
 grep -Fq 'prepare-rtp2httpd.sh' diy-part1.sh || { echo "::error::rtp2httpd package staging missing"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd daemon is not selected"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-app-rtp2httpd=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd LuCI app is not selected"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-app-argon-config=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::Argon config LuCI app is not selected"; exit 1; }
+grep -Fxq 'ARGON_CONFIG_COMMIT=9f096c916c16be8075610dd137d3b18982f81f1e' upstream.lock || { echo "::error::Argon 3.x compatibility package source is not pinned"; exit 1; }
+grep -Fq 'luci-app-argon-config|true|https://github.com/jerrykuku/luci-app-argon-config|master' diy-part1.sh || grep -Fq 'ARGON_CONFIG_REPO=https://github.com/jerrykuku/luci-app-argon-config' upstream.lock || { echo "::error::Argon config source staging is missing"; exit 1; }
+
 grep -Fq 'CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-cn=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::rtp2httpd Chinese translation is not selected"; exit 1; }
 grep -Fq '# CONFIG_PACKAGE_msd_lite is not set' configs/nokia_xg-040g-md-ubi.config || { echo "::error::msd_lite must remain disabled"; exit 1; }
 grep -Fq 'net.core.rmem_max = 16777216' files/etc/sysctl.d/99-xg040md-network.conf || { echo "::error::16 MiB socket receive-buffer ceiling missing"; exit 1; }
