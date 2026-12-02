@@ -74,7 +74,7 @@ grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' patches/xg-040g-md/931-net-airoha-fix-wan-ipv
 grep -Fq 'PPE_PKT_TYPE_IPV6_ROUTE_3T' patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch || { echo "::error::IPv6 PPE stats safety hunk missing"; exit 1; }
 grep -Fq 'VLAN_ETH_HLEN + 16' patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch || { echo "::error::PPPoE/VLAN MTU headroom hunk missing"; exit 1; }
 grep -Fq 'dev_fill_forward_path' patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch || { echo "::error::Lockless bridge slave resolution patch missing"; exit 1; }
-! grep -Eq '^\\+[[:space:]]*.*br_fdb_find_port' patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch || { echo "::error::Do not use RTNL-dependent br_fdb_find_port in PPE flowtable worker"; exit 1; }
+! grep -Eq '^\+[[:space:]]*.*br_fdb_find_port' patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch || { echo "::error::Do not use RTNL-dependent br_fdb_find_port in PPE flowtable worker"; exit 1; }
 for key in flow_offloading flow_offloading_hw; do
   grep -Fq "set firewall.@defaults[0].${key}='1'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::experimental ${key} must default to enabled"; exit 1; }
   ! grep -Fq "set firewall.@defaults[0].${key}='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::experimental ${key} must not be forced off"; exit 1; }
