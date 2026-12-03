@@ -5,7 +5,7 @@ required_files=(
   "configs/nokia_xg-040g-md-ubi.config" "diy-part1.sh" "diy-part2.sh" "upstream.lock"
   "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-pon-dts.py"
   "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py"
-  "scripts/prepare-zerotier.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-unblockneteasemusic.sh"
+  "scripts/prepare-zerotier.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-unblockneteasemusic.sh" "scripts/prepare-luci-app-pon-status.sh"
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
@@ -36,10 +36,13 @@ source upstream.lock
 [ "$IMMORTALWRT_COMMIT" = "73bc086a62f951d96e5d7404f04c4d73e141cad2" ]
 [ "$PON_DRIVERS_COMMIT" = "47ad31349807099cf84c8ca9fb1a3f10120ef9ee" ]
 [ "$PON_USERSPACE_COMMIT" = "a903fcc80f4b89f9b9e59a02d3ba1fc5550819a5" ]
+[ "$PON_STATUS_UI_REPO" = "https://github.com/naoki66/OpenWrt_ONU_CONFIG" ]
+[ "$PON_STATUS_UI_BRANCH" = "main" ]
+[ "$PON_STATUS_UI_COMMIT" = "3cb13560459f1d51136dac662baa1f399028b2b4" ]
 [ "$PONWRT_REFERENCE_COMMIT" = "f6977f2947eb355b106470354feae3d14868fbdd" ]
 
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
-bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh
+bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh scripts/prepare-luci-app-pon-status.sh
 python3 - <<'PY'
 from pathlib import Path
 for path in ("scripts/patch-airoha-npu-dashboard.py", "scripts/patch-hqos-package.py", "scripts/patch-pon-dts.py"):
@@ -68,6 +71,10 @@ grep -Fq 'SKYHIGH_PATCH_NAME' diy-part1.sh || { echo "::error::SkyHigh SPI-NAND 
 grep -Fq 'spinand_read_page_wait' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh read-wait helper missing"; exit 1; }
 grep -Fq 'spinand->id.data[0] == 0x01' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh manufacturer-ID guard missing"; exit 1; }
 grep -Fq 'msecs_to_jiffies(400)' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh bounded timeout missing"; exit 1; }
+grep -Fq 'prepare-luci-app-pon-status.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage the ONU optics status package"; exit 1; }
+grep -Fq 'luci-app-pon-status' diy-part1.sh || { echo "::error::ONU optics status package is not installed/indexed"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-app-pon-status=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::ONU optics status package is not selected"; exit 1; }
+grep -Fq 'PON_STATUS_UI_COMMIT' upstream.lock || { echo "::error::ONU optics UI source pin missing"; exit 1; }
 grep -Fq 'prepare-unblockneteasemusic.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage UnblockNeteaseMusic server and LuCI packages"; exit 1; }
 grep -Fq 'UnblockNeteaseMusic luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::both UnblockNeteaseMusic packages must be indexed"; exit 1; }
 grep -Fq 'luci-compat' scripts/prepare-unblockneteasemusic.sh || { echo "::error::Legacy Lua LuCI compatibility dependency handling is missing"; exit 1; }
