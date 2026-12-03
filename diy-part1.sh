@@ -12,6 +12,7 @@ die() { echo "::error::$*" >&2; exit 1; }
 # Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
 bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
+bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
 
 # NET_AIROHA_FLOW_STATS enables optional PPE flow counters; it is not the
 # software/hardware flow-offload switch. Keep it disabled for the first PPE
@@ -208,6 +209,7 @@ fi
 ./scripts/feeds install -p custom "$PKG_NAME"
 ./scripts/feeds install -p custom UnblockNeteaseMusic
 ./scripts/feeds install -p custom luci-app-unblockneteasemusic
+./scripts/feeds install -p custom luci-app-pon-status
 ./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
