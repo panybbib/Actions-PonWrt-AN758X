@@ -12,20 +12,13 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -3,11 +3,13 @@
-  * Copyright (c) 2024 AIROHA Inc
-  * Author: Lorenzo Bianconi <lorenzo@kernel.org>
-  */
-+#include <linux/airoha-eth.h>
+@@ -6,1 +6,2 @@
  #include <linux/of.h>
- #include <linux/of_net.h>
- #include <linux/of_reserved_mem.h>
- #include <linux/pcs/pcs.h>
++#include <linux/airoha-eth.h>
+@@ -9,1 +10,2 @@
  #include <linux/platform_device.h>
 +#include <linux/slab.h>
- #include <linux/tcp.h>
- #include <linux/u64_stats_sync.h>
- #include <net/dst_metadata.h>
+
 @@ -20,6 +22,8 @@
  #include "airoha_regs.h"
  #include "airoha_eth.h"
