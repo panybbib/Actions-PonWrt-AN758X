@@ -196,7 +196,7 @@ if not isinstance(acl, list):
     raise SystemExit("admin/status/overview depends.acl is not a list")
 if "luci-app-pon-status" not in acl:
     acl.append("luci-app-pon-status")
-path.write_text(json.dumps(menu, ensure_ascii=False, indent="\\t") + "\\n", encoding="utf-8")
+path.write_text(json.dumps(menu, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
 PY
 python3 -m json.tool "$STATUS_MENU" >/dev/null
 grep -Fq '"luci-app-pon-status"' "$STATUS_MENU" || die "ONU optics ACL is not bound to Status -> Overview"
