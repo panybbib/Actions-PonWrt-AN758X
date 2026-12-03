@@ -104,6 +104,27 @@ jobs:
           grep -Fq 'PKG_HASH:=ce866091321a0d69dff7e8f7dda5d68be94e901659ed7d2ff4896029c8200ee6' "$TMP/package/custom/rtp2httpd/Makefile"
           grep -Fq 'LUCI_DEPENDS:=+rtp2httpd' "$TMP/package/custom/luci-app-rtp2httpd/Makefile"
           test -s "$TMP/package/custom/luci-app-rtp2httpd/po/zh_Hans/rtp2httpd.po"
+      - name: Stage and validate pinned ONU optics status package
+        run: |
+          set -Eeuo pipefail
+          TMP="$RUNNER_TEMP/onu-optics-status-work"
+          mkdir -p "$TMP/include"
+          : > "$TMP/include/toplevel.mk"
+          (
+            cd "$TMP"
+            GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
+          )
+          JS="$TMP/package/custom/luci-app-pon-status/htdocs/luci-static/resources/view/status/include/29a_pon.js"
+          ACL="$TMP/package/custom/luci-app-pon-status/root/usr/share/rpcd/acl.d/luci-app-pon-status.json"
+          node --check "$JS"
+          python3 -m json.tool "$ACL" >/dev/null
+          grep -Fq "title: 'ONU 光模块'" "$JS"
+          grep -Fq 'rx_power_dbm' "$JS"
+          grep -Fq 'tx_power_dbm' "$JS"
+          grep -Fq 'temperature_celsius' "$JS"
+          grep -Fq 'voltage_volts' "$JS"
+          grep -Fq 'tx_bias_ma' "$JS"
+          echo "[OK] ONU optics LuCI package, ACL and telemetry view validated."
       - name: Apply and validate pinned HQoS package adaptation
         run: |
           set -Eeuo pipefail
