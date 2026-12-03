@@ -273,6 +273,7 @@ make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
 for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
   UnblockNeteaseMusic luci-app-unblockneteasemusic \
+  luci-app-pon-status \
   "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn nft-qos luci-app-nft-qos \
   luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
