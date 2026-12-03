@@ -292,15 +292,15 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	err = airoha_set_vip_for_gdm_port(dev, true);
  	if (err)
  		goto err_phy_stop;
-@@ -2234,12 +2416,33 @@ static int airoha_dev_open(struct net_device *netdev)
+@@ -2234,5 +2416,25 @@ static int airoha_dev_open(struct net_device *netdev)
  	if (netdev->features & NETIF_F_LRO)
  		airoha_dev_lro_enable(dev);
  
 +	if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
-+		/* Start the PON line asynchronously after QDMA and NAPI are ready. */
++		/* Start the PON line after QDMA and NAPI are ready. */
 +		err = dev->pon_link_ops->start(dev->pon_link_priv);
 +		if (err) {
-+			netdev_err(netdev, "failed to queue PON line start: %d\n",
++			netdev_err(netdev, "failed to queue PON line start: %d\\n",
 +				   err);
 +			if (netdev->features & NETIF_F_LRO)
 +				airoha_dev_lro_disable(dev);
@@ -311,30 +311,19 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +					dev->eth, REG_GDM_FWD_CFG(port->id),
 +					FE_PSE_PORT_DROP);
 +			airoha_set_vip_for_gdm_port(dev, false);
-+			goto err_phy_stop;
++			if (dev->phylink) {
++				phylink_stop(dev->phylink);
++				phylink_disconnect_phy(dev->phylink);
++			}
++			return err;
 +		}
 +	}
 +
  	return 0;
- 
- err_phy_stop:
- 	netif_tx_stop_all_queues(netdev);
--	phylink_stop(dev->phylink);
--	phylink_disconnect_phy(dev->phylink);
-+	if (dev->phylink) {
-+		phylink_stop(dev->phylink);
-+		phylink_disconnect_phy(dev->phylink);
-+	}
- 
- 	return err;
  }
-@@ -2249,9 +2452,15 @@ static int airoha_dev_stop(struct net_device *netdev)
+@@ -2249,7 +2460,13 @@ static int airoha_dev_stop(struct net_device *netdev)
  	struct airoha_gdm_dev *dev = netdev_priv(netdev);
  	struct airoha_gdm_port *port = dev->port;
- 
--	phylink_stop(dev->phylink);
-+	if (dev->phylink)
-+		phylink_stop(dev->phylink);
  
  	netif_tx_disable(netdev);
 +	netif_carrier_off(netdev);
@@ -344,8 +333,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +	}
  	airoha_set_vip_for_gdm_port(dev, false);
  
- 	if (--port->users)
-@@ -2264,7 +2473,8 @@ static int airoha_dev_stop(struct net_device *netdev)
+@@ -2264,7 +2481,8 @@ static int airoha_dev_stop(struct net_device *netdev)
  	if (netdev->features & NETIF_F_LRO)
  		airoha_dev_lro_disable(dev);
  
