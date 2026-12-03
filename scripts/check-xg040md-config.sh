@@ -16,6 +16,7 @@ CONFIG_PACKAGE_airoha-pond=y
 CONFIG_PACKAGE_airoha-ponctl=y
 CONFIG_PACKAGE_airoha-pon-debug=y
 CONFIG_PACKAGE_luci-app-pon=y
+CONFIG_PACKAGE_luci-app-pon-status=y
 CONFIG_PACKAGE_luci-app-iptv=y
 CONFIG_PACKAGE_kmod-airoha-en7572=y
 CONFIG_PACKAGE_airoha-en7581-npu-firmware=y
