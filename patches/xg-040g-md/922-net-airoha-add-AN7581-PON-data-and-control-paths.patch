@@ -292,7 +292,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	err = airoha_set_vip_for_gdm_port(dev, true);
  	if (err)
  		goto err_phy_stop;
-@@ -2234,5 +2416,25 @@ static int airoha_dev_open(struct net_device *netdev)
+@@ -2234,5 +2416,28 @@ static int airoha_dev_open(struct net_device *netdev)
  	if (netdev->features & NETIF_F_LRO)
  		airoha_dev_lro_enable(dev);
  
@@ -321,7 +321,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +
  	return 0;
  }
-@@ -2249,7 +2460,13 @@ static int airoha_dev_stop(struct net_device *netdev)
+@@ -2249,6 +2460,11 @@ static int airoha_dev_stop(struct net_device *netdev)
  	struct airoha_gdm_dev *dev = netdev_priv(netdev);
  	struct airoha_gdm_port *port = dev->port;
  
