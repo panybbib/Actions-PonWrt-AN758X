@@ -255,7 +255,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  			dev_kfree_skb_any(skb);
  		}
-@@ -2201,15 +2368,30 @@ static int airoha_dev_open(struct net_device *netdev)
+@@ -2201,20 +2368,35 @@ static int airoha_dev_open(struct net_device *netdev)
  		return -EBUSY;
  	}
  
