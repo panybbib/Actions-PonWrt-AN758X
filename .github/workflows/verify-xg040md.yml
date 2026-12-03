@@ -108,8 +108,17 @@ jobs:
         run: |
           set -Eeuo pipefail
           TMP="$RUNNER_TEMP/onu-optics-status-work"
-          mkdir -p "$TMP/include"
+          mkdir -p "$TMP/include" "$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d"
           : > "$TMP/include/toplevel.mk"
+          cat > "$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json" <<'JSON'
+          {
+            "admin/status/overview": {
+              "depends": {
+                "acl": [ "luci-mod-status-index" ]
+              }
+            }
+          }
+          JSON
           (
             cd "$TMP"
             GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
@@ -118,6 +127,9 @@ jobs:
           ACL="$TMP/package/custom/luci-app-pon-status/root/usr/share/rpcd/acl.d/luci-app-pon-status.json"
           node --check "$JS"
           python3 -m json.tool "$ACL" >/dev/null
+          MENU="$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json"
+          python3 -m json.tool "$MENU" >/dev/null
+          grep -Fq '"luci-app-pon-status"' "$MENU"
           grep -Fq "title: 'ONU 光模块'" "$JS"
           grep -Fq 'rx_power_dbm' "$JS"
           grep -Fq 'tx_power_dbm' "$JS"
