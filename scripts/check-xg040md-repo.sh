@@ -76,6 +76,8 @@ grep -Fq 'luci-app-pon-status' diy-part1.sh || { echo "::error::ONU optics statu
 sed -n '/^for p in /,/; do/p' diy-part1.sh | grep -Fq 'luci-app-pon-status' || { echo "::error::ONU optics package missing from tmp/.packageinfo validation list"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-app-pon-status=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::ONU optics status package is not selected"; exit 1; }
 grep -Fq 'PON_STATUS_UI_COMMIT' upstream.lock || { echo "::error::ONU optics UI source pin missing"; exit 1; }
+grep -Fq 'admin/status/overview' scripts/prepare-luci-app-pon-status.sh || { echo "::error::ONU optics ACL is not bound to the status overview route"; exit 1; }
+grep -Fq 'STATUS_MENU' scripts/prepare-luci-app-pon-status.sh || { echo "::error::ONU optics status menu patch is missing"; exit 1; }
 grep -Fq 'prepare-unblockneteasemusic.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage UnblockNeteaseMusic server and LuCI packages"; exit 1; }
 grep -Fq 'UnblockNeteaseMusic luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::both UnblockNeteaseMusic packages must be indexed"; exit 1; }
 grep -Fq 'luci-compat' scripts/prepare-unblockneteasemusic.sh || { echo "::error::Legacy Lua LuCI compatibility dependency handling is missing"; exit 1; }
