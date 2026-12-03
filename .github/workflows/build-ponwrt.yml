@@ -863,9 +863,45 @@ jobs:
             echo "========== 6. PON SYMBOL / FUNCTION CONTEXT =========="
             for SRC in "$ETH" "$ETH.orig"; do
               [ -f "$SRC" ] || continue
-              echo "----- $SRC -----"
-              grep -n -E 'airoha_eth_pon_(xmit_control|replace_flows|configure_epon|commit_config)|pon_flow_table|pon_qdma_tag|EXPORT_SYMBOL_GPL' "$SRC" | tail -100
+              echo "----- $SRC: PON / EXPORT / NETDEV ANCHORS -----"
+              # Avoid escaped-underscore EREs: print every PON-related symbol
+              # and the netdev-ops anchor, then show surrounding source context.
+              grep -ni -E 'pon|EXPORT_SYMBOL|airoha_netdev_ops|airoha_dev_xmit_common' "$SRC" | tail -160 || true
+              echo "----- $SRC: 925 anchor context -----"
+              for sym in airoha_eth_pon_xmit_control airoha_eth_pon_replace_flows airoha_eth_pon_configure_epon; do
+                line="$(grep -n -m1 -F "$sym" "$SRC" | cut -d: -f1)"
+                if [ -n "$line" ]; then
+                  start=$(( line > 12 ? line - 12 : 1 ))
+                  end=$(( line + 35 ))
+                  sed -n "${start},${end}p" "$SRC"
+                else
+                  echo "MISSING SYMBOL: $sym"
+                fi
+              done
+              echo "----- $SRC: netdev ops context -----"
+              line="$(grep -n -m1 -F 'static const struct net_device_ops airoha_netdev_ops' "$SRC" | cut -d: -f1)"
+              if [ -n "$line" ]; then
+                start=$(( line > 8 ? line - 8 : 1 ))
+                end=$(( line + 45 ))
+                sed -n "${start},${end}p" "$SRC"
+              else
+                echo "MISSING airoha_netdev_ops definition"
+              fi
             done
+
+            echo "========== 6A. 922 PATCH ETH HUNKS =========="
+            PATCH922="$(find target/linux patches -type f -name '922-net-airoha-add-AN7581-PON-data-and-control-paths.patch' -print -quit 2>/dev/null)"
+            if [ -n "$PATCH922" ]; then
+              echo "PATCH922=$PATCH922"
+              grep -n -E '^--- a/|^@@ ' "$PATCH922"
+              awk '
+                /^--- a\/drivers\/net\/ethernet\/airoha\/airoha_eth.c/ { active=1 }
+                /^--- a\// && active { exit }
+                active { print }
+              ' "$PATCH922" | tail -260
+            else
+              echo "922 patch file NOT FOUND"
+            fi
 
             echo "========== 7. 925 PATCH FILE AND HUNKS =========="
             PATCH="$(find target/linux patches -type f -name '925-net-airoha-add-PON-PPE-offload-metadata.patch' -print -quit 2>/dev/null)"
