@@ -10,6 +10,8 @@ readonly SOURCE_COMMIT="$PON_STATUS_UI_COMMIT"
 readonly SOURCE_DIR="$PWD/tmp/naoki66-openwrt-onu-config"
 readonly SOURCE_PACKAGE="$SOURCE_DIR/luci-app-pon-status"
 readonly DEST_PACKAGE="$PWD/package/custom/luci-app-pon-status"
+readonly SOURCE_VIEW="$SOURCE_PACKAGE/htdocs/luci-static/resources/view/status/include/29a_pon.js"
+readonly SOURCE_ACL="$SOURCE_PACKAGE/root/usr/share/rpcd/acl.d/luci-app-pon-status.json"
 readonly STATUS_VIEW="$DEST_PACKAGE/htdocs/luci-static/resources/view/status/include/29a_pon.js"
 readonly STATUS_ACL="$DEST_PACKAGE/root/usr/share/rpcd/acl.d/luci-app-pon-status.json"
 
@@ -40,10 +42,10 @@ grep -Fq 'LUCI_TITLE:=LuCI PON optics and port rate overview card' "$SOURCE_PACK
   || die "unexpected luci-app-pon-status package metadata"
 grep -Fq 'LUCI_DEPENDS:=+luci-base +luci-mod-status +airoha-ponctl' "$SOURCE_PACKAGE/Makefile" \
   || die "unexpected luci-app-pon-status runtime dependencies"
-[ -s "$STATUS_VIEW" ] || die "PON optics overview view is missing"
-[ -s "$STATUS_ACL" ] || die "rpcd ACL for PON optics status is missing"
+[ -s "$SOURCE_VIEW" ] || die "PON optics overview view is missing"
+[ -s "$SOURCE_ACL" ] || die "rpcd ACL for PON optics status is missing"
 
-python3 - "$STATUS_ACL" <<'PY'
+python3 - "$SOURCE_ACL" <<'PY'
 import json
 import sys
 with open(sys.argv[1], encoding="utf-8") as stream:
@@ -52,10 +54,10 @@ assert "luci-app-pon-status" in acl, "missing luci-app-pon-status ACL group"
 PY
 
 for field in rx_power_dbm tx_power_dbm temperature_celsius voltage_volts tx_bias_ma; do
-  grep -Fq "$field" "$STATUS_VIEW" || die "optical telemetry field missing from view: $field"
+  grep -Fq "$field" "$SOURCE_VIEW" || die "optical telemetry field missing from view: $field"
 done
-grep -Fq "status', '--json'" "$STATUS_VIEW" || die "view does not consume ponctl JSON status"
-grep -Fq "uci.load('pon')" "$STATUS_VIEW" || die "view does not discover configured PON interfaces"
+grep -Fq "status', '--json'" "$SOURCE_VIEW" || die "view does not consume ponctl JSON status"
+grep -Fq "uci.load('pon')" "$SOURCE_VIEW" || die "view does not discover configured PON interfaces"
 
 rm -rf "$DEST_PACKAGE"
 cp -a "$SOURCE_PACKAGE" "$DEST_PACKAGE"
