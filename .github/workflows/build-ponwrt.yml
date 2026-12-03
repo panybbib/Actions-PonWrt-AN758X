@@ -833,89 +833,55 @@ jobs:
             -path '*/drivers/net/ethernet/airoha/airoha_eth.c.orig' \
           \) -print 2>/dev/null
 
-          KDIR="$(find build_dir -type f -path '*/drivers/net/ethernet/airoha/airoha_eth.c' -print -quit 2>/dev/null | sed 's#/drivers/net/ethernet/airoha/airoha_eth.c$##')"
+          # Prefer target kernel tree explicitly; never select toolchain's duplicate source.
+          KDIR="$(find build_dir/target-aarch64_cortex-a53_musl -type f -path '*/drivers/net/ethernet/airoha/airoha_eth.c.orig' -print -quit 2>/dev/null | sed 's#/drivers/net/ethernet/airoha/airoha_eth.c.orig$##')"
           if [ -z "$KDIR" ]; then
-            KDIR="$(find build_dir -type f -path '*/drivers/net/pcs/airoha/pcs-airoha.h' -print -quit 2>/dev/null | sed 's#/drivers/net/pcs/airoha/pcs-airoha.h$##')"
+            KDIR="$(find build_dir/target-aarch64_cortex-a53_musl -type f -path '*/drivers/net/ethernet/airoha/airoha_eth.c' -print -quit 2>/dev/null | sed 's#/drivers/net/ethernet/airoha/airoha_eth.c$##')"
           fi
           if [ -z "$KDIR" ]; then
-            echo "::warning::未找到已展开的 Airoha 内核源码目录"
+            echo "::warning::未找到 target kernel 的 Airoha 源码目录"
           else
-            echo "KDIR=$KDIR"
-
-            echo "========== 2. ETHERNET 922 REJECT =========="
+            echo "TARGET_KDIR=$KDIR"
             ETH="$KDIR/drivers/net/ethernet/airoha/airoha_eth.c"
+
+            echo "========== 2. ETHERNET REJECT (922 / 925) =========="
             if [ -f "$ETH.rej" ]; then
               cat "$ETH.rej"
             else
               echo "airoha_eth.c.rej NOT FOUND"
             fi
 
-            echo "========== 3. CURRENT airoha_eth.c INCLUDE AREA =========="
-            [ -f "$ETH" ] && sed -n '1,75p' "$ETH"
+            echo "========== 3. ETH SOURCE FILES =========="
+            ls -l "$ETH" "$ETH.orig" "$ETH.rej" 2>&1 || true
 
-            echo "========== 4. CURRENT airoha_dev_open / stop =========="
-            if [ -f "$ETH" ]; then
-              echo "----- CURRENT open() -----"
-              awk '
-                /^static int airoha_dev_open\(/ { active=1 }
-                active { print }
-                active && /^}/ { exit }
-              ' "$ETH"
-              echo "----- CURRENT stop() -----"
-              awk '
-                /^static int airoha_dev_stop\(/ { active=1 }
-                active { print }
-                active && /^}/ { exit }
-              ' "$ETH"
-            fi
+            echo "========== 4. CURRENT ETH SOURCE AROUND 925 HUNKS =========="
+            if [ -f "$ETH" ]; then sed -n '4080,4320p' "$ETH"; fi
 
-            echo "========== 5. ORIGINAL airoha_eth.c BEFORE 922 =========="
-            if [ -f "$ETH.orig" ]; then
-              sed -n '1,35p' "$ETH.orig"
-              echo "----- ORIGINAL open() -----"
+            echo "========== 5. ORIGINAL ETH SOURCE AROUND 925 HUNKS =========="
+            if [ -f "$ETH.orig" ]; then sed -n '4080,4320p' "$ETH.orig"; fi
+
+            echo "========== 6. PON SYMBOL / FUNCTION CONTEXT =========="
+            for SRC in "$ETH" "$ETH.orig"; do
+              [ -f "$SRC" ] || continue
+              echo "----- $SRC -----"
+              grep -n -E 'airoha_eth_pon_(xmit_control|replace_flows|configure_epon|commit_config)|pon_flow_table|pon_qdma_tag|EXPORT_SYMBOL_GPL' "$SRC" | tail -100
+            done
+
+            echo "========== 7. 925 PATCH FILE AND HUNKS =========="
+            PATCH="$(find target/linux patches -type f -name '925-net-airoha-add-PON-PPE-offload-metadata.patch' -print -quit 2>/dev/null)"
+            if [ -n "$PATCH" ]; then
+              echo "PATCH=$PATCH"
+              grep -n -E '^--- a/|^@@ ' "$PATCH"
               awk '
-                /^static int airoha_dev_open\(/ { active=1 }
+                /^--- a\/drivers\/net\/ethernet\/airoha\/airoha_eth.c/ { active=1 }
+                /^--- a\// && active { exit }
                 active { print }
-                active && /^}/ { exit }
-              ' "$ETH.orig"
-              echo "----- ORIGINAL stop() -----"
-              awk '
-                /^static int airoha_dev_stop\(/ { active=1 }
-                active { print }
-                active && /^}/ { exit }
-              ' "$ETH.orig"
+              ' "$PATCH"
             else
-              echo "airoha_eth.c.orig NOT FOUND"
+              echo "::warning::未找到 925 PON PPE metadata patch"
             fi
-
-            echo "========== 6. ETH SOURCE DELTA SUMMARY =========="
-            if [ -f "$ETH.orig" ] && [ -f "$ETH" ]; then
-              echo "orig bytes: $(wc -c < "$ETH.orig"); current bytes: $(wc -c < "$ETH")"
-              echo "open/stop symbols:"
-              grep -n -E '^static int airoha_dev_(open|stop)|err_phy_stop|phylink_(stop|disconnect_phy)' "$ETH.orig" "$ETH" || true
-            fi
-
-            echo "========== 7. PCS REJECT (if still present) =========="
-            PCS="$KDIR/drivers/net/pcs/airoha/pcs-airoha.h"
-            if [ -f "$PCS.rej" ]; then cat "$PCS.rej"; else echo "pcs-airoha.h.rej NOT FOUND"; fi
           fi
 
-          echo "========== 8. PATCH 922 / RELATED PATCH FILES =========="
-          PATCH="$(find target/linux patches -type f -name '922-net-airoha-add-AN7581-PON-data-and-control-paths.patch' -print -quit 2>/dev/null)"
-          if [ -n "$PATCH" ]; then
-            echo "PATCH=$PATCH"
-            grep -n -E '^--- a/|^@@ ' "$PATCH"
-            echo "----- failed hunk 1 (include context) -----"
-            sed -n '1,65p' "$PATCH"
-            echo "----- failed hunks 10-12 (open/stop) -----"
-            awk '
-              /^@@ / { n++; active=(n>=9 && n<=12) }
-              active { print }
-              active && /^@@ / && n>12 { exit }
-            ' "$PATCH"
-          else
-            echo "::warning::未找到 922 PON data/control patch"
-          fi
           echo "========== 9. PATCH STACK / BUILD LOG REFERENCES =========="
           find target/linux/airoha/patches-6.18 -maxdepth 1 -type f -name '9*.patch' -printf '%f\n' 2>/dev/null | sort | tail -100
           find build_dir -type f \( -name '*.log' -o -name 'log.make' \) -path '*linux*' -print 2>/dev/null | head -40
