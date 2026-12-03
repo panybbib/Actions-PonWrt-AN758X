@@ -857,6 +857,12 @@ jobs:
             echo "========== 3. ETH SOURCE FILES =========="
             ls -l "$ETH" "$ETH.orig" "$ETH.rej" 2>&1 || true
 
+            echo "========== 3A. ORIGINAL DEV OPEN / STOP SOURCE (922 BASE) =========="
+            if [ -f "$ETH.orig" ]; then sed -n '2160,2385p' "$ETH.orig"; fi
+
+            echo "========== 3B. CURRENT DEV OPEN / STOP SOURCE AFTER PARTIAL 922 =========="
+            if [ -f "$ETH" ]; then sed -n '2300,2550p' "$ETH"; fi
+
             echo "========== 4. CURRENT ETH SOURCE AROUND 925 HUNKS =========="
             if [ -f "$ETH" ]; then sed -n '4080,4320p' "$ETH"; fi
 
