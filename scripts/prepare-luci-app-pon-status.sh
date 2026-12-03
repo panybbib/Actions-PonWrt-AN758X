@@ -175,6 +175,32 @@ else
   echo "::warning::node is unavailable; skipped LuCI JavaScript syntax check"
 fi
 
+# The optics card is loaded inside the existing Status -> Overview route.
+# Bind its least-privilege rpcd ACL group to that route so non-root LuCI sessions
+# can read ponctl and /etc/config/pon without granting those rights globally.
+readonly STATUS_MENU="$PWD/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json"
+[ -s "$STATUS_MENU" ] || die "luci-mod-status menu JSON is missing: $STATUS_MENU"
+python3 - "$STATUS_MENU" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+menu = json.loads(path.read_text(encoding="utf-8"))
+overview = menu.get("admin/status/overview")
+if not isinstance(overview, dict):
+    raise SystemExit("admin/status/overview menu entry is missing")
+depends = overview.setdefault("depends", {})
+acl = depends.setdefault("acl", [])
+if not isinstance(acl, list):
+    raise SystemExit("admin/status/overview depends.acl is not a list")
+if "luci-app-pon-status" not in acl:
+    acl.append("luci-app-pon-status")
+path.write_text(json.dumps(menu, ensure_ascii=False, indent="\\t") + "\\n", encoding="utf-8")
+PY
+python3 -m json.tool "$STATUS_MENU" >/dev/null
+grep -Fq '"luci-app-pon-status"' "$STATUS_MENU" || die "ONU optics ACL is not bound to Status -> Overview"
+
 [ -f "$DEST_PACKAGE/Makefile" ] || die "luci-app-pon-status package was not staged"
 python3 - "$DEST_PACKAGE/root/usr/share/rpcd/acl.d/luci-app-pon-status.json" <<'PY'
 import json
