@@ -73,6 +73,7 @@ grep -Fq 'spinand->id.data[0] == 0x01' patches/xg-040g-md/600-mtd-spinand-add-sk
 grep -Fq 'msecs_to_jiffies(400)' patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch || { echo "::error::SkyHigh bounded timeout missing"; exit 1; }
 grep -Fq 'prepare-luci-app-pon-status.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage the ONU optics status package"; exit 1; }
 grep -Fq 'luci-app-pon-status' diy-part1.sh || { echo "::error::ONU optics status package is not installed/indexed"; exit 1; }
+sed -n '/^for p in /,/; do/p' diy-part1.sh | grep -Fq 'luci-app-pon-status' || { echo "::error::ONU optics package missing from tmp/.packageinfo validation list"; exit 1; }
 grep -Fq 'CONFIG_PACKAGE_luci-app-pon-status=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::ONU optics status package is not selected"; exit 1; }
 grep -Fq 'PON_STATUS_UI_COMMIT' upstream.lock || { echo "::error::ONU optics UI source pin missing"; exit 1; }
 grep -Fq 'prepare-unblockneteasemusic.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage UnblockNeteaseMusic server and LuCI packages"; exit 1; }
