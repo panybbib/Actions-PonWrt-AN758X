@@ -33,6 +33,9 @@ env:
   FW_DESC_SUFFIX: ''               # 留空 = "· qwe · <构建时间>"；填了则完全自定义
 
 on:
+  push:
+    branches:
+      - immortalwrt-XG-040G-MD
   repository_dispatch:
   workflow_dispatch:
     inputs:
