@@ -855,39 +855,44 @@ jobs:
 
             echo "========== 4. CURRENT airoha_dev_open / stop =========="
             if [ -f "$ETH" ]; then
-              grep -n -E 'static int airoha_dev_(open|stop)|static const struct net_device_ops airoha_netdev_ops|airoha_dev_lro_(enable|disable)|phylink_(start|stop|disconnect_phy|of_phy_connect)|port->users' "$ETH" | head -160
-              for sym in 'static int airoha_dev_open' 'static int airoha_dev_stop'; do
-                line="$(grep -n -F "$sym" "$ETH" | head -1 | cut -d: -f1)"
-                if [ -n "$line" ]; then
-                  first=$((line > 12 ? line - 12 : 1))
-                  last=$((line + 115))
-                  echo "----- $sym ($first-$last) -----"
-                  sed -n "\${first},\${last}p" "$ETH"
-                fi
-              done
+              echo "----- CURRENT open() -----"
+              awk '
+                /^static int airoha_dev_open\(/ { active=1 }
+                active { print }
+                active && /^}/ { exit }
+              ' "$ETH"
+              echo "----- CURRENT stop() -----"
+              awk '
+                /^static int airoha_dev_stop\(/ { active=1 }
+                active { print }
+                active && /^}/ { exit }
+              ' "$ETH"
             fi
 
             echo "========== 5. ORIGINAL airoha_eth.c BEFORE 922 =========="
             if [ -f "$ETH.orig" ]; then
-              sed -n '1,55p' "$ETH.orig"
-              for sym in 'static int airoha_dev_open' 'static int airoha_dev_stop'; do
-                line="$(grep -n -F "$sym" "$ETH.orig" | head -1 | cut -d: -f1)"
-                if [ -n "$line" ]; then
-                  first=$((line > 12 ? line - 12 : 1))
-                  last=$((line + 115))
-                  echo "----- $sym ($first-$last) -----"
-                  sed -n "\${first},\${last}p" "$ETH.orig"
-                fi
-              done
+              sed -n '1,35p' "$ETH.orig"
+              echo "----- ORIGINAL open() -----"
+              awk '
+                /^static int airoha_dev_open\(/ { active=1 }
+                active { print }
+                active && /^}/ { exit }
+              ' "$ETH.orig"
+              echo "----- ORIGINAL stop() -----"
+              awk '
+                /^static int airoha_dev_stop\(/ { active=1 }
+                active { print }
+                active && /^}/ { exit }
+              ' "$ETH.orig"
             else
               echo "airoha_eth.c.orig NOT FOUND"
             fi
 
-            echo "========== 6. ETH SOURCE DELTA (orig -> current) =========="
+            echo "========== 6. ETH SOURCE DELTA SUMMARY =========="
             if [ -f "$ETH.orig" ] && [ -f "$ETH" ]; then
-              diff -u "$ETH.orig" "$ETH" | head -500
-            else
-              echo "Cannot diff: .orig or current source missing"
+              echo "orig bytes: $(wc -c < "$ETH.orig"); current bytes: $(wc -c < "$ETH")"
+              echo "open/stop symbols:"
+              grep -n -E '^static int airoha_dev_(open|stop)|err_phy_stop|phylink_(stop|disconnect_phy)' "$ETH.orig" "$ETH" || true
             fi
 
             echo "========== 7. PCS REJECT (if still present) =========="
