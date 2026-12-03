@@ -10,6 +10,11 @@ PON_USERSPACE_REPO=https://github.com/pbs05/openwrt-pon-userspace
 PON_USERSPACE_BRANCH=main
 PON_USERSPACE_COMMIT=a903fcc80f4b89f9b9e59a02d3ba1fc5550819a5
 
+# ONU optics overview card from naoki66; only luci-app-pon-status is staged.
+PON_STATUS_UI_REPO=https://github.com/naoki66/OpenWrt_ONU_CONFIG
+PON_STATUS_UI_BRANCH=main
+PON_STATUS_UI_COMMIT=3cb13560459f1d51136dac662baa1f399028b2b4
+
 # Reference snapshot used only to vendor the reviewed PON/EN7581 kernel patches.
 PONWRT_REFERENCE_REPO=https://github.com/pbs05/ponwrt
 PONWRT_REFERENCE_COMMIT=f6977f2947eb355b106470354feae3d14868fbdd
