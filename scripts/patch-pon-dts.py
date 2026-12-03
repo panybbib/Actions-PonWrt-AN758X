@@ -35,12 +35,44 @@ def main() -> int:
     args = parser.parse_args()
     root = Path(args.source).resolve()
     dts = root / "target/linux/airoha/dts"
+    soc = dts / "an7581.dtsi"
     board = dts / "an7581-nokia_xg-040g-md-common.dtsi"
     common = dts / "an758x-nokia_xg-040g-common.dtsi"
     ubi = dts / "an758x-nokia_xg-040g-ubi-parts.dtsi"
-    for path in (board, common, ubi):
+    for path in (soc, board, common, ubi):
         if not path.is_file():
             raise SystemExit(f"missing required official ImmortalWrt DTS file: {path}")
+
+    # ImmortalWrt's AN7581 base DTS defines the PON PCS and GDM2, but omits
+    # the XPON MAC controller node required by the pinned PON driver. Import
+    # the reviewed node from the pinned PONWrt reference snapshot. Keep it
+    # disabled by default; the Nokia board overlay enables it via &xpon_mac.
+    patch_once(
+        soc,
+        "\t\tpon_pcs: pcs@1fa08000 {",
+        """\t\t/* PON MAC owns TC/PLOAM/T-CONT/GEM while pon_pcs owns SerDes. */
+        xpon_mac: ethernet@1fb64000 {
+            compatible = "airoha,an7581-xpon-mac";
+            reg = <0x0 0x1fb64000 0x0 0x3e8>,
+                  <0x0 0x1fb65000 0x0 0xff8>,
+                  <0x0 0x1fb66000 0x0 0x1000>,
+                  <0x0 0x1faf0000 0x0 0x2000>;
+            reg-names = "gpon", "xgpon", "epon", "pon-phy";
+
+            interrupts = <GIC_SPI 42 IRQ_TYPE_LEVEL_HIGH>,
+                         <GIC_SPI 43 IRQ_TYPE_LEVEL_HIGH>;
+            interrupt-names = "mac", "phy";
+
+            /* PCS provider owns line rate, CDR, and PMA calibration. */
+            pcs-handle = <&pon_pcs>;
+            airoha,scu = <&scuclk>;
+
+            status = "disabled";
+        };
+
+        \t\tpon_pcs: pcs@1fa08000 {""",
+        "AN7581 XPON MAC controller node",
+    )
 
     patch_once(
         board,
@@ -138,6 +170,13 @@ def main() -> int:
     )
 
     checks = {
+        soc: (
+            "xpon_mac: ethernet@1fb64000",
+            'compatible = "airoha,an7581-xpon-mac";',
+            'reg-names = "gpon", "xgpon", "epon", "pon-phy";',
+            'interrupt-names = "mac", "phy";',
+            "pcs-handle = <&pon_pcs>;",
+        ),
         board: (
             "pon-calibration = &pon_calibration_storage;",
             "pon0-registration", "pon0-los", "pon0-online",
