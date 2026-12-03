@@ -50,7 +50,7 @@ def main() -> int:
     patch_once(
         soc,
         "\t\tpon_pcs: pcs@1fa08000 {",
-        """\t\t/* PON MAC owns TC/PLOAM/T-CONT/GEM while pon_pcs owns SerDes. */
+        """		/* PON MAC owns TC/PLOAM/T-CONT/GEM while pon_pcs owns SerDes. */
         xpon_mac: ethernet@1fb64000 {
             compatible = "airoha,an7581-xpon-mac";
             reg = <0x0 0x1fb64000 0x0 0x3e8>,
@@ -70,7 +70,7 @@ def main() -> int:
             status = "disabled";
         };
 
-        \t\tpon_pcs: pcs@1fa08000 {""",
+        		pon_pcs: pcs@1fa08000 {""",
         "AN7581 XPON MAC controller node",
     )
 
