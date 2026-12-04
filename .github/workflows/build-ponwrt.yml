@@ -817,122 +817,6 @@ jobs:
           echo "FILE_DATE=_$(date +"%Y%m%d%H%M")" >> "$GITHUB_ENV"
 
       # =========================================================
-      # 临时诊断：ImmortalWrt 分支 Airoha 内核补丁失败时收集现场信息
-      # 修复相关补丁并验证编译通过后删除本步骤。
-      # =========================================================
-      - name: Diagnose Airoha kernel patch failure
-        if: failure() && steps.compile.outcome == 'failure'
-        run: |
-          set +e
-          cd "$BUILD_ROOT/openwrt"
-
-          echo "========== 1. LOCATE Airoha PATCH TARGETS / REJECTS =========="
-          find build_dir -type f \( \
-            -path '*/drivers/net/pcs/airoha/pcs-airoha.h' -o \
-            -path '*/drivers/net/pcs/airoha/pcs-airoha.h.rej' -o \
-            -path '*/drivers/net/pcs/airoha/pcs-airoha.h.orig' -o \
-            -path '*/drivers/net/ethernet/airoha/airoha_eth.c' -o \
-            -path '*/drivers/net/ethernet/airoha/airoha_eth.c.rej' -o \
-            -path '*/drivers/net/ethernet/airoha/airoha_eth.c.orig' \
-          \) -print 2>/dev/null
-
-          # Prefer target kernel tree explicitly; never select toolchain's duplicate source.
-          KDIR="$(find build_dir/target-aarch64_cortex-a53_musl -type f -path '*/drivers/net/ethernet/airoha/airoha_eth.c.orig' -print -quit 2>/dev/null | sed 's#/drivers/net/ethernet/airoha/airoha_eth.c.orig$##')"
-          if [ -z "$KDIR" ]; then
-            KDIR="$(find build_dir/target-aarch64_cortex-a53_musl -type f -path '*/drivers/net/ethernet/airoha/airoha_eth.c' -print -quit 2>/dev/null | sed 's#/drivers/net/ethernet/airoha/airoha_eth.c$##')"
-          fi
-          if [ -z "$KDIR" ]; then
-            echo "::warning::未找到 target kernel 的 Airoha 源码目录"
-          else
-            echo "TARGET_KDIR=$KDIR"
-            ETH="$KDIR/drivers/net/ethernet/airoha/airoha_eth.c"
-
-            echo "========== 2. ETHERNET REJECT (922 / 925) =========="
-            if [ -f "$ETH.rej" ]; then
-              cat "$ETH.rej"
-            else
-              echo "airoha_eth.c.rej NOT FOUND"
-            fi
-
-            echo "========== 3. ETH SOURCE FILES =========="
-            ls -l "$ETH" "$ETH.orig" "$ETH.rej" 2>&1 || true
-
-            echo "========== 3A. ORIGINAL DEV OPEN / STOP SOURCE (922 BASE) =========="
-            if [ -f "$ETH.orig" ]; then sed -n '2160,2385p' "$ETH.orig"; fi
-
-            echo "========== 3B. CURRENT DEV OPEN / STOP SOURCE AFTER PARTIAL 922 =========="
-            if [ -f "$ETH" ]; then sed -n '2300,2550p' "$ETH"; fi
-
-            echo "========== 4. CURRENT ETH SOURCE AROUND 925 HUNKS =========="
-            if [ -f "$ETH" ]; then sed -n '4080,4320p' "$ETH"; fi
-
-            echo "========== 5. ORIGINAL ETH SOURCE AROUND 925 HUNKS =========="
-            if [ -f "$ETH.orig" ]; then sed -n '4080,4320p' "$ETH.orig"; fi
-
-            echo "========== 6. PON SYMBOL / FUNCTION CONTEXT =========="
-            for SRC in "$ETH" "$ETH.orig"; do
-              [ -f "$SRC" ] || continue
-              echo "----- $SRC: PON / EXPORT / NETDEV ANCHORS -----"
-              # Avoid escaped-underscore EREs: print every PON-related symbol
-              # and the netdev-ops anchor, then show surrounding source context.
-              grep -ni -E 'pon|EXPORT_SYMBOL|airoha_netdev_ops|airoha_dev_xmit_common' "$SRC" | tail -160 || true
-              echo "----- $SRC: 925 anchor context -----"
-              for sym in airoha_eth_pon_xmit_control airoha_eth_pon_replace_flows airoha_eth_pon_configure_epon; do
-                line="$(grep -n -m1 -F "$sym" "$SRC" | cut -d: -f1)"
-                if [ -n "$line" ]; then
-                  start=$(( line > 12 ? line - 12 : 1 ))
-                  end=$(( line + 35 ))
-                  sed -n "${start},${end}p" "$SRC"
-                else
-                  echo "MISSING SYMBOL: $sym"
-                fi
-              done
-              echo "----- $SRC: netdev ops context -----"
-              line="$(grep -n -m1 -F 'static const struct net_device_ops airoha_netdev_ops' "$SRC" | cut -d: -f1)"
-              if [ -n "$line" ]; then
-                start=$(( line > 8 ? line - 8 : 1 ))
-                end=$(( line + 45 ))
-                sed -n "${start},${end}p" "$SRC"
-              else
-                echo "MISSING airoha_netdev_ops definition"
-              fi
-            done
-
-            echo "========== 6A. 922 PATCH ETH HUNKS =========="
-            PATCH922="$(find target/linux patches -type f -name '922-net-airoha-add-AN7581-PON-data-and-control-paths.patch' -print -quit 2>/dev/null)"
-            if [ -n "$PATCH922" ]; then
-              echo "PATCH922=$PATCH922"
-              grep -n -E '^--- a/|^@@ ' "$PATCH922"
-              awk '
-                /^--- a\/drivers\/net\/ethernet\/airoha\/airoha_eth.c/ { active=1 }
-                /^--- a\// && active { exit }
-                active { print }
-              ' "$PATCH922" | tail -260
-            else
-              echo "922 patch file NOT FOUND"
-            fi
-
-            echo "========== 7. 925 PATCH FILE AND HUNKS =========="
-            PATCH="$(find target/linux patches -type f -name '925-net-airoha-add-PON-PPE-offload-metadata.patch' -print -quit 2>/dev/null)"
-            if [ -n "$PATCH" ]; then
-              echo "PATCH=$PATCH"
-              grep -n -E '^--- a/|^@@ ' "$PATCH"
-              awk '
-                /^--- a\/drivers\/net\/ethernet\/airoha\/airoha_eth.c/ { active=1 }
-                /^--- a\// && active { exit }
-                active { print }
-              ' "$PATCH"
-            else
-              echo "::warning::未找到 925 PON PPE metadata patch"
-            fi
-          fi
-
-          echo "========== 9. PATCH STACK / BUILD LOG REFERENCES =========="
-          find target/linux/airoha/patches-6.18 -maxdepth 1 -type f -name '9*.patch' -printf '%f\n' 2>/dev/null | sort | tail -100
-          find build_dir -type f \( -name '*.log' -o -name 'log.make' \) -path '*linux*' -print 2>/dev/null | head -40
-          echo "========== DIAGNOSTICS COMPLETE =========="
-
-      # =========================================================
       # 19. 空间检查
       # =========================================================
       - name: Check space usage
@@ -1028,7 +912,7 @@ jobs:
             echo "| 分支 | \`${REPO_BRANCH}\` |"
             echo "| 提交 | \`$(cd "$BUILD_ROOT"/openwrt && git rev-parse --short HEAD)\` |"
             echo "| 编译时间 | $(date '+%Y-%m-%d %H:%M:%S') (Shanghai) |"
-            echo "| 变体 | `bare`（无代理） |"
+            echo '| 变体 | `bare`（无代理） |'
             echo ""
             echo "### 固件文件校验"
             echo '~~~'
