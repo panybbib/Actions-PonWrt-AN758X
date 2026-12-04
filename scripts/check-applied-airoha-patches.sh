@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-OPENWRT_DIR="\${1:-$PWD}"
+OPENWRT_DIR="${1:-$PWD}"
 die() { echo "::error::$*" >&2; exit 1; }
 require_marker() {
   local file="$1" marker="$2" label="$3"
@@ -9,7 +9,7 @@ require_marker() {
 [ -d "$OPENWRT_DIR/build_dir" ] || die "OpenWrt build_dir does not exist: $OPENWRT_DIR/build_dir"
 ETH_FILE="$(find "$OPENWRT_DIR/build_dir" -type f -path '*/drivers/net/ethernet/airoha/airoha_eth.c' -print -quit)"
 [ -n "$ETH_FILE" ] || die "Prepared Linux source not found; make target/linux/prepare must run first"
-KERNEL_DIR="\${ETH_FILE%/drivers/net/ethernet/airoha/airoha_eth.c}"
+KERNEL_DIR="${ETH_FILE%/drivers/net/ethernet/airoha/airoha_eth.c}"
 DRIVER_DIR="$KERNEL_DIR/drivers/net/ethernet/airoha"
 NPU="$DRIVER_DIR/airoha_npu.c"
 PPE="$DRIVER_DIR/airoha_ppe.c"
