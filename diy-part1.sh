@@ -141,6 +141,41 @@ grep -Fq 'airoha_is_7581(eth)' "$target_patch" || die "PSE shared-buffer update 
 grep -Fq 'airoha_fe_clear(eth, REG_FE_PSE_FC_CFG' "$target_patch" || die "PSE TDMA shared-buffer clear operation missing"
 echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 
+# Sync narrowly scoped AN7581 fixes from wuziwei/ponwrt-ZN504-HG5585F.
+# The 310-* fixes depend on the official 310-10 AN7581 phylink patch.
+readonly AIROHA_REFERENCE_SYNC_PATCHES=(
+  "310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch"
+  "310-12-net-airoha-use-port-lock-for-MIB-stats.patch"
+  "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
+  "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
+  "947-net-airoha-initialize-lan-sram-congestion.patch"
+  "947-net-airoha-initialize-wan-sram-congestion.patch"
+  "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
+  "951-02-net-airoha-preserve-bridge-ttl.patch"
+  "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
+)
+[ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
+for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
+  source_patch="$AIROHA_LOCAL_PATCH_DIR/$name"
+  target_patch="$AIROHA_PATCH_DIR/$name"
+  [ -s "$source_patch" ] || die "Reviewed upstream Airoha patch missing: $source_patch"
+  if [ -e "$target_patch" ]; then
+    cmp -s "$source_patch" "$target_patch" || die "Conflicting upstream Airoha patch already exists: $target_patch"
+  else
+    cp "$source_patch" "$target_patch"
+  fi
+done
+# 941-02 decodes metadata fields defined by the earlier IPv6 PPPoE patch 931.
+grep -Fq 'AIROHA_FOE_MAC_SMAC_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 SMAC selector decoder missing"
+grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 PPPoE SID decoder missing"
+grep -Fq 'airoha_qdma_init_lan_sram_congestion' "$AIROHA_PATCH_DIR/947-net-airoha-initialize-lan-sram-congestion.patch" || die "AN7581 LAN SRAM congestion helper missing"
+grep -Fq 'airoha_qdma_init_wan_sram_congestion' "$AIROHA_PATCH_DIR/947-net-airoha-initialize-wan-sram-congestion.patch" || die "AN7581 WAN SRAM congestion helper missing"
+grep -Fq 'NFPROTO_BRIDGE' "$AIROHA_PATCH_DIR/951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch" || die "Bridge fastpath hop-limit guard missing"
+grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/951-02-net-airoha-preserve-bridge-ttl.patch" || die "PPE bridge TTL guard missing"
+grep -Fq 'dma_wmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA write barrier missing"
+grep -Fq 'dma_rmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA read barrier missing"
+echo "[OK] Added selected AN7581 phylink, QDMA SRAM, NPU metadata, bridge TTL and mailbox ordering fixes."
+
 # Add the SkyHigh SPI-NAND robust-read workaround.
 # Linux 6.18 already has the SkyHigh device driver; this patch only improves
 # post-read READY confirmation for manufacturer ID 0x01. Other NAND vendors
@@ -171,7 +206,7 @@ rm -rf "$PKG_DIR"
 git clone --no-checkout --filter=blob:none "$PKG_REPO" "$PKG_DIR"
 git -C "$PKG_DIR" fetch --depth=1 origin "$PKG_COMMIT"
 git -C "$PKG_DIR" checkout --detach FETCH_HEAD
-python3 "$GITHUB_WORKSPACE/scripts/patch-airoha-npu-dashboard.py" --mode experimental --package "$PKG_DIR"
+python3 "$GITHUB_WORKSPACE/scripts/patch-airoha-npu-dashboard.py" --mode stable --package "$PKG_DIR"
 [ -f "$PKG_DIR/Makefile" ] || die "$PKG_NAME Makefile missing"
 grep -q 'LUCI_TITLE' "$PKG_DIR/Makefile" || die "Not a LuCI package"
 

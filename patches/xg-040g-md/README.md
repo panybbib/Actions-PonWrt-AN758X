@@ -23,6 +23,25 @@ The DTS helper adds the EN7572 frontend node, TX_DISABLE GPIO, XPON MAC / GDM2 d
 - `932`: resolves bridge-master egress to a physical slave using the lockless forwarding-path API and explicit device references.
 - `933`: on EN7581 only, clears PSE TDMA shared-buffer-disable bit 23 in `REG_FE_PSE_FC_CFG`. This remains a narrowly gated robustness candidate; the reference trigger involved bursty Wi-Fi NPU RX and is not the XG-040G-MD wired-only workload.
 
+
+## Selected sync from wuziwei/ponwrt-ZN504-HG5585F
+
+The following targeted fixes are imported from the reference tree. They are applied after the official ImmortalWrt Linux 6.18 patch series and are not a wholesale board configuration sync.
+
+- `310-11`: disconnects phylink after QDMA/GDM forwarding and LRO teardown in `airoha_dev_stop()`.
+- `310-12`: uses the shared GDM port lock for MIB reads, matching the AN7581 phylink register-update locking model.
+- `941-01`: exposes cached NPU firmware version and initialized core count as read-only sysfs attributes. The LuCI patcher consumes these attributes; firmware-file parsing remains a fallback and watchdog IRQ count is displayed separately.
+- `941-02`: decodes IPv6 PPE `src_mac_hi` as SMAC selector / PPPoE SID metadata instead of fabricating an Ethernet source MAC. It depends on metadata definitions added by `931`.
+- `947` LAN and WAN: initialize separate AN7581 QDMA0/QDMA1 SRAM congestion profiles, only when the corresponding 16K descriptor-pool mode is detected. If the mode differs, the helpers leave the registers unchanged.
+- `951-01` and `951-02`: preserve IPv4 TTL / IPv6 hop-limit for bridge fastpath flows in software and PPE, while routed flows retain normal TTL decrement semantics.
+- `995`: orders mailbox payload and control writes before the NPU doorbell and uses DMA read/write barriers around the coherent response handoff.
+
+The two QDMA congestion patches are guarded by SoC, QDMA instance and descriptor-pool mode; their SDK-derived thresholds still require throughput/drop-counter validation on the Nokia board. The 941 sysfs attributes are read-only. No wireless device, WED datapath or MT7916 firmware is enabled by this sync.
+
+The PSE shared-buffer fix is already present locally as `933`; its content matches the current reference `948` patch. The LuCI package is already pinned to the current `luanmuc/luci-app-airoha-npu` v1.3.1 commit `56febd36be0789b8f2f1fcb46041a3e82cd88ec3`; this sync connects its NPU identity panel to the new 941-01 sysfs attributes rather than fetching a duplicate package.
+
+The broad `991` direct-CPU PPE initialization change and Wi-Fi/WED/98K-specific patches (`990`, `992`-`994`, plus 98K firmware changes) are deliberately not imported. They change PPE/NPU initialization architecture or require wireless hardware and need separate AN7581/PON regression review.
+
 ## Multicast safety
 
 - `980`: reverts default fraglist GRO enablement because oversize aggregated UDP skbs can be dropped by routed IPv4 multicast forwarding before egress GSO segmentation. This is relevant to IPTV / multicast routing.
@@ -31,7 +50,7 @@ The official ImmortalWrt source already supplies the reviewed RX ring-size backp
 
 ## Deliberately not imported
 
-The branch does not copy the entire PonWrt patch series. Parallel-NAND, ESMT SPI-NAND variants, RTL8261/RTL8221 PHYs, AN7583 eFUSE, Wi-Fi/WED and unrelated-board changes are excluded. Patches `310-11` and `310-12` are deferred until their exact contexts are checked against this ImmortalWrt source revision. The large alternative direct-CPU PPE initialization patch is also deferred pending separate hardware review.
+The branch does not copy the entire PonWrt patch series. Parallel-NAND, ESMT SPI-NAND variants, RTL8261/RTL8221 PHYs, AN7583 eFUSE, Wi-Fi/WED and unrelated-board changes are excluded. The large alternative direct-CPU PPE initialization patch is also deferred pending separate hardware review.
 
 These are source-level patches. Full Linux 6.18 patch application, package compilation, a firmware build and device runtime validation are still required. They are not proof by themselves of working PON registration, stable PPPoE or hardware-offload throughput.
 

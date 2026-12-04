@@ -9,10 +9,22 @@ required_files=(
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
-  "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch" "patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
+  "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch"
+  "patches/xg-040g-md/310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch"
+  "patches/xg-040g-md/310-12-net-airoha-use-port-lock-for-MIB-stats.patch"
+  "patches/xg-040g-md/941-01-net-airoha-npu-expose-cached-firmware-info.patch"
+  "patches/xg-040g-md/941-02-net-airoha-decode-ipv6-smac-metadata.patch"
+  "patches/xg-040g-md/947-net-airoha-initialize-lan-sram-congestion.patch"
+  "patches/xg-040g-md/947-net-airoha-initialize-wan-sram-congestion.patch"
+  "patches/xg-040g-md/951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
+  "patches/xg-040g-md/951-02-net-airoha-preserve-bridge-ttl.patch"
+  "patches/xg-040g-md/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
+  "patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
   "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 pon_patches=(
+  "310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch"
+  "310-12-net-airoha-use-port-lock-for-MIB-stats.patch"
   "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
   "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"
   "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch"
@@ -22,6 +34,13 @@ pon_patches=(
   "928-net-airoha-expose-PPE-bind-rate-threshold.patch"
   "930-net-airoha-fix-native-l2b-entry-layout.patch"
   "980-revert-fraglist-gro-by-default.patch"
+  "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
+  "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
+  "947-net-airoha-initialize-lan-sram-congestion.patch"
+  "947-net-airoha-initialize-wan-sram-congestion.patch"
+  "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
+  "951-02-net-airoha-preserve-bridge-ttl.patch"
+  "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
 )
 for f in "${required_files[@]}"; do
   [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }
@@ -42,6 +61,10 @@ source upstream.lock
 [ "$PON_STATUS_UI_BRANCH" = "main" ]
 [ "$PON_STATUS_UI_COMMIT" = "3cb13560459f1d51136dac662baa1f399028b2b4" ]
 [ "$PONWRT_REFERENCE_COMMIT" = "f6977f2947eb355b106470354feae3d14868fbdd" ]
+[ "$AIROHA_NPU_UI_COMMIT" = "56febd36be0789b8f2f1fcb46041a3e82cd88ec3" ]
+[ "$AIROHA_PSE_TDMA_SHARED_BUFFER_FIX_COMMIT" = "a3eb91fc593a50ea5b65c11213079618add7667e" ]
+[ "$AIROHA_REFERENCE_KERNEL_FIXES_COMMIT" = "06d1a07eb36fcb9e733b07c617cf718fe0fb1237" ]
+[ "$AIROHA_NPU_MAILBOX_ORDERING_FIX_COMMIT" = "ca676912a9fc9cd012e5ba3e15406736505263c2" ]
 
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
 bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh scripts/prepare-luci-app-pon-status.sh
@@ -63,7 +86,22 @@ grep -Fq 'CONFIG_PACKAGE_luci-app-pon=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'CONFIG_PACKAGE_kmod-crypto-hw-eip93=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch
 grep -Fq 'dev_fill_forward_path' patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch
+grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::The MD branch must keep the stable 500-1400 MHz PLL policy"; exit 1; }
+grep -Fq 'npu_hw_cores' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU dashboard must read the driver-reported core count"; exit 1; }
+grep -Fq 'fw_version' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU dashboard must read cached driver firmware identity"; exit 1; }
 grep -Fq 'PSE_FC_TDMA_SHARE_DIS_MASK' patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch
+grep -Fq 'fw_version' patches/xg-040g-md/941-01-net-airoha-npu-expose-cached-firmware-info.patch
+grep -Fq 'num_cores' patches/xg-040g-md/941-01-net-airoha-npu-expose-cached-firmware-info.patch
+grep -Fq 'AIROHA_FOE_MAC_SMAC_ID' patches/xg-040g-md/941-02-net-airoha-decode-ipv6-smac-metadata.patch
+grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' patches/xg-040g-md/941-02-net-airoha-decode-ipv6-smac-metadata.patch
+grep -Fq 'airoha_qdma_init_lan_sram_congestion' patches/xg-040g-md/947-net-airoha-initialize-lan-sram-congestion.patch
+grep -Fq 'airoha_qdma_init_wan_sram_congestion' patches/xg-040g-md/947-net-airoha-initialize-wan-sram-congestion.patch
+grep -Fq 'NFPROTO_BRIDGE' patches/xg-040g-md/951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch
+grep -Fq 'AIROHA_FOE_IB1_BIND_TTL' patches/xg-040g-md/951-02-net-airoha-preserve-bridge-ttl.patch
+grep -Fq 'dma_wmb();' patches/xg-040g-md/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch
+grep -Fq 'dma_rmb();' patches/xg-040g-md/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch
+grep -Fq 'phylink_disconnect_phy' patches/xg-040g-md/310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch
+grep -Fq 'port->lock' patches/xg-040g-md/310-12-net-airoha-use-port-lock-for-MIB-stats.patch
 grep -Fq 'pon_calibration: calibration@2' scripts/patch-pon-dts.py
 grep -Fq 'pon_serial: pon-serial@1a' scripts/patch-pon-dts.py
 grep -Fq 'macaddr_factory_3e (1)' scripts/patch-pon-dts.py
