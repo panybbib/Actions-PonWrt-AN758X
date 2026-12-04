@@ -82,6 +82,8 @@ if flow_ip.count("if (flow_table->type->family != NFPROTO_BRIDGE)") != 2:
     raise SystemExit("ERROR: expected both IPv4 TTL and IPv6 hop-limit bridge guards")
 print("[OK] NPU mailbox ordering and both software bridge hop-limit guards verified")
 PY
-REJECTS="$(find "$KERNEL_DIR" \( -name '*.rej' -o -name '*.orig' \) -print)"
-[ -z "$REJECTS" ] || { printf '%s\n' "$REJECTS"; die "Patch rejects/original files remain in the prepared kernel tree"; }
+# GNU patch may leave .orig backups for successfully patched files. They are
+# expected and do not indicate a failed hunk. Only .rej files are failures.
+REJECTS="$(find "$KERNEL_DIR" -name '*.rej' -print)"
+[ -z "$REJECTS" ] || { printf '%s\n' "$REJECTS"; die "Patch reject files remain in the prepared kernel tree"; }
 echo "[OK] Pinned Linux 6.18 kernel patch series applied; AN7581 PON/PPE/NPU postconditions verified."
