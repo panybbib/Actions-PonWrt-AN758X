@@ -111,15 +111,7 @@ def patch(package, mode):
 
     backend = once(
         backend,
-        '\tif [ -n "$npu_device" ]; then\n'
-        '\t\tnpu_loaded="true"\n'
-        '\tfi\n'
-        '\tfi\n\n'
         '\tlocal npu_clock=0\n',
-        '\tif [ -n "$npu_device" ]; then\n'
-        '\t\tnpu_loaded="true"\n'
-        '\tfi\n'
-        '\tfi\n\n'
         '\t# Read the driver-cached identity/core count from 941-01 sysfs attributes.\n'
         '\tlocal npu_driver_fw_version="${npu_ver:-Unknown}"\n'
         '\tlocal npu_hw_cores=0\n'
@@ -132,7 +124,7 @@ def patch(package, mode):
         '\t\tif [ -r "$npu_sysfs/num_cores" ]; then\n'
         '\t\t\tnpu_hw_cores=$(as_uint "$(cat "$npu_sysfs/num_cores" 2>/dev/null || echo 0)")\n'
         '\t\tfi\n'
-        '\tfi\n\n'
+        '\tfi\n'
         '\tlocal npu_clock=0\n',
         "NPU sysfs identity and core-count reader"
     )
