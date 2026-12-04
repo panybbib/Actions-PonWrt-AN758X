@@ -29,6 +29,8 @@ done
 for f in "${pon_patches[@]}"; do
   [ -s "patches/xg-040g-md/$f" ] || { echo "::error::Missing PON/EN7581 patch $f"; exit 1; }
 done
+[ ! -e "files/usr/sbin/xg040md-ppe-diagnostics.sh" ] || { echo "::error::Temporary PPE diagnostic snapshot utility must not ship in firmware"; exit 1; }
+! grep -Fq 'airoha_ppe_debugfs_config_show' "patches/xg-040g-md/925-net-airoha-add-PON-PPE-offload-metadata.patch" || { echo "::error::Temporary PPE register-dump debugfs node must not remain"; exit 1; }
 
 source upstream.lock
 [ "$IMMORTALWRT_REPO" = "https://github.com/immortalwrt/immortalwrt" ]
