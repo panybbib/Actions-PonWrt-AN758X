@@ -17,7 +17,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash -n diy-part1.sh diy-part2.sh
-          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
+          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-luci-app-pon-status.sh
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
       - name: YAML syntax
         run: |
@@ -63,6 +63,39 @@ jobs:
           grep -Fq 'PKG_HASH:=ce866091321a0d69dff7e8f7dda5d68be94e901659ed7d2ff4896029c8200ee6' "$TMP/package/custom/rtp2httpd/Makefile"
           grep -Fq 'LUCI_DEPENDS:=+rtp2httpd' "$TMP/package/custom/luci-app-rtp2httpd/Makefile"
           test -s "$TMP/package/custom/luci-app-rtp2httpd/po/zh_Hans/rtp2httpd.po"
+      - name: Stage and validate pinned ONU optics status package
+        run: |
+          set -Eeuo pipefail
+          TMP="$RUNNER_TEMP/onu-optics-status-work"
+          mkdir -p "$TMP/include" "$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d"
+          : > "$TMP/include/toplevel.mk"
+          cat > "$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json" <<'JSON'
+          {
+            "admin/status/overview": {
+              "depends": {
+                "acl": [ "luci-mod-status-index" ]
+              }
+            }
+          }
+          JSON
+          (
+            cd "$TMP"
+            GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
+          )
+          JS="$TMP/package/custom/luci-app-pon-status/htdocs/luci-static/resources/view/status/include/29a_pon.js"
+          ACL="$TMP/package/custom/luci-app-pon-status/root/usr/share/rpcd/acl.d/luci-app-pon-status.json"
+          node --check "$JS"
+          python3 -m json.tool "$ACL" >/dev/null
+          MENU="$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json"
+          python3 -m json.tool "$MENU" >/dev/null
+          grep -Fq '"luci-app-pon-status"' "$MENU"
+          grep -Fq "title: 'ONU 光模块'" "$JS"
+          grep -Fq 'rx_power_dbm' "$JS"
+          grep -Fq 'tx_power_dbm' "$JS"
+          grep -Fq 'temperature_celsius' "$JS"
+          grep -Fq 'voltage_volts' "$JS"
+          grep -Fq 'tx_bias_ma' "$JS"
+          echo "[OK] ONU optics LuCI package, ACL and telemetry view validated."
       - name: Apply and validate pinned HQoS package adaptation
         run: |
           set -Eeuo pipefail
