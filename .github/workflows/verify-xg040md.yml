@@ -80,39 +80,73 @@ jobs:
           grep -Fq 'macaddr_factory_3e (1)' "$DTS/an758x-nokia_xg-040g-common.dtsi"
           echo "[OK] Both PON feeds and the idempotent Nokia PON DTS overlay validated."
       - name: Check SkyHigh SPI-NAND workaround patch application
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           TMP="$RUNNER_TEMP/skyhigh-linux-6.18"
           CORE="$TMP/drivers/mtd/nand/spi/core.c"
           mkdir -p "$(dirname "$CORE")"
 
-          # raw.githubusercontent.com may return HTTP 429 on shared GitHub runners.
-          # Fall back to jsDelivr without changing the pinned upstream source.
-          URLS=(
-            "https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/mtd/nand/spi/core.c"
-            "https://cdn.jsdelivr.net/gh/torvalds/linux@v6.18/drivers/mtd/nand/spi/core.c"
-          )
-          downloaded=false
-          for URL in "${URLS[@]}"; do
-            echo "Fetching Linux v6.18 SPI-NAND core: $URL"
-            if curl -fLsS --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 2 \
-              "$URL" -o "$CORE.tmp" && test -s "$CORE.tmp"; then
-              mv "$CORE.tmp" "$CORE"
-              downloaded=true
-              break
+          API_URL="https://api.github.com/repos/torvalds/linux/contents/drivers/mtd/nand/spi/core.c?ref=v6.18"
+          CDN_URL="https://cdn.jsdelivr.net/gh/torvalds/linux@v6.18/drivers/mtd/nand/spi/core.c"
+          RAW_URL="https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/mtd/nand/spi/core.c"
+
+          fetch_linux_core() {
+            local label="$1"
+            local url="$2"
+            local use_api="$3"
+            local curl_rc=0
+            local http_code=""
+            local -a curl_args=(
+              -fLsS
+              --connect-timeout 15
+              --max-time 90
+              --retry 3
+              --retry-all-errors
+              --retry-delay 2
+              -o "$CORE.tmp"
+              -w '%{http_code}'
+            )
+
+            if [[ "$use_api" == "api" ]]; then
+              curl_args+=(
+                -H "Accept: application/vnd.github.raw+json"
+                -H "Authorization: Bearer $GH_TOKEN"
+                -H "X-GitHub-Api-Version: 2022-11-28"
+              )
             fi
+
             rm -f "$CORE.tmp"
-            echo "::warning::Download failed; trying the next source."
-          done
-          if [[ "$downloaded" != true ]]; then
-            echo "::error::Unable to download Linux v6.18 drivers/mtd/nand/spi/core.c from all sources."
-            exit 1
+            echo "Fetching Linux v6.18 SPI-NAND core via $label"
+            # Explicitly capture curl's status so a failed source cannot abort
+            # the fallback sequence under set -e.
+            set +e
+            http_code="$(curl "${curl_args[@]}" "$url")"
+            curl_rc=$?
+            set -e
+
+            if [[ "$curl_rc" -eq 0 && -s "$CORE.tmp" ]] && grep -Fq 'spi_nand' "$CORE.tmp"; then
+              mv "$CORE.tmp" "$CORE"
+              echo "[OK] Downloaded Linux v6.18 SPI-NAND core via $label (HTTP $http_code, $(wc -c < "$CORE") bytes)."
+              return 0
+            fi
+
+            rm -f "$CORE.tmp"
+            echo "::warning::Download via $label failed (curl exit=$curl_rc, HTTP=${http_code:-unknown}); trying fallback."
+            return 1
+          }
+
+          if ! fetch_linux_core "GitHub Contents API" "$API_URL" "api"; then
+            if ! fetch_linux_core "jsDelivr" "$CDN_URL" "cdn"; then
+              if ! fetch_linux_core "raw.githubusercontent.com" "$RAW_URL" "raw"; then
+                echo "::error::Unable to retrieve the pinned Linux v6.18 SPI-NAND core from all three sources."
+                exit 1
+              fi
+            fi
           fi
 
-          # Guard against an HTML error page being saved as a successful download.
-          grep -q 'spi_nand' "$CORE"
-          patch --batch --forward --dry-run -p1 -d "$TMP" \
-            < "$GITHUB_WORKSPACE/patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
+          patch --batch --forward --dry-run -p1 -d "$TMP"             < "$GITHUB_WORKSPACE/patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
           echo "[OK] SkyHigh workaround applies cleanly to Linux v6.18 SPI-NAND core."
       - name: Stage and validate pinned rtp2httpd packages
         run: |
