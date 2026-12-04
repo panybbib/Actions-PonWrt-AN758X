@@ -32,6 +32,8 @@ git -C "$SOURCE_DIR" fetch --quiet --depth=1 --filter=blob:none origin "$SOURCE_
 git -C "$SOURCE_DIR" sparse-checkout init --cone
 git -C "$SOURCE_DIR" sparse-checkout set "$PACKAGE_NAME"
 git -C "$SOURCE_DIR" checkout --quiet --detach FETCH_HEAD
+actual_commit="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
+[ "$actual_commit" = "$SOURCE_COMMIT" ] || die "source revision mismatch: expected $SOURCE_COMMIT, got $actual_commit"
 
 [ -f "$SOURCE_PACKAGE/Makefile" ] || die "upstream $PACKAGE_NAME/Makefile is missing"
 grep -q '^PKG_NAME:=luci-app-adguardhome$' "$SOURCE_PACKAGE/Makefile" \
