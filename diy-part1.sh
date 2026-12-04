@@ -13,6 +13,9 @@ die() { echo "::error::$*" >&2; exit 1; }
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
 bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
 
+# Avoid treating iptables-nft compatibility rules as legacy iptables rules in LuCI.
+python3 "$GITHUB_WORKSPACE/scripts/patch-luci-nftables-legacy-detection.py" --source "$PWD"
+
 # NET_AIROHA_FLOW_STATS is a native Linux Kconfig symbol. This source snapshot
 # does not expose a matching top-level KERNEL_NET_AIROHA_FLOW_STATS option,
 # so enable it in the target kernel fragment rather than the root OpenWrt .config.
