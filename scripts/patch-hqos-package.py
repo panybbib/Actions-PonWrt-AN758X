@@ -4,6 +4,10 @@ from pathlib import Path
 import argparse
 
 DEPENDENCY = " +TARGET_airoha_an7581:kmod-airoha-an7581-ppe"
+QCA_DEPENDENCIES = (
+    "LUCI_DEPENDS+=+TARGET_qualcommax_ipq53xx:kmod-qca-nss-ppe-qdisc-12 +TARGET_qualcommax_ipq53xx:kmod-qca-nss-ecm-12",
+    "LUCI_DEPENDS+=+(TARGET_qualcommax_ipq50xx||TARGET_qualcommax_ipq60xx||TARGET_qualcommax_ipq807x):kmod-qca-nss-ecm-12",
+)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -17,8 +21,14 @@ def main():
     if text.count(DEPENDENCY) != 1:
         raise SystemExit("ERROR: expected exactly one unavailable AN7581 BSP PPE kmod dependency")
     text = text.replace(DEPENDENCY, "", 1)
+    for dependency in QCA_DEPENDENCIES:
+        if text.count(dependency) != 1:
+            raise SystemExit("ERROR: expected exactly one QCA-only HQoS dependency line")
+        text = text.replace(dependency + "\\n", "", 1)
     if any(dep not in text for dep in ("tc-full", "kmod-ifb", "kmod-sched-flower")):
         raise SystemExit("ERROR: HQoS CPU/IFB backend dependencies are incomplete")
+    if "kmod-qca-nss-" in text:
+        raise SystemExit("ERROR: QCA NSS dependencies must not remain in the AN7581 HQoS package")
     makefile.write_text(text, encoding="utf-8")
     backend_text = backend.read_text(encoding="utf-8")
     if ("path = '/sys/bus/platform/devices/an7581-bsp-ppe.0.auto'" not in backend_text
