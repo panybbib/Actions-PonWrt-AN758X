@@ -24,7 +24,7 @@ def main():
     for dependency in QCA_DEPENDENCIES:
         if text.count(dependency) != 1:
             raise SystemExit("ERROR: expected exactly one QCA-only HQoS dependency line")
-        text = text.replace(dependency + "\\n", "", 1)
+        text = text.replace(dependency + "\n", "", 1)
     if any(dep not in text for dep in ("tc-full", "kmod-ifb", "kmod-sched-flower")):
         raise SystemExit("ERROR: HQoS CPU/IFB backend dependencies are incomplete")
     if "kmod-qca-nss-" in text:
