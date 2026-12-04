@@ -28,8 +28,7 @@ The DTS helper adds the EN7572 frontend node, TX_DISABLE GPIO, XPON MAC / GDM2 d
 
 The following targeted fixes are imported from the reference tree. They are applied after the official ImmortalWrt Linux 6.18 patch series and are not a wholesale board configuration sync.
 
-- `310-11`: disconnects phylink after QDMA/GDM forwarding and LRO teardown in `airoha_dev_stop()`.
-- `310-12`: uses the shared GDM port lock for MIB reads, matching the AN7581 phylink register-update locking model.
+The pinned official ImmortalWrt `310-10-net-airoha-add-phylink-support.patch` already disconnects phylink in `airoha_dev_stop()` and moves MIB reads onto the shared `port->lock`. Reference patches `310-11` and `310-12` duplicate changes whose original contexts have already been consumed by `310-10`; they are deliberately excluded to avoid patch-application conflicts.
 - `941-01`: exposes cached NPU firmware version and initialized core count as read-only sysfs attributes. The LuCI patcher consumes these attributes; firmware-file parsing remains a fallback and watchdog IRQ count is displayed separately.
 - `941-02`: decodes IPv6 PPE `src_mac_hi` as SMAC selector / PPPoE SID metadata instead of fabricating an Ethernet source MAC. It depends on metadata definitions added by `931`.
 - `947` LAN and WAN: initialize separate AN7581 QDMA0/QDMA1 SRAM congestion profiles, only when the corresponding 16K descriptor-pool mode is detected. If the mode differs, the helpers leave the registers unchanged.

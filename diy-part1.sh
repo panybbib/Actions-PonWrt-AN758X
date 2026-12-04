@@ -142,10 +142,10 @@ grep -Fq 'airoha_fe_clear(eth, REG_FE_PSE_FC_CFG' "$target_patch" || die "PSE TD
 echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 
 # Sync narrowly scoped AN7581 fixes from wuziwei/ponwrt-ZN504-HG5585F.
-# The 310-* fixes depend on the official 310-10 AN7581 phylink patch.
+# The pinned official 310-10 patch already disconnects phylink and uses
+# port->lock for MIB stats. The old 310-11/310-12 contexts are already
+# consumed by 310-10, so those duplicate patches must not be staged.
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
-  "310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch"
-  "310-12-net-airoha-use-port-lock-for-MIB-stats.patch"
   "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "947-net-airoha-initialize-lan-sram-congestion.patch"
@@ -155,6 +155,9 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
+grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
+grep -Fq 'spin_lock(&port->lock);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer provides the shared MIB port lock"
+grep -Fq 'spin_unlock(&port->lock);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 shared MIB port lock unlock missing"
 for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
   source_patch="$AIROHA_LOCAL_PATCH_DIR/$name"
   target_patch="$AIROHA_PATCH_DIR/$name"

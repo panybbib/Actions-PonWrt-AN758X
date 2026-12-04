@@ -524,6 +524,22 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/check-xg040md-config.sh" .config target/linux/airoha/an7581/config-6.18
 
       # =========================================================
+      # 9.4 Patch preflight: prepare the real Linux 6.18 source tree and
+      #     apply the complete upstream + local platform patch series.
+      #     Any Hunk failure or missing postcondition stops before toolchain
+      #     compilation and before the full firmware build.
+      # =========================================================
+      - name: Preflight complete Linux 6.18 kernel patch series
+        if: env.BUILD_SCOPE != 'toolchain-only'
+        run: |
+          set -Eeuo pipefail
+          cd "$BUILD_ROOT/openwrt"
+          echo "===== Apply complete Linux 6.18 kernel patch series ====="
+          make target/linux/prepare -j1 V=s
+          echo "===== Verify postconditions in the prepared kernel source ====="
+          bash "$GITHUB_WORKSPACE/scripts/check-applied-airoha-patches.sh" "$BUILD_ROOT/openwrt"
+
+      # =========================================================
       # 9.5 下载工具链源码 —— 必须在编工具链之前
       #     报错 "Can't open dl/musl-1.2.6.tar.gz" 就是这一步缺失导致的：
       #     make toolchain/install 不会自动补下载，只会去解压 dl 里已有的包

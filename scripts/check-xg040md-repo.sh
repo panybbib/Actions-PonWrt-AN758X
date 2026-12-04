@@ -3,15 +3,13 @@ set -Eeuo pipefail
 required_files=(
   ".github/workflows/build-ponwrt.yml" ".github/workflows/verify-xg040md.yml"
   "configs/nokia_xg-040g-md-ubi.config" "diy-part1.sh" "diy-part2.sh" "upstream.lock"
-  "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-pon-dts.py"
+  "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/check-applied-airoha-patches.sh" "scripts/patch-pon-dts.py"
   "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py"
   "scripts/prepare-zerotier.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-unblockneteasemusic.sh" "scripts/prepare-luci-app-pon-status.sh"
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
   "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch"
-  "patches/xg-040g-md/310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch"
-  "patches/xg-040g-md/310-12-net-airoha-use-port-lock-for-MIB-stats.patch"
   "patches/xg-040g-md/941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "patches/xg-040g-md/941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "patches/xg-040g-md/947-net-airoha-initialize-lan-sram-congestion.patch"
@@ -23,8 +21,6 @@ required_files=(
   "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 pon_patches=(
-  "310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch"
-  "310-12-net-airoha-use-port-lock-for-MIB-stats.patch"
   "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
   "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"
   "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch"
@@ -48,6 +44,15 @@ done
 for f in "${pon_patches[@]}"; do
   [ -s "patches/xg-040g-md/$f" ] || { echo "::error::Missing PON/EN7581 patch $f"; exit 1; }
 done
+# The pinned 310-10 official patch already implements both changes.
+for obsolete in \
+  "patches/xg-040g-md/310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch" \
+  "patches/xg-040g-md/310-12-net-airoha-use-port-lock-for-MIB-stats.patch"; do
+  [ ! -e "$obsolete" ] || { echo "::error::Obsolete duplicate patch must not be shipped: $obsolete"; exit 1; }
+done
+! grep -Eq '^[[:space:]]+"310-(11|12)-' diy-part1.sh || { echo "::error::Obsolete 310-11/310-12 patches must not be staged"; exit 1; }
+grep -Fq 'phylink_disconnect_phy(dev->phylink);' diy-part1.sh || { echo "::error::Official 310-10 phylink teardown is not verified"; exit 1; }
+
 [ ! -e "files/usr/sbin/xg040md-ppe-diagnostics.sh" ] || { echo "::error::Temporary PPE diagnostic snapshot utility must not ship in firmware"; exit 1; }
 ! grep -Fq 'airoha_ppe_debugfs_config_show' "patches/xg-040g-md/925-net-airoha-add-PON-PPE-offload-metadata.patch" || { echo "::error::Temporary PPE register-dump debugfs node must not remain"; exit 1; }
 
@@ -66,7 +71,7 @@ source upstream.lock
 [ "$AIROHA_REFERENCE_KERNEL_FIXES_COMMIT" = "06d1a07eb36fcb9e733b07c617cf718fe0fb1237" ]
 [ "$AIROHA_NPU_MAILBOX_ORDERING_FIX_COMMIT" = "ca676912a9fc9cd012e5ba3e15406736505263c2" ]
 
-bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh
+bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh
 bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh scripts/prepare-luci-app-pon-status.sh
 python3 - <<'PY'
 from pathlib import Path
@@ -100,8 +105,6 @@ grep -Fq 'NFPROTO_BRIDGE' patches/xg-040g-md/951-01-netfilter-preserve-bridge-fa
 grep -Fq 'AIROHA_FOE_IB1_BIND_TTL' patches/xg-040g-md/951-02-net-airoha-preserve-bridge-ttl.patch
 grep -Fq 'dma_wmb();' patches/xg-040g-md/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch
 grep -Fq 'dma_rmb();' patches/xg-040g-md/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch
-grep -Fq 'phylink_disconnect_phy' patches/xg-040g-md/310-11-net-airoha-disconnect-PHY-after-QDMA-teardown.patch
-grep -Fq 'port->lock' patches/xg-040g-md/310-12-net-airoha-use-port-lock-for-MIB-stats.patch
 grep -Fq 'pon_calibration: calibration@2' scripts/patch-pon-dts.py
 grep -Fq 'pon_serial: pon-serial@1a' scripts/patch-pon-dts.py
 grep -Fq 'macaddr_factory_3e (1)' scripts/patch-pon-dts.py
