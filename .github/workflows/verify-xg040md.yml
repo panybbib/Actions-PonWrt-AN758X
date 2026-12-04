@@ -83,10 +83,34 @@ jobs:
         run: |
           set -Eeuo pipefail
           TMP="$RUNNER_TEMP/skyhigh-linux-6.18"
-          mkdir -p "$TMP/drivers/mtd/nand/spi"
-          curl -fsSL --retry 3 \
-            https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/mtd/nand/spi/core.c \
-            -o "$TMP/drivers/mtd/nand/spi/core.c"
+          CORE="$TMP/drivers/mtd/nand/spi/core.c"
+          mkdir -p "$(dirname "$CORE")"
+
+          # raw.githubusercontent.com may return HTTP 429 on shared GitHub runners.
+          # Fall back to jsDelivr without changing the pinned upstream source.
+          URLS=(
+            "https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/mtd/nand/spi/core.c"
+            "https://cdn.jsdelivr.net/gh/torvalds/linux@v6.18/drivers/mtd/nand/spi/core.c"
+          )
+          downloaded=false
+          for URL in "${URLS[@]}"; do
+            echo "Fetching Linux v6.18 SPI-NAND core: $URL"
+            if curl -fLsS --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 2 \
+              "$URL" -o "$CORE.tmp" && test -s "$CORE.tmp"; then
+              mv "$CORE.tmp" "$CORE"
+              downloaded=true
+              break
+            fi
+            rm -f "$CORE.tmp"
+            echo "::warning::Download failed; trying the next source."
+          done
+          if [[ "$downloaded" != true ]]; then
+            echo "::error::Unable to download Linux v6.18 drivers/mtd/nand/spi/core.c from all sources."
+            exit 1
+          fi
+
+          # Guard against an HTML error page being saved as a successful download.
+          grep -q 'spi_nand' "$CORE"
           patch --batch --forward --dry-run -p1 -d "$TMP" \
             < "$GITHUB_WORKSPACE/patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
           echo "[OK] SkyHigh workaround applies cleanly to Linux v6.18 SPI-NAND core."
