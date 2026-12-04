@@ -17,7 +17,7 @@ The DTS helper adds the EN7572 frontend node, TX_DISABLE GPIO, XPON MAC / GDM2 d
 
 ## EN7581 PPE / Ethernet path
 
-- `928`: exposes L2B/L3 PPE bind-rate thresholds through debugfs for reversible diagnostics.
+- `928`: exposes writable L2B/L3 PPE bind-rate thresholds through debugfs for runtime tuning; `xg040md-ppe-bind-rate.sh` provides a guarded runtime interface.
 - `930`: preserves the native AN7581 L2B ingress key layout rather than interpreting it using the software bridge template.
 - `931`: fixes AN7581 IPv6 PPPoE PPE flow-offload state, PPPoE session-ID preservation and VLAN/PPPoE frame headroom.
 - `932`: resolves bridge-master egress to a physical slave using the lockless forwarding-path API and explicit device references.
