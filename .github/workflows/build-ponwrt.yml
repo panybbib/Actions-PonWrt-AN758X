@@ -338,7 +338,7 @@ jobs:
             echo "✅ 已用源码基座 defconfig 打底: configs/${SOC}.config"
           else
             : > .config
-            echo "::warning::源码中无 configs/${SOC}.config，仅用精简配置"
+            echo "::notice::上游 ImmortalWrt 未提供 configs/${SOC}.config；本分支使用 Nokia XG-040G-MD 独立配置"
           fi
 
           # 再追加工型精简配置（其中的 =y / is not set 会覆盖基座）

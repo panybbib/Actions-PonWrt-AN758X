@@ -23,7 +23,7 @@ The PON driver project is explicitly work in progress. Its current README marks 
 
 ## Build
 
-The GitHub Actions workflow is manual (`workflow_dispatch`) and builds only `nokia_xg-040g-md-ubi`. The build pins the ImmortalWrt base and both PON feeds, stages the EN7581 patch overlay, then applies the existing NPU dashboard, nft-qos, RTP2HTTPD, PPPoE Relay and ZeroTier customizations.
+This branch is dedicated to **Nokia XG-040G-MD (UBI)**. The `configs/` directory intentionally contains only `nokia_xg-040g-md-ubi.config`; configuration files for other AN7581/AN7583 boards are not part of this branch. The GitHub Actions workflow builds only this device profile. It pins the ImmortalWrt base and both PON feeds, stages the EN7581 patch overlay, then applies the existing NPU dashboard, nft-qos, RTP2HTTPD, PPPoE Relay and ZeroTier customizations.
 
 Run the repository/static checks with:
 

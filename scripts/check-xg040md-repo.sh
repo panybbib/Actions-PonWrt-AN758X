@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+# This branch is dedicated to the Nokia XG-040G-MD UBI profile.
+# Fail fast if unrelated board configs are reintroduced.
+config_entries=(configs/*)
+if [[ "${#config_entries[@]}" -ne 1 || "${config_entries[0]}" != "configs/nokia_xg-040g-md-ubi.config" ]]; then
+  echo "::error::configs/ must contain only configs/nokia_xg-040g-md-ubi.config"
+  printf '  found: %s\\n' "${config_entries[@]}"
+  exit 1
+fi
+
 required_files=(
   ".github/workflows/build-ponwrt.yml" ".github/workflows/verify-xg040md.yml"
   "configs/nokia_xg-040g-md-ubi.config" "diy-part1.sh" "diy-part2.sh" "upstream.lock"
