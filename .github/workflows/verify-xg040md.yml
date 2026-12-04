@@ -43,9 +43,15 @@ jobs:
           set -Eeuo pipefail
           TMP="$RUNNER_TEMP/skyhigh-linux-6.18"
           mkdir -p "$TMP/drivers/mtd/nand/spi"
-          curl -fsSL --retry 3 \
-            https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/mtd/nand/spi/core.c \
-            -o "$TMP/drivers/mtd/nand/spi/core.c"
+          RAW_URL="https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/mtd/nand/spi/core.c"
+          CDN_URL="https://cdn.jsdelivr.net/gh/torvalds/linux@v6.18/drivers/mtd/nand/spi/core.c"
+          if ! curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 "$RAW_URL" \
+            -o "$TMP/drivers/mtd/nand/spi/core.c"; then
+            echo "::warning::raw.githubusercontent.com unavailable; retrying pinned Linux v6.18 source via jsDelivr"
+            curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 "$CDN_URL" \
+              -o "$TMP/drivers/mtd/nand/spi/core.c"
+          fi
+          test -s "$TMP/drivers/mtd/nand/spi/core.c"
           patch --batch --forward --dry-run -p1 -d "$TMP" \
             < "$GITHUB_WORKSPACE/patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
           echo "[OK] SkyHigh workaround applies cleanly to Linux v6.18 SPI-NAND core."
