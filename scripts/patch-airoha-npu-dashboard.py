@@ -439,6 +439,9 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "Reset Drop Baseline": "重置丢包基准",
         "Active packet drops detected": "检测到新增丢包",
         "Historical cumulative drops": "历史累计丢包",
+        "MT7530 Switch Uplink (LAN2/3/4)": "MT7530交换机上联（LAN2/3/4）",
+        "PON WAN (GEM Data Path)": "PON广域网（GEM数据通路）",
+        "LAN1 (EN8811H 2.5G)": "LAN1（EN8811H 2.5G）",
     }.items():
         if 'msgid "' + msgid + '"' not in po_text:
             po_text = po_text.rstrip() + '\n\nmsgid "' + msgid + '"\nmsgstr "' + msgstr + '"\n'
