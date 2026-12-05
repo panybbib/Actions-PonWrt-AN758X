@@ -17,10 +17,19 @@ import re
 
 
 def node_body(text: str, label: str, path: Path) -> str:
-    match = re.search(rf"&{re.escape(label)}\s*\{{([^{{}}]*)\}}", text, re.S)
+    match = re.search(rf"&{re.escape(label)}\\s*\\{{", text)
     if not match:
-        raise SystemExit(f"{path}: missing or unexpected &{label} node")
-    return match.group(1)
+        raise SystemExit(f"{path}: missing &{label} node")
+    start = text.find("{", match.start())
+    depth = 1
+    for pos in range(start + 1, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:pos]
+    raise SystemExit(f"{path}: unterminated &{label} node")
 
 
 def replace_once(path: Path, old: str, new: str) -> None:
