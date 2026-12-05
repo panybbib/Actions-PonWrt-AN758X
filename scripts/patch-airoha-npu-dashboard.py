@@ -471,6 +471,9 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "Reset Drop Baseline": "重置丢包基准",
         "Active packet drops detected": "检测到新增丢包",
         "Historical cumulative drops": "历史累计丢包",
+        "MT7530 Switch Uplink (LAN2/3/4)": "MT7530交换机上联（LAN2/3/4）",
+        "PON WAN (GEM Data Path)": "PON广域网（GEM数据通路）",
+        "LAN1 (EN8811H 2.5G)": "LAN1（EN8811H 2.5G）",
         "Firmware / Clock / Cores / WDT IRQ lines": "固件 / 时钟 / NPU 核心数 / 看门狗中断线",
         "%s | %s | %d cores | %d WDT IRQ lines": "%s | %s | %d 个核心 | %d 条看门狗中断线",
     }.items():
