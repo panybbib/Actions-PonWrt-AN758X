@@ -37,6 +37,7 @@ jobs:
           bash scripts/check-xg040md-repo.sh
           bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config
           python3 -m py_compile scripts/patch-pon-dts.py
+          python3 -m py_compile scripts/patch-xg040md-ubi-upgrade.py
 
 
       - name: Validate pinned PON feeds and ImmortalWrt DTS overlay
