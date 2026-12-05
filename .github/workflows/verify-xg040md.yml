@@ -82,6 +82,28 @@ jobs:
           grep -Fq 'nvmem-cells = <&macaddr_factory_3e (2)>;' "$DTS/an7581-nokia_xg-040g-md-common.dtsi"
           ! grep -Fq 'nvmem-cells = <&macaddr_factory_3e (0)>;' "$DTS/an7581-nokia_xg-040g-md-common.dtsi"
           echo "[OK] PON/GDM1/GDM4 use distinct factory MAC offsets 0/1/2; DTS overlay is idempotent."
+      - name: Validate Nokia MD UBI upgrade guard and kernel options
+        run: |
+          set -Eeuo pipefail
+          source upstream.lock
+          TMP="$RUNNER_TEMP/ubi-upgrade-validation"
+          mkdir -p "$TMP"
+          git init "$TMP/immortalwrt"
+          git -C "$TMP/immortalwrt" remote add origin "$IMMORTALWRT_REPO"
+          git -C "$TMP/immortalwrt" fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
+          git -C "$TMP/immortalwrt" sparse-checkout init --cone
+          git -C "$TMP/immortalwrt" sparse-checkout set target/linux/airoha/an7581
+          git -C "$TMP/immortalwrt" checkout --detach FETCH_HEAD
+          python3 scripts/patch-xg040md-ubi-upgrade.py --source "$TMP/immortalwrt"
+          python3 scripts/patch-xg040md-ubi-upgrade.py --source "$TMP/immortalwrt"
+          PLATFORM="$TMP/immortalwrt/target/linux/airoha/an7581/base-files/lib/upgrade/platform.sh"
+          KCONF="$TMP/immortalwrt/target/linux/airoha/an7581/config-6.18"
+          sh -n "$PLATFORM"
+          grep -Fq 'airoha_require_ubi_layout bosa ri && fit_do_upgrade "$1"' "$PLATFORM"
+          grep -Fq 'CONFIG_MTD_UBI_FASTMAP=y' "$KCONF"
+          grep -Fq 'CONFIG_NVMEM_U_BOOT_ENV=y' "$KCONF"
+          grep -Fq 'CONFIG_NVMEM_LAYOUT_U_BOOT_ENV=y' "$KCONF"
+          echo "[OK] Nokia MD UBI volumes are checked before sysupgrade; Fastmap and U-Boot NVMEM are enabled."
       - name: Check SkyHigh SPI-NAND workaround patch application
         env:
           GH_TOKEN: ${{ github.token }}
