@@ -212,7 +212,7 @@ def main() -> int:
         "MT7530 Port 4 is LAN4": 'label = "lan4";',
     }
     for label, needle in topology_checks.items():
-        source = board_text if label.startswith(("GDM4", "MT7530 Port")) else soc_text
+        source = board_text if label in ("GDM4 exposes LAN1", "GDM4 uses EN8811H", "GDM4 uses 2500BASE-X") or label.startswith("MT7530 Port") else soc_text
         if needle not in source:
             raise SystemExit(f"XG-040G-MD topology check failed: {label}")
     if common_text.count("nvmem-cells = <&macaddr_factory_3e 0>;") != 1:
