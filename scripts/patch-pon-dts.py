@@ -195,6 +195,36 @@ def main() -> int:
         for needle in needles:
             if needle not in text:
                 raise SystemExit(f"{path}: postcondition missing: {needle}")
+    # Validate the board's actual MAC-to-port topology, not just the NVMEM offsets.
+    soc_text = soc.read_text(encoding="utf-8")
+    common_text = common.read_text(encoding="utf-8")
+    board_text = board.read_text(encoding="utf-8")
+    topology_checks = {
+        "GDM1 is MT7530 CPU uplink": "ethernet = <&gdm1>;",
+        "MT7530 CPU port is port 6": "port@6 {",
+        "GDM2 is PON PCS": "pcs-handle = <&pon_pcs>;",
+        "GDM4 is Ethernet PCS": "pcs-handle = <&eth_pcs>;",
+        "GDM4 exposes LAN1": 'openwrt,netdev-name = "lan1";',
+        "GDM4 uses EN8811H": "phy-handle = <&en8811>;",
+        "GDM4 uses 2500BASE-X": 'phy-mode = "2500base-x";',
+        "MT7530 Port 2 is LAN2": 'label = "lan2";',
+        "MT7530 Port 3 is LAN3": 'label = "lan3";',
+        "MT7530 Port 4 is LAN4": 'label = "lan4";',
+    }
+    for label, needle in topology_checks.items():
+        source = board_text if label.startswith(("GDM4", "MT7530 Port")) else soc_text
+        if needle not in source:
+            raise SystemExit(f"XG-040G-MD topology check failed: {label}")
+    if common_text.count("nvmem-cells = <&macaddr_factory_3e 0>;") != 1:
+        raise SystemExit("GDM2/PON must use factory MAC offset 0 exactly once")
+    if common_text.count("nvmem-cells = <&macaddr_factory_3e (1)>;") != 1:
+        raise SystemExit("GDM1/MT7530 CPU uplink must use factory MAC offset 1 exactly once")
+    if board_text.count("nvmem-cells = <&macaddr_factory_3e (2)>;") != 1:
+        raise SystemExit("GDM4/LAN1 must use factory MAC offset 2 exactly once")
+    if "nvmem-cells = <&macaddr_factory_3e (0)>;" in board_text:
+        raise SystemExit("GDM4/LAN1 still duplicates the PON factory MAC offset")
+
+    print("[OK] XG-040G-MD topology verified: GDM1->MT7530 port 6; GDM2->PON; GDM4->EN8811H/LAN1; MT7530 ports 2/3/4->LAN2/3/4.")
     print("[OK] Nokia XG-040G-MD PON DTS overlay applied; official UBI offsets/ECC/memory limits retained.")
     return 0
 
