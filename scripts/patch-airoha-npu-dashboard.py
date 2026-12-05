@@ -37,6 +37,17 @@ def patch(package, mode):
     backend = backend_path.read_text(encoding="utf-8")
     acl_text = acl_path.read_text(encoding="utf-8")
     js = js_path.read_text(encoding="utf-8")
+    # Match the XG-040G-MD DTS: GDM1 is the MT7530 CPU uplink, GDM2 is PON,
+    # and GDM4 is the independent EN8811H 2.5G LAN1 interface.
+    js = once(js, "gdmCard('gdm1', 'GDM1', _('Internal Switch (1G LAN3/4)'), 'P1')",
+              "gdmCard('gdm1', 'GDM1', _('MT7530 Switch Uplink (LAN2/3/4)'), 'P1')",
+              "GDM1 hardware topology label")
+    js = once(js, "gdmCard('gdm2', 'GDM2', _('WAN (USXGMII 10G)'), 'P2')",
+              "gdmCard('gdm2', 'GDM2', _('PON WAN (GEM Data Path)'), 'P2')",
+              "GDM2 PON hardware label")
+    js = once(js, "gdmCard('gdm4', 'GDM4', _('LAN2 (USXGMII 10G)'), 'P9')",
+              "gdmCard('gdm4', 'GDM4', _('LAN1 (EN8811H 2.5G)'), 'P9')",
+              "GDM4 LAN1 hardware label")
     makefile = makefile_path.read_text(encoding="utf-8")
 
     if "XG-040G-MD telemetry and PLL policy" in backend:
