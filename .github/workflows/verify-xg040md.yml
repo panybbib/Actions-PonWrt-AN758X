@@ -36,7 +36,27 @@ jobs:
           set -Eeuo pipefail
           bash scripts/check-xg040md-repo.sh
           bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config
+          python3 -m py_compile scripts/fix-xg040md-mac-allocation.py
 
+      - name: Validate factory MAC allocation against pinned PonWrt DTS
+        run: |
+          set -Eeuo pipefail
+          source upstream.lock
+          TMP="$RUNNER_TEMP/xg040md-mac-validation"
+          git init "$TMP"
+          git -C "$TMP" remote add origin "$PONWRT_REPO"
+          git -C "$TMP" fetch --depth=1 origin "$PONWRT_COMMIT"
+          git -C "$TMP" checkout --detach FETCH_HEAD
+          test "$(git -C "$TMP" rev-parse HEAD)" = "$PONWRT_COMMIT"
+          python3 scripts/fix-xg040md-mac-allocation.py --source "$TMP"
+          python3 scripts/fix-xg040md-mac-allocation.py --source "$TMP"
+          COMMON="$TMP/target/linux/airoha/dts/an758x-nokia_xg-040g-common.dtsi"
+          BOARD="$TMP/target/linux/airoha/dts/an7581-nokia_xg-040g-md-common.dtsi"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e 0>;' "$COMMON"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e 1>;' "$COMMON"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e (2)>;' "$BOARD"
+          ! grep -Fq 'nvmem-cells = <&macaddr_factory_3e (0)>;' "$BOARD"
+          echo "[OK] PON/GDM1/GDM4 use distinct factory MAC offsets 0/1/2; patch is idempotent."
 
       - name: Check SkyHigh SPI-NAND workaround patch application
         run: |
