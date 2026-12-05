@@ -17,10 +17,13 @@ import re
 
 
 def node_body(text: str, label: str, path: Path) -> str:
-    match = re.search(rf"&{re.escape(label)}\s*\{{", text)
-    if not match:
+    marker = f"&{label}"
+    node = text.find(marker)
+    if node < 0:
         raise SystemExit(f"{path}: missing &{label} node")
-    start = text.find("{", match.start())
+    start = text.find("{", node + len(marker))
+    if start < 0:
+        raise SystemExit(f"{path}: missing opening brace for &{label} node")
     depth = 1
     for pos in range(start + 1, len(text)):
         if text[pos] == "{":
