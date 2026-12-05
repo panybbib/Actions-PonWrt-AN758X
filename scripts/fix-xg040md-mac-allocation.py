@@ -41,6 +41,44 @@ def replace_once(path: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def validate_hardware_topology(dts: Path, root: Path) -> None:
+    soc = (dts / "an7581.dtsi").read_text(encoding="utf-8")
+    common = (dts / "an758x-nokia_xg-040g-common.dtsi").read_text(encoding="utf-8")
+    board = (dts / "an7581-nokia_xg-040g-md-common.dtsi").read_text(encoding="utf-8")
+    checks = {
+        "GDM1 is MT7530 CPU uplink": "ethernet = <&gdm1>;",
+        "MT7530 CPU port 6 exists": "port@6 {",
+        "GDM2 PON PCS": "pcs-handle = <&pon_pcs>;",
+        "GDM4 Ethernet PCS": "pcs-handle = <&eth_pcs>;",
+        "GDM4 netdev is LAN1": 'openwrt,netdev-name = "lan1";',
+        "GDM4 uses EN8811H": "phy-handle = <&en8811>;",
+        "GDM4 uses 2500BASE-X": 'phy-mode = "2500base-x";',
+        "MT7530 Port 2 is LAN2": 'label = "lan2";',
+        "MT7530 Port 3 is LAN3": 'label = "lan3";',
+        "MT7530 Port 4 is LAN4": 'label = "lan4";',
+    }
+    for label, needle in checks.items():
+        source = board if label.startswith(("GDM4", "MT7530 Port")) else soc
+        if needle not in source:
+            raise SystemExit(f"XG-040G-MD hardware topology check failed: {label}")
+    if common.count("nvmem-cells = <&macaddr_factory_3e 0>;") != 1:
+        raise SystemExit("GDM2/PON must use factory MAC offset 0 exactly once")
+    if common.count("nvmem-cells = <&macaddr_factory_3e 1>;") != 1:
+        raise SystemExit("GDM1/MT7530 CPU uplink must use factory MAC offset 1 exactly once")
+    if board.count("nvmem-cells = <&macaddr_factory_3e (2)>;") != 1:
+        raise SystemExit("GDM4/LAN1 must use factory MAC offset 2 exactly once")
+
+    # LAN bridge membership must contain only LAN netdevs; pon0 must remain WAN.
+    network = dts.parent / "an7581/base-files/etc/board.d/02_network"
+    if not network.is_file():
+        raise SystemExit(f"missing AN7581 board network script: {network}")
+    network_text = network.read_text(encoding="utf-8")
+    if 'ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "pon0"' not in network_text:
+        raise SystemExit("XG-040G-MD network defaults must bridge lan1-lan4 and keep pon0 as WAN")
+    if 'nokia,xg-040g-md-ubi' not in network_text:
+        raise SystemExit("XG-040G-MD board match is missing from network defaults")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, default=Path("."))
@@ -58,6 +96,7 @@ def main() -> None:
         "nvmem-cells = <&macaddr_factory_3e (2)>;",
     )
     validate_mac_offsets(common, board)
+    validate_hardware_topology(dts, root)
     print("[OK] XG-040G-MD MAC allocation: pon0=base+0, GDM1=base+1, lan1=base+2; br-lan inherits LAN-side MAC.")
 
 
