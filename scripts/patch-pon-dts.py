@@ -127,6 +127,14 @@ def main() -> int:
         "nvmem-cells = <&macaddr_factory_3e (1)>;",
         "GDM1 LAN MAC address slot",
     )
+    # GDM4 is the physical LAN1 MAC. Keep it distinct from PON GDM2 (offset 0)
+    # and the LAN switch CPU/uplink GDM1 (offset 1).
+    patch_once(
+        board,
+        "nvmem-cells = <&macaddr_factory_3e (0)>;",
+        "nvmem-cells = <&macaddr_factory_3e (2)>;",
+        "GDM4 LAN1 MAC address slot",
+    )
     append_block(
         common,
         "&xpon_mac {",
@@ -175,9 +183,10 @@ def main() -> int:
             "pon-calibration = &pon_calibration_storage;",
             "pon0-registration", "pon0-los", "pon0-online",
             "pon_tx_disable_gpio", "en7572: optical-front-end@50",
+            "nvmem-cells = <&macaddr_factory_3e (2)>;",
             "tx-disable-gpios = <&en7581_pinctrl 38 GPIO_ACTIVE_HIGH>;",
         ),
-        common: ("&xpon_mac {", "data-path = <&gdm2>;", "airoha,pon-data-path;", "nvmem-cells = <&macaddr_factory_3e (1)>;"),
+        common: ("&xpon_mac {", "data-path = <&gdm2>;", "airoha,pon-data-path;", "nvmem-cells = <&macaddr_factory_3e 0>;", "nvmem-cells = <&macaddr_factory_3e (1)>;"),
         ubi: ("pon_calibration: calibration@2", "pon_serial: pon-serial@1a",
               'volname = "bosa";', 'volname = "ri";'),
     }
