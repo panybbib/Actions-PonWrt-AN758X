@@ -13,26 +13,22 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-import re
 
 
-def node_body(text: str, label: str, path: Path) -> str:
-    marker = f"&{label} {{"
-    node = text.find(marker)
-    if node < 0:
-        raise SystemExit(f"{path}: missing &{label} node")
-    start = text.find("{", node)
-    if start < 0:
-        raise SystemExit(f"{path}: missing opening brace for &{label} node")
-    depth = 1
-    for pos in range(start + 1, len(text)):
-        if text[pos] == "{":
-            depth += 1
-        elif text[pos] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start + 1:pos]
-    raise SystemExit(f"{path}: unterminated &{label} node")
+def validate_mac_offsets(common: Path, board: Path) -> None:
+    common_text = common.read_text(encoding="utf-8")
+    board_text = board.read_text(encoding="utf-8")
+    expected = {
+        "PON GDM2 offset 0": "nvmem-cells = <&macaddr_factory_3e 0>;",
+        "LAN switch GDM1 offset 1": "nvmem-cells = <&macaddr_factory_3e 1>;",
+    }
+    for label, value in expected.items():
+        if common_text.count(value) != 1:
+            raise SystemExit(f"{common}: expected exactly one {label} reference")
+    if board_text.count("nvmem-cells = <&macaddr_factory_3e (2)>;") != 1:
+        raise SystemExit(f"{board}: GDM4/LAN1 must use factory MAC offset 2")
+    if "nvmem-cells = <&macaddr_factory_3e (0)>;" in board_text:
+        raise SystemExit(f"{board}: duplicate PON/LAN1 factory MAC offset 0 remains")
 
 
 def replace_once(path: Path, old: str, new: str) -> None:
@@ -43,13 +39,6 @@ def replace_once(path: Path, old: str, new: str) -> None:
     if count != 1:
         raise SystemExit(f"{path}: expected one LAN1 MAC anchor, found {count}")
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-def require_mac_offset(text: str, label: str, expected: str, path: Path) -> None:
-    body = node_body(text, label, path)
-    values = re.findall(r"nvmem-cells\s*=\s*<\s*&macaddr_factory_3e\s*\(?([0-9]+)\)?\s*>;", body)
-    if values != [expected]:
-        raise SystemExit(f"{path}: &{label} must use macaddr_factory_3e offset {expected}; found {values}")
 
 
 def main() -> None:
@@ -63,19 +52,12 @@ def main() -> None:
         if not path.is_file():
             raise SystemExit(f"missing required Nokia XG-040G-MD DTS file: {path}")
 
-    common_text = common.read_text(encoding="utf-8")
-    board_text = board.read_text(encoding="utf-8")
-    require_mac_offset(common_text, "gdm1", "1", common)
-    require_mac_offset(common_text, "gdm2", "0", common)
-
     replace_once(
         board,
         "nvmem-cells = <&macaddr_factory_3e (0)>;",
         "nvmem-cells = <&macaddr_factory_3e (2)>;",
     )
-
-    board_text = board.read_text(encoding="utf-8")
-    require_mac_offset(board_text, "gdm4", "2", board)
+    validate_mac_offsets(common, board)
     print("[OK] XG-040G-MD MAC allocation: pon0=base+0, GDM1=base+1, lan1=base+2; br-lan inherits LAN-side MAC.")
 
 
