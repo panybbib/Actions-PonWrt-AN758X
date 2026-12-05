@@ -19,6 +19,29 @@ jobs:
           bash -n diy-part1.sh diy-part2.sh
           bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
+      - name: Validate Dashboard temperature Chinese translations
+        run: |
+          set -Eeuo pipefail
+          TMP="$RUNNER_TEMP/luci-dashboard-i18n"
+          git clone --depth=1 --filter=blob:none --no-checkout https://github.com/openwrt/luci.git "$TMP"
+          git -C "$TMP" sparse-checkout init --cone
+          git -C "$TMP" sparse-checkout set modules/luci-mod-dashboard/po/zh_Hans
+          git -C "$TMP" checkout --quiet
+          PO="$TMP/modules/luci-mod-dashboard/po/zh_Hans/dashboard.po"
+          python3 -m py_compile scripts/patch-luci-dashboard-temperature-zh.py
+          python3 scripts/patch-luci-dashboard-temperature-zh.py "$PO"
+          python3 scripts/patch-luci-dashboard-temperature-zh.py "$PO"
+          if command -v msgfmt >/dev/null 2>&1; then msgfmt --check --check-format -o /dev/null "$PO"; fi
+          grep -Fq 'msgid "Temperature history"' "$PO"
+          grep -Fq 'msgstr "温度历史"' "$PO"
+          grep -Fq 'msgid "Temperatures"' "$PO"
+          grep -Fq 'msgstr "温度"' "$PO"
+          grep -Fq 'msgid "Component"' "$PO"
+          grep -Fq 'msgstr "部件"' "$PO"
+          grep -Fq 'msgid "Sensor"' "$PO"
+          grep -Fq 'msgstr "传感器"' "$PO"
+          grep -Fq 'msgstr "部分温度传感器暂不可用"' "$PO"
+          echo "[OK] Dashboard temperature translations are complete and idempotent."
       - name: YAML syntax
         run: |
           set -Eeuo pipefail
