@@ -77,8 +77,11 @@ jobs:
           grep -Fq 'linux,usable-memory-range' "$DTS/an758x-nokia_xg-040g-common.dtsi"
           grep -Fq 'pon_calibration: calibration@2' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
           grep -Fq 'pon_serial: pon-serial@1a' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
-          grep -Fq 'macaddr_factory_3e (1)' "$DTS/an758x-nokia_xg-040g-common.dtsi"
-          echo "[OK] Both PON feeds and the idempotent Nokia PON DTS overlay validated."
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e 0>;' "$DTS/an758x-nokia_xg-040g-common.dtsi"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e (1)>;' "$DTS/an758x-nokia_xg-040g-common.dtsi"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e (2)>;' "$DTS/an7581-nokia_xg-040g-md-common.dtsi"
+          ! grep -Fq 'nvmem-cells = <&macaddr_factory_3e (0)>;' "$DTS/an7581-nokia_xg-040g-md-common.dtsi"
+          echo "[OK] PON/GDM1/GDM4 use distinct factory MAC offsets 0/1/2; DTS overlay is idempotent."
       - name: Check SkyHigh SPI-NAND workaround patch application
         env:
           GH_TOKEN: ${{ github.token }}
