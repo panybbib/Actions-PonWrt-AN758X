@@ -42,11 +42,11 @@ def main() -> None:
     if not PO.is_file():
         raise SystemExit(f"Dashboard Chinese translation file not found: {PO}")
     text = PO.read_text(encoding="utf-8")
-    blocks = re.split(r"(?<=\\n)\\n(?=(?:#|msgid ))", text)
+    blocks = re.split(r"(\\n[ \\t]*\\n)", text)
     changed = []
     seen = set()
 
-    for index, block in enumerate(blocks):
+    for index in range(0, len(blocks), 2):\n        block = blocks[index]
         match = re.search(r'^msgid "((?:\\\\.|[^"\\\\])*)"$', block, re.M)
         if not match:
             continue
