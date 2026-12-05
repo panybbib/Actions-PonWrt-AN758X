@@ -76,7 +76,7 @@ def patch_platform(path: Path) -> None:
     if text.count("airoha_require_ubi_layout bosa ri && fit_do_upgrade \"$1\"") != 1:
         raise SystemExit(f"{path}: Nokia MD UBI guard missing or duplicated")
     # Other UBI profiles retain their upstream FIT upgrade path.
-    if "gemtek,w1700k-ubi|\\n\t\tquantum,q1000k-ubi)" not in text:
+    if "gemtek,w1700k-ubi|" not in text or "quantum,q1000k-ubi)" not in text:
         raise SystemExit(f"{path}: non-Nokia UBI upgrade path was unexpectedly changed")
     path.write_text(text, encoding="utf-8")
 
