@@ -15,6 +15,8 @@ bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
 
 # Avoid treating iptables-nft compatibility rules as legacy iptables rules in LuCI.
 python3 "$GITHUB_WORKSPACE/scripts/patch-luci-nftables-legacy-detection.py" --source "$PWD"
+# Complete Simplified Chinese strings in the Dashboard temperature tab and history chart.
+python3 "$GITHUB_WORKSPACE/scripts/patch-luci-dashboard-temperature-zh.py" "$PWD/feeds/luci/modules/luci-mod-dashboard/po/zh_Hans/dashboard.po"
 bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
 
 # NET_AIROHA_FLOW_STATS enables optional PPE flow counters; it is not the
