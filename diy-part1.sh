@@ -102,6 +102,10 @@ grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" |
 # Preserve the official DTS baseline and add only the Nokia PON hardware wiring / NVMEM cells.
 python3 "$GITHUB_WORKSPACE/scripts/patch-pon-dts.py" --source "$PWD"
 
+# The official ImmortalWrt AN7581 board script omits the Nokia MD PON WAN mapping.
+# Keep the four copper ports as LAN and expose pon0 as the netifd WAN device.
+python3 "$GITHUB_WORKSPACE/scripts/patch-xg040md-network.py" --source "$PWD"
+
 # Add the reviewed AN7581 PPE fixes from the pinned PON/PPE reference tree.
 # Keep them in the device overlay and copy into the pinned Linux 6.18 series
 # after the source checkout; patch numbering makes them follow native L2B 930.
