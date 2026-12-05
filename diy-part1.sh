@@ -106,6 +106,11 @@ python3 "$GITHUB_WORKSPACE/scripts/patch-pon-dts.py" --source "$PWD"
 # Keep the four copper ports as LAN and expose pon0 as the netifd WAN device.
 python3 "$GITHUB_WORKSPACE/scripts/patch-xg040md-network.py" --source "$PWD"
 
+# Guard Nokia MD UBI upgrades against incomplete boot-chain / optical NVMEM layouts.
+# Also enable UBI Fastmap and the U-Boot environment NVMEM provider used by the
+# redundant ubootenv/ubootenv2 volumes in the board DTS.
+python3 "$GITHUB_WORKSPACE/scripts/patch-xg040md-ubi-upgrade.py" --source "$PWD"
+
 # Add the reviewed AN7581 PPE fixes from the pinned PON/PPE reference tree.
 # Keep them in the device overlay and copy into the pinned Linux 6.18 series
 # after the source checkout; patch numbering makes them follow native L2B 930.
