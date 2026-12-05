@@ -17,7 +17,7 @@ import re
 
 
 def node_body(text: str, label: str, path: Path) -> str:
-    match = re.search(rf"&{re.escape(label)}\\s*\\{{", text)
+    match = re.search(rf"&{re.escape(label)}\s*\{{", text)
     if not match:
         raise SystemExit(f"{path}: missing &{label} node")
     start = text.find("{", match.start())
