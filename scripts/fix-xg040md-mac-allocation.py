@@ -17,11 +17,11 @@ import re
 
 
 def node_body(text: str, label: str, path: Path) -> str:
-    marker = f"&{label}"
+    marker = f"&{label} {{"
     node = text.find(marker)
     if node < 0:
         raise SystemExit(f"{path}: missing &{label} node")
-    start = text.find("{", node + len(marker))
+    start = text.find("{", node)
     if start < 0:
         raise SystemExit(f"{path}: missing opening brace for &{label} node")
     depth = 1
