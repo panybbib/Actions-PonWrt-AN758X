@@ -36,7 +36,7 @@ def patch_stop_forward_dnsmasq(path: Path) -> None:
         print("[AdGuardHome] stop_forward_dnsmasq(): already patched")
         return
 
-    pattern = re.compile(r"(?ms)^stop_forward_dnsmasq\\(\\)\\n\\{\\n.*?^\\}\\n")
+    pattern = re.compile(r"(?ms)^stop_forward_dnsmasq\(\)\n\{\n.*?^\}\n")
     matches = list(pattern.finditer(data))
     if len(matches) != 1:
         raise SystemExit(
