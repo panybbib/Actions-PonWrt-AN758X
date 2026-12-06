@@ -26,4 +26,8 @@ grep -Fq 'dhcpv6_ia_update_pd_pool' "$PATCH_TARGET" || die "odhcpd PD pool updat
 grep -Fq 'pd_source' "$PATCH_TARGET" || die "odhcpd PD source option missing"
 grep -Fq 'IFACE_ATTR_PREFIX' "$PATCH_TARGET" || die "netifd delegated-prefix parser missing"
 grep -Fq 'c->pd_source' "$PATCH_TARGET" || die "netifd PD-source event subscription guard missing"
+grep -Fq 'Apply delegated prefixes after odhcpd_reload() has rebuilt interfaces.' "$PATCH_TARGET" \
+  || die "PD pool refresh hook is missing from the ubus dump callback"
+grep -Fq 'update_pd_pool(iface, prefixes);' "$PATCH_TARGET" \
+  || die "ubus dump callback does not update the delegated-prefix pool"
 echo "[OK] Staged the pinned odhcpd DHCPv6-PD pool patch."
