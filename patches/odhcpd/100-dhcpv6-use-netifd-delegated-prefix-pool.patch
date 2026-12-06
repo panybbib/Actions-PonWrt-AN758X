@@ -280,9 +280,10 @@ diff --git a/src/ubus.c b/src/ubus.c
 +#include "dhcpv6-ia.h"
  #include "dhcpv4.h"
  #include "statefiles.h"
-@@ -288,5 +289,120 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
+@@ -293,5 +294,120 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
  	[IFACE_ATTR_ADDRESS] = { .name = "ipv6-address", .type = BLOBMSG_TYPE_ARRAY },
  };
+ 
  
 +enum {
 +	PD_PREFIX_ATTR_ADDRESS,
@@ -399,9 +400,45 @@ diff --git a/src/ubus.c b/src/ubus.c
 +	free(pool);
 +}
 +
- 
- static void handle_dump(_o_unused struct ubus_request *req, _o_unused int type, struct blob_attr *msg)
-@@ -326,21 +442,31 @@ static int handle_update(_o_unused struct ubus_context *ctx, _o_unused struct ubus_object *obj,
++
++static void handle_dump(_o_unused struct ubus_request *req, _o_unused int type, struct blob_attr *msg)
++@@ -297,12 +413,34 @@ static void handle_dump(_o_unused struct ubus_request *req, _o_unused int type, struct blob_attr *msg)
++{
++	struct blob_attr *tb[DUMP_ATTR_MAX];
++	struct interface *iface;
++	blobmsg_parse(dump_attrs, DUMP_ATTR_MAX, tb, blob_data(msg), blob_len(msg));
++
++	if (!tb[DUMP_ATTR_INTERFACE])
++		return;
++
++	free(dump);
++	dump = blob_memdup(tb[DUMP_ATTR_INTERFACE]);
++	odhcpd_reload();
++
++	/* Apply delegated prefixes after odhcpd_reload() has rebuilt interfaces. */
++	avl_for_each_element(&interfaces, iface, avl) {
++		struct blob_attr *prefixes = NULL;
++		if (iface->pd_source) {
++			struct blob_attr *entry;
++			unsigned entry_rem;
++			blobmsg_for_each_attr(entry, dump, entry_rem) {
++				struct blob_attr *tb[IFACE_ATTR_MAX];
++				blobmsg_parse(iface_attrs, IFACE_ATTR_MAX, tb,
++					      blobmsg_data(entry), blobmsg_data_len(entry));
++				if (tb[IFACE_ATTR_INTERFACE] &&
++				    !strcmp(iface->pd_source,
++					    blobmsg_get_string(tb[IFACE_ATTR_INTERFACE]))) {
++					if (tb[IFACE_ATTR_UP] && blobmsg_get_bool(tb[IFACE_ATTR_UP]))
++						prefixes = tb[IFACE_ATTR_PREFIX];
++					break;
++				}
++			}
++		}
++		update_pd_pool(iface, prefixes);
++	}
++}
++
+@@ -326,21 +464,31 @@ static int handle_update(_o_unused struct ubus_context *ctx, _o_unused struct ubus_object *obj,
  		struct blob_attr *msg)
  {
  	struct blob_attr *tb[IFACE_ATTR_MAX];
@@ -436,38 +473,3 @@ diff --git a/src/ubus.c b/src/ubus.c
  
  	return 0;
 }
-
-@@ -352,6 +478,7 @@ void ubus_apply_network(void)
- {
- 	struct blob_attr *a;
- 	unsigned rem;
-+	struct interface *iface;
- 
- 	if (!dump)
- 		return;
-@@ -390,3 +517,25 @@ void ubus_apply_network(void)
- 					blobmsg_data_len(tb[IFACE_ATTR_DATA]), interface, false);
- 	}
-+
-+	/* Apply netifd delegated prefixes after all DHCP interfaces are configured. */
-+	avl_for_each_element(&interfaces, iface, avl) {
-+		struct blob_attr *prefixes = NULL;
-+		if (iface->pd_source) {
-+			struct blob_attr *entry;
-+			unsigned entry_rem;
-+			blobmsg_for_each_attr(entry, dump, entry_rem) {
-+				struct blob_attr *tb[IFACE_ATTR_MAX];
-+				blobmsg_parse(iface_attrs, IFACE_ATTR_MAX, tb,
-+					      blobmsg_data(entry), blobmsg_data_len(entry));
-+				if (tb[IFACE_ATTR_INTERFACE] &&
-+				    !strcmp(iface->pd_source,
-+					    blobmsg_get_string(tb[IFACE_ATTR_INTERFACE]))) {
-+					if (tb[IFACE_ATTR_UP] && blobmsg_get_bool(tb[IFACE_ATTR_UP]))
-+						prefixes = tb[IFACE_ATTR_PREFIX];
-+					break;
-+				}
-+			}
-+		}
-+		update_pd_pool(iface, prefixes);
-+	}
- }
