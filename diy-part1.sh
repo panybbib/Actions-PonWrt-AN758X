@@ -133,6 +133,9 @@ for entry in "${PKG_LIST[@]}"; do
   fi
 done
 
+# Correct SoC core topology reported by the Airoha SoC Status page.
+python3 "$GITHUB_WORKSPACE/scripts/patch-luci-app-airoha-npu.py" "$PWD"
+
 endgroup
 
 # 特殊处理：passwall 仓库里嵌套了 luci-app-passwall2，需要剔除
