@@ -11,7 +11,7 @@ diff --git a/src/odhcpd.h b/src/odhcpd.h
  
  	// RA runtime data
  	struct odhcpd_event router_event;
-@@ -476,6 +479,7 @@ struct interface {
+@@ -476,5 +479,6 @@ struct interface {
  	char *upstream;
  	size_t upstream_len;
 +	char *pd_source;
@@ -21,7 +21,7 @@ diff --git a/src/odhcpd.h b/src/odhcpd.h
 diff --git a/src/dhcpv6-ia.h b/src/dhcpv6-ia.h
 --- a/src/dhcpv6-ia.h
 +++ b/src/dhcpv6-ia.h
-@@ -19,6 +19,9 @@
+@@ -19,5 +19,8 @@
  #define _DHCPV6_IA_H_
  
 +void dhcpv6_ia_update_pd_pool(struct interface *iface,
@@ -33,7 +33,7 @@ diff --git a/src/dhcpv6-ia.h b/src/dhcpv6-ia.h
 diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
 --- a/src/dhcpv6-ia.c
 +++ b/src/dhcpv6-ia.c
-@@ -48,6 +48,18 @@ static struct uloop_timeout valid_until_timeout = {.cb = valid_until_cb};
+@@ -48,5 +48,20 @@ static struct uloop_timeout valid_until_timeout = {.cb = valid_until_cb};
  static uint32_t serial = 0;
  
 +/*
@@ -54,7 +54,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  static struct dhcpv6_lease *
  dhcpv6_alloc_lease(size_t extra_len)
  {
-@@ -312,8 +312,8 @@ static void apply_lease(struct dhcpv6_lease *a, bool add)
+@@ -312,7 +327,7 @@ static void apply_lease(struct dhcpv6_lease *a, bool add)
  {
  	struct interface *iface = a->iface;
 -	struct odhcpd_ipaddr *addrs = iface->addr6;
@@ -64,7 +64,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  
  	__apply_lease(a, addrs, addrlen, add);
  }
-@@ -322,9 +323,10 @@ static void set_border_assignment_size(struct interface *iface, struct dhcpv6_lease *b)
+@@ -322,9 +337,10 @@ static void set_border_assignment_size(struct interface *iface, struct dhcpv6_lease *b)
  {
  	time_t now = odhcpd_time();
  	int minprefix = -1;
@@ -77,7 +77,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  
  		if (ADDR_MATCH_PIO_FILTER(addr, iface))
  			continue;
-@@ -345,7 +347,7 @@ static bool assign_pd(struct interface *iface, struct dhcpv6_lease *assign)
+@@ -345,7 +361,7 @@ static bool assign_pd(struct interface *iface, struct dhcpv6_lease *assign)
  {
  	struct dhcpv6_lease *c;
  
@@ -86,7 +86,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  		return false;
  
  	/* Try honoring the hint first.
-@@ -481,6 +482,9 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
+@@ -481,6 +497,10 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
  	struct list_head reassign = LIST_HEAD_INIT(reassign);
  	time_t now = odhcpd_time();
  
@@ -97,7 +97,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  	list_for_each_entry(c, &iface->ia_assignments, head) {
  		if ((c->flags & OAF_DHCPV6_PD) && !(iface->ra_flags & ND_RA_FLAG_MANAGED)
  		    && (c->bound))
-@@ -523,6 +527,101 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
+@@ -523,6 +543,101 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
  	iface->update_statefile = true;
  }
  
@@ -199,13 +199,13 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  static void reconf_timeout_cb(struct uloop_timeout *event)
  {
  	struct dhcpv6_lease *a = container_of(event, struct dhcpv6_lease, fr_timer);
-@@ -653,8 +719,8 @@ static size_t build_ia(uint8_t *buf, size_t buflen, uint16_t status,
+@@ -653,3 +768,3 @@ static size_t build_ia(uint8_t *buf, size_t buflen, uint16_t status,
 -		struct odhcpd_ipaddr *addrs = iface->addr6;
 -		size_t addrlen = iface->addr6_len;
 +		struct odhcpd_ipaddr *addrs = (a->flags & OAF_DHCPV6_PD) ? pd_addrs(iface) : iface->addr6;
 +		size_t addrlen = (a->flags & OAF_DHCPV6_PD) ? pd_addr_len(iface) : iface->addr6_len;
  		size_t m = get_preferred_addr(addrs, addrlen);
-@@ -780,8 +846,8 @@ static size_t build_ia(uint8_t *buf, size_t buflen, uint16_t status,
+@@ -780,5 +895,5 @@ static size_t build_ia(uint8_t *buf, size_t buflen, uint16_t status,
 -				struct odhcpd_ipaddr *addrs = iface->addr6;
 -				size_t addrlen = iface->addr6_len;
 +				struct odhcpd_ipaddr *addrs = (ia->type == htons(DHCPV6_OPT_IA_PD)) ? pd_addrs(iface) : iface->addr6;
@@ -213,14 +213,14 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  
  				for (size_t i = 0; i < addrlen; ++i) {
  					struct in6_addr addr;
-@@ -945,8 +1011,8 @@ static bool dhcpv6_ia_on_link(const struct dhcpv6_ia_hdr *ia, struct dhcpv6_lease *a,
+@@ -945,4 +1060,4 @@ static bool dhcpv6_ia_on_link(const struct dhcpv6_ia_hdr *ia, struct dhcpv6_lease *a,
  {
 -	struct odhcpd_ipaddr *addrs = iface->addr6;
 -	size_t addrlen = iface->addr6_len;
 +	struct odhcpd_ipaddr *addrs = (ia->type == htons(DHCPV6_OPT_IA_PD)) ? pd_addrs(iface) : iface->addr6;
 +	size_t addrlen = (ia->type == htons(DHCPV6_OPT_IA_PD)) ? pd_addr_len(iface) : iface->addr6_len;
  	time_t now = odhcpd_time();
-@@ -1270,7 +1336,7 @@ static ssize_t dhcpv6_ia_handle_IAs(uint8_t *buf, size_t buflen, struct interface *iface,
+@@ -1270,3 +1385,3 @@ static ssize_t dhcpv6_ia_handle_IAs(uint8_t *buf, size_t buflen, struct interface *iface,
 -			if (!assigned || iface->addr6_len == 0) {
 +			if (!assigned || (is_pd ? pd_addr_len(iface) : iface->addr6_len) == 0) {
  				/* Set error status */
@@ -228,28 +228,28 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
 diff --git a/src/config.c b/src/config.c
 --- a/src/config.c
 +++ b/src/config.c
-@@ -98,6 +98,7 @@ enum {
+@@ -98,3 +98,4 @@ enum {
  	IFACE_ATTR_MASTER,
  	IFACE_ATTR_UPSTREAM,
 +	IFACE_ATTR_PD_SOURCE,
  	IFACE_ATTR_RA,
-@@ -153,6 +154,7 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
+@@ -153,3 +154,4 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
  	[IFACE_ATTR_MASTER] = { .name = "master", .type = BLOBMSG_TYPE_BOOL },
  	[IFACE_ATTR_UPSTREAM] = { .name = "upstream", .type = BLOBMSG_TYPE_ARRAY },
 +	[IFACE_ATTR_PD_SOURCE] = { .name = "pd_source", .type = BLOBMSG_TYPE_STRING },
  	[IFACE_ATTR_RA] = { .name = "ra", .type = BLOBMSG_TYPE_STRING },
-@@ -344,6 +345,7 @@ static void clean_interface(struct interface *iface)
+@@ -344,2 +346,3 @@ static void clean_interface(struct interface *iface)
  	free(iface->upstream);
 +	free(iface->pd_source);
  	free(iface->dhcpv4_routers);
-@@ -369,6 +371,7 @@ static void close_interface(struct interface *iface)
+@@ -369,5 +372,6 @@ static void close_interface(struct interface *iface)
  	clean_interface(iface);
  	free(iface->oaddrs4);
  	free(iface->addr6);
 +	free(iface->pd_pool);
  	free(iface->ifname);
  	free(iface);
-@@ -1240,6 +1244,15 @@ int config_parse_interface(void *data, size_t len, const char *name, bool overwrite)
+@@ -1240,6 +1244,14 @@ int config_parse_interface(void *data, size_t len, const char *name, bool overwrite)
  		}
  	}
  
@@ -267,13 +267,13 @@ diff --git a/src/config.c b/src/config.c
 diff --git a/src/ubus.c b/src/ubus.c
 --- a/src/ubus.c
 +++ b/src/ubus.c
-@@ -12,6 +12,7 @@
+@@ -12,4 +12,5 @@
  #include "odhcpd.h"
  #include "dhcpv6.h"
 +#include "dhcpv6-ia.h"
  #include "dhcpv4.h"
  #include "statefiles.h"
-@@ -288,6 +289,14 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
+@@ -288,5 +289,120 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
  	[IFACE_ATTR_ADDRESS] = { .name = "ipv6-address", .type = BLOBMSG_TYPE_ARRAY },
  };
  
@@ -394,7 +394,7 @@ diff --git a/src/ubus.c b/src/ubus.c
 +
  
  static void handle_dump(_o_unused struct ubus_request *req, _o_unused int type, struct blob_attr *msg)
-@@ -352,6 +352,7 @@ void ubus_apply_network(void)
+@@ -352,6 +468,7 @@ void ubus_apply_network(void)
  {
  	struct blob_attr *a;
  	unsigned rem;
@@ -402,7 +402,7 @@ diff --git a/src/ubus.c b/src/ubus.c
  
  	if (!dump)
  		return;
-@@ -390,6 +391,27 @@ void ubus_apply_network(void)
+@@ -390,3 +507,24 @@ void ubus_apply_network(void)
  					blobmsg_data_len(tb[IFACE_ATTR_DATA]), interface, false);
  	}
 +
