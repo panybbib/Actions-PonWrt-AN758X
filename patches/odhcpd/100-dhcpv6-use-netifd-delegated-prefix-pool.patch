@@ -97,7 +97,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  	list_for_each_entry(c, &iface->ia_assignments, head) {
  		if ((c->flags & OAF_DHCPV6_PD) && !(iface->ra_flags & ND_RA_FLAG_MANAGED)
  		    && (c->bound))
-@@ -523,6 +527,95 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
+@@ -523,6 +527,101 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
  	iface->update_statefile = true;
  }
  
@@ -116,6 +116,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
 +	struct dhcpv6_lease *c, *d, *border;
 +	struct list_head reassign = LIST_HEAD_INIT(reassign);
 +	bool same = addrlen == iface->pd_pool_len;
++	bool same_state = true;
 +	time_t now = odhcpd_time();
 +
 +	if (addrlen) {
@@ -131,10 +132,15 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
 +		if (new_pool[i].prefix_len != iface->pd_pool[i].prefix_len ||
 +		    !IN6_ARE_ADDR_EQUAL(&new_pool[i].addr.in6, &iface->pd_pool[i].addr.in6))
 +			same = false;
++		if ((new_pool[i].preferred_lt > (uint32_t)now) !=
++		    (iface->pd_pool[i].preferred_lt > (uint32_t)now) ||
++		    (new_pool[i].valid_lt > (uint32_t)now) !=
++		    (iface->pd_pool[i].valid_lt > (uint32_t)now))
++			same_state = false;
 +	}
 +
-+	/* Lifetimes may refresh while the delegated prefix itself stays stable. */
-+	if (same) {
++	/* Avoid route churn for lifetime refreshes that do not change eligibility. */
++	if (same && same_state) {
 +		free(iface->pd_pool);
 +		iface->pd_pool = new_pool;
 +		iface->pd_pool_len = addrlen;
@@ -376,6 +382,7 @@ diff --git a/src/ubus.c b/src/ubus.c
 +				warn("Refusing PD pool on %s: LAN prefix is subnet-id %u, not reserved subnet-id 0",
 +				     iface->name, subnet_id);
 +				free(pool);
++				dhcpv6_ia_update_pd_pool(iface, NULL, 0);
 +				return;
 +			}
 +		}
