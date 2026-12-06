@@ -54,4 +54,27 @@ new_js = "_('%s | %s | %s cores').format(st.npu_version||_('N/A'), st.npu_clock?
 if js_source.count(old_js) != 1:
     raise SystemExit("ERROR: expected NPU core display expression was not found exactly once")
 js_target.write_text(js_source.replace(old_js, new_js, 1), encoding="utf-8")
+po_target = root / "package/custom/luci-app-airoha-npu/po/zh_Hans/luci-app-airoha-npu.po"
+if not po_target.is_file():
+    raise SystemExit(f"ERROR: missing Airoha NPU Simplified Chinese catalog: {po_target}")
+po_text = po_target.read_text(encoding="utf-8")
+po_text, label_count = __import__("re").subn(
+    r'(?m)^msgid "Firmware / Clock / Cores"\\nmsgstr ".*"print("Patched luci-app-airoha-npu: driver-reported NPU cores/firmware; missing values show N/A.")
+,
+    'msgid "Firmware / Clock / NPU Cores (driver-reported)"\\nmsgstr "固件 / 时钟 / NPU 核心数（驱动报告）"',
+    po_text,
+    count=1
+)
+if label_count != 1:
+    raise SystemExit("ERROR: expected original NPU metric label translation was not found")
+po_text, value_count = __import__("re").subn(
+    r'(?m)^msgid "%s \\| %s \\| %d cores"\\nmsgstr ".*"print("Patched luci-app-airoha-npu: driver-reported NPU cores/firmware; missing values show N/A.")
+,
+    'msgid "%s | %s | %s cores"\\nmsgstr "%s | %s | %s 个核心"',
+    po_text,
+    count=1
+)
+if value_count != 1:
+    raise SystemExit("ERROR: expected original NPU core value translation was not found")
+po_target.write_text(po_text, encoding="utf-8")
 print("Patched luci-app-airoha-npu: driver-reported NPU cores/firmware; missing values show N/A.")
