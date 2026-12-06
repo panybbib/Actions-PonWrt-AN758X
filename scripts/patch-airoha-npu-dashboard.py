@@ -120,6 +120,39 @@ def patch(package, mode):
         1
     )
 
+    backend = once(
+        backend,
+        '\\tlocal npu_clock=0\\n',
+        '\\t# Read NPU core count and firmware from the bound driver sysfs attributes.\\n'
+        '\\tlocal npu_driver_fw_version="${npu_ver:-Unknown}"\\n'
+        '\\tlocal npu_hw_cores=0\\n'
+        '\\tif [ -n "$npu_device" ]; then\\n'
+        '\\t\\tlocal npu_sysfs="$npu_driver_path/$npu_device"\\n'
+        '\\t\\tif [ -r "$npu_sysfs/fw_version" ]; then\\n'
+        '\\t\\t\\tnpu_driver_fw_version=$(cat "$npu_sysfs/fw_version" 2>/dev/null || echo "${npu_ver:-Unknown}")\\n'
+        '\\t\\t\\t[ -n "$npu_driver_fw_version" ] || npu_driver_fw_version="${npu_ver:-Unknown}"\\n'
+        '\\t\\tfi\\n'
+        '\\t\\tif [ -r "$npu_sysfs/num_cores" ]; then\\n'
+        '\\t\\t\\tnpu_hw_cores=$(as_uint "$(cat "$npu_sysfs/num_cores" 2>/dev/null || true)")\\n'
+        '\\t\\tfi\\n'
+        '\\tfi\\n'
+        '\\tlocal npu_clock=0\\n',
+        "NPU driver sysfs core-count and firmware reader"
+    )
+
+    backend = once(
+        backend,
+        """printf '{"npu_version":"%s","npu_loaded":%s,"npu_device":"%s","npu_clock":%d,"npu_wdt_irq_lines":%d,"offload_bound":%d""",
+        """printf '{"npu_version":"%s","npu_driver_fw_version":"%s","npu_hw_cores":%d,"npu_loaded":%s,"npu_device":"%s","npu_clock":%d,"npu_wdt_irq_lines":%d,"offload_bound":%d""",
+        "NPU sysfs identity JSON fields"
+    )
+    backend = once(
+        backend,
+        """\\t\\t"$(json_escape "${npu_ver:-Unknown}")" "$npu_loaded" "$(json_escape "${npu_device:-}")" "$(as_uint "${npu_clock:-0}")" "$npu_wdt_irq_lines" "$offload_bound" """,
+        """\\t\\t"$(json_escape "${npu_ver:-Unknown}")" "$(json_escape "${npu_driver_fw_version:-Unknown}")" "$npu_hw_cores" "$npu_loaded" "$(json_escape "${npu_device:-}")" "$(as_uint "${npu_clock:-0}")" "$npu_wdt_irq_lines" "$offload_bound" """,
+        "NPU sysfs identity JSON arguments"
+    )
+
     # Upstream v1.3.0 already removed direct /dev/mem file permissions from
     # the ACL. Keep the root-owned ubus methods but reject a regression here.
     acl = json.loads(acl_text)
@@ -161,10 +194,10 @@ def patch(package, mode):
     # displayed maximum to the mode-specific policy ceiling so future
     # upstream config/env changes cannot expose a larger UI range.
     js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || " + ("1500" if mode == "experimental" else "1400") + ", " + ("1500" if mode == "experimental" else "1400") + ");", "frontend PLL maximum")
-    js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / WDT IRQ lines')", "frontend NPU metric label")
+    js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / NPU Cores / WDT IRQ lines')", "frontend NPU metric label")
     js = once(js, "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)",
-                 "_('%s | %s | %d WDT IRQ lines').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_wdt_irq_lines||0)",
-                 "frontend NPU metric value")
+                 "_('%s | %s | %s cores | %d WDT IRQ lines').format((st.npu_driver_fw_version && st.npu_driver_fw_version !== 'Unknown') ? st.npu_driver_fw_version : (st.npu_version||_('N/A')), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_hw_cores > 0 ? String(st.npu_hw_cores) : _('N/A'), st.npu_wdt_irq_lines||0)",
+                 "frontend NPU core and WDT IRQ metrics")
 
     # Keep the upstream gettext key; the Chinese msgstr is supplied by the zh_Hans catalog.
 
@@ -442,6 +475,8 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "MT7530 Switch Uplink (LAN2/3/4)": "MT7530交换机上联（LAN2/3/4）",
         "PON WAN (GEM Data Path)": "PON广域网（GEM数据通路）",
         "LAN1 (EN8811H 2.5G)": "LAN1（EN8811H 2.5G）",
+        "Firmware / Clock / NPU Cores / WDT IRQ lines": "固件 / 时钟 / NPU 核心数 / 看门狗中断线",
+        "%s | %s | %s cores | %d WDT IRQ lines": "%s | %s | %s 个核心 | %d 条看门狗中断线",
     }.items():
         if 'msgid "' + msgid + '"' not in po_text:
             po_text = po_text.rstrip() + '\n\nmsgid "' + msgid + '"\nmsgstr "' + msgstr + '"\n'
