@@ -445,7 +445,7 @@ diff --git a/src/ubus.c b/src/ubus.c
  
  	if (!dump)
  		return;
-@@ -390,3 +517,24 @@ void ubus_apply_network(void)
+@@ -390,3 +517,25 @@ void ubus_apply_network(void)
  					blobmsg_data_len(tb[IFACE_ATTR_DATA]), interface, false);
  	}
 +
@@ -462,7 +462,8 @@ diff --git a/src/ubus.c b/src/ubus.c
 +				if (tb[IFACE_ATTR_INTERFACE] &&
 +				    !strcmp(iface->pd_source,
 +					    blobmsg_get_string(tb[IFACE_ATTR_INTERFACE]))) {
-+					prefixes = tb[IFACE_ATTR_PREFIX];
++					if (tb[IFACE_ATTR_UP] && blobmsg_get_bool(tb[IFACE_ATTR_UP]))
++						prefixes = tb[IFACE_ATTR_PREFIX];
 +					break;
 +				}
 +			}
