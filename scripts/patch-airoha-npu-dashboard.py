@@ -446,8 +446,6 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         if 'msgid "' + msgid + '"' not in po_text:
             po_text = po_text.rstrip() + '\n\nmsgid "' + msgid + '"\nmsgstr "' + msgstr + '"\n'
 
-    if po_target_path.exists():
-        die("airoha-npu.po already exists; review duplicate translation catalogs")
     po_source_path.replace(po_target_path)
     po_target_path.write_text(po_text, encoding="utf-8")
 
