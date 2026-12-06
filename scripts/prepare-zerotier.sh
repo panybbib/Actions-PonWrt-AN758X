@@ -36,6 +36,10 @@ grep -Fxq 'PKG_VERSION:=1.2.4' "$LUCI_DIR/Makefile" || die "Unexpected upstream 
 grep -Fq 'LUCI_DEPENDS:=+zerotier' "$LUCI_DIR/Makefile" || die "LuCI package must depend on the zerotier daemon"
 grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' "$LUCI_DIR/Makefile" || die "LuCI package is not using the active LuCI feed"
 
+# PonWrt is not identified as ImmortalWrt by the upstream feature detector.
+# Advertise the per-network enabled option because this branch's init script implements it.
+python3 "$GITHUB_WORKSPACE/scripts/patch-luci-app-zerotier.py" "$LUCI_DIR"
+
 # Keep the existing OpenWrt package recipe and its toolchain integration, but
 # pin the daemon source version/hash. The 1.14.2 source is BSL 1.1 licensed.
 readonly ZT_MAKEFILE="$PWD/feeds/packages/net/zerotier/Makefile"
