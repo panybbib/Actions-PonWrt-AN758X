@@ -21,6 +21,7 @@ The source is an exact logical interface name from \`ubus call network.interface
 ## Design
 
 - \`ubus.c\` consumes the existing netifd dump and its top-level \`ipv6-prefix\` array. No shell polling, new ubus connection, or netlink route monitor is added.
+- The PD pool is refreshed from the netifd dump callback after \`odhcpd_reload()\` has rebuilt the serving interfaces. This keeps the \`update_pd_pool()\` call reachable in both the \`ipv6only\` and full package variants.
 - \`config.c\` parses the optional \`pd_source\` option. The runtime PD pool is kept outside the config region cleared by \`clean_interface()\`, and is freed when an interface is destroyed.
 - \`dhcpv6-ia.c\` separates IA_PD's prefix source from IA_NA's on-link address list. Allocation, response construction, on-link validation, and route installation all use the selected PD pool.
 - Prefix updates remove routes using the old pool before replacing it, then retain or reassign leases against the new pool. A missing/expired upstream prefix removes stale delegated routes and bindings.
