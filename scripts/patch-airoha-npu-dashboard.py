@@ -438,7 +438,7 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "Reset Drop Baseline": "重置丢包基准",
         "Active packet drops detected": "检测到新增丢包",
         "Historical cumulative drops": "历史累计丢包",
-        "Firmware / Clock / NPU Cores / WDT IRQ lines": "固件 / 时钟 / NPU核心数 / 看门狗中断线",
+        "Firmware / Clock / NPU Cores (driver-reported) / WDT IRQ lines": "固件 / 时钟 / NPU核心数（驱动报告）/ 看门狗中断线",
         "%s | %s | %s cores | %d WDT IRQ lines": "%s | %s | %s 个核心 | %d 条看门狗中断线",
     }.items():
         if 'msgid "' + msgid + '"' not in po_text:
