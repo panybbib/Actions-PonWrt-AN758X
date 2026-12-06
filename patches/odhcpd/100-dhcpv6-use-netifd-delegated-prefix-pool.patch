@@ -394,7 +394,43 @@ diff --git a/src/ubus.c b/src/ubus.c
 +
  
  static void handle_dump(_o_unused struct ubus_request *req, _o_unused int type, struct blob_attr *msg)
-@@ -352,6 +468,7 @@ void ubus_apply_network(void)
+@@ -326,21 +442,31 @@ static int handle_update(_o_unused struct ubus_context *ctx, _o_unused struct ubus_object *obj,
+ 		struct blob_attr *msg)
+ {
+ 	struct blob_attr *tb[IFACE_ATTR_MAX];
+ 	struct interface *c;
+ 	bool update = true;
++	bool pd_source = false;
+ 
+ 	blobmsg_parse(iface_attrs, IFACE_ATTR_MAX, tb, blob_data(msg), blob_len(msg));
+ 	const char *interface = (tb[IFACE_ATTR_INTERFACE]) ?
+ 			blobmsg_get_string(tb[IFACE_ATTR_INTERFACE]) : "";
+ 
++	/* A PD-source interface may be ignored by odhcpd as a service interface,
++	 * but its delegated-prefix changes must still refresh the DHCP server. */
+ 	avl_for_each_element(&interfaces, c, avl) {
+-		if (!strcmp(interface, c->name) && c->ignore) {
+-			update = false;
++		if (c->pd_source && !strcmp(interface, c->pd_source)) {
++			pd_source = true;
+ 			break;
+ 		}
+ 	}
+ 
++	if (!pd_source)
++		avl_for_each_element(&interfaces, c, avl)
++			if (!strcmp(interface, c->name) && c->ignore) {
++				update = false;
++				break;
++			}
++
+ 	if (update)
+ 		update_netifd(false);
+ 
+ 	return 0;
+}
+
+@@ -352,6 +478,7 @@ void ubus_apply_network(void)
  {
  	struct blob_attr *a;
  	unsigned rem;
@@ -402,7 +438,7 @@ diff --git a/src/ubus.c b/src/ubus.c
  
  	if (!dump)
  		return;
-@@ -390,3 +507,24 @@ void ubus_apply_network(void)
+@@ -390,3 +517,24 @@ void ubus_apply_network(void)
  					blobmsg_data_len(tb[IFACE_ATTR_DATA]), interface, false);
  	}
 +
