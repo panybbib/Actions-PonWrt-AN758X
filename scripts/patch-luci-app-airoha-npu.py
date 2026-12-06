@@ -44,6 +44,11 @@ js_target = root / "package/custom/luci-app-airoha-npu/htdocs/luci-static/resour
 if not js_target.is_file():
     raise SystemExit(f"ERROR: missing Airoha NPU status view: {js_target}")
 js_source = js_target.read_text(encoding="utf-8")
+old_label = "_('Firmware / Clock / Cores')"
+new_label = "_('Firmware / Clock / NPU Cores (driver-reported)')"
+if js_source.count(old_label) != 1:
+    raise SystemExit("ERROR: expected NPU metric label was not found exactly once")
+js_source = js_source.replace(old_label, new_label, 1)
 old_js = "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)"
 new_js = "_('%s | %s | %s cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores > 0 ? String(st.npu_cores) : _('N/A'))"
 if js_source.count(old_js) != 1:
