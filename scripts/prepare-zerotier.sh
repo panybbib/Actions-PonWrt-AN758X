@@ -46,6 +46,12 @@ grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' "$LUCI_DIR/Makefile" || die "LuC
 # Advertise the per-network enabled option because this branch's init script implements it.
 python3 "$GITHUB_WORKSPACE/scripts/patch-luci-app-zerotier.py" "$LUCI_DIR"
 
+# Preserve the ZeroTier identity/config directory across restarts and ensure
+# all nftables include files exist even when optional firewall features are off.
+python3 "$GITHUB_WORKSPACE/scripts/patch-zerotier-runtime.py" \
+  "$PWD/feeds/packages/net/zerotier/files/etc/init.d/zerotier" \
+  "$PWD/feeds/packages/net/zerotier/files/usr/bin/zerotier-fw4"
+
 # Keep the active ImmortalWrt packages-feed recipe and toolchain integration,
 # pinning the daemon source version/hash and the 1.16.x MPL-2.0 license.
 readonly ZT_MAKEFILE="$PWD/feeds/packages/net/zerotier/Makefile"
