@@ -9,6 +9,9 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from ImmortalWrt source root"
 
+# Pin the generated APK distfeeds.list to the six supported Vsean feeds.
+python3 "$GITHUB_WORKSPACE/scripts/patch-distfeeds-list.py" --source "$PWD"
+
 # Patch only the pinned odhcpd revision used by this ImmortalWrt baseline.
 bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
 
