@@ -1,0 +1,422 @@
+diff --git a/src/odhcpd.h b/src/odhcpd.h
+--- a/src/odhcpd.h
++++ b/src/odhcpd.h
+@@ -350,6 +350,9 @@ struct interface {
+ 	// IPv6 runtime data
+ 	struct odhcpd_ipaddr *addr6;
+ 	size_t addr6_len;
++	/* DHCPv6-PD pool copied from the configured netifd upstream. */
++	struct odhcpd_ipaddr *pd_pool;
++	size_t pd_pool_len;
+ 
+ 	// RA runtime data
+ 	struct odhcpd_event router_event;
+@@ -476,6 +479,7 @@ struct interface {
+ 	char *upstream;
+ 	size_t upstream_len;
++	char *pd_source;
+ 
+ 	// NTP
+ 	struct in_addr *dhcpv4_ntp;
+diff --git a/src/dhcpv6-ia.h b/src/dhcpv6-ia.h
+--- a/src/dhcpv6-ia.h
++++ b/src/dhcpv6-ia.h
+@@ -19,6 +19,9 @@
+ #define _DHCPV6_IA_H_
+ 
++void dhcpv6_ia_update_pd_pool(struct interface *iface,
++			      const struct odhcpd_ipaddr *addrs, size_t addrlen);
++
+ #define ADDR_ENTRY_VALID_IA_ADDR(iface, i, m, addrs) \
+ 	((iface)->dhcpv6_assignall || \
+ 	 (i) == (m) || \
+diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
+--- a/src/dhcpv6-ia.c
++++ b/src/dhcpv6-ia.c
+@@ -48,6 +48,18 @@ static struct uloop_timeout valid_until_timeout = {.cb = valid_until_cb};
+ static uint32_t serial = 0;
+ 
++/*
++ * Keep IA_NA tied to addresses on the serving interface. IA_PD can instead
++ * use a delegated prefix pool supplied by netifd when pd_source is configured.
++ * A NULL pd_source preserves the upstream odhcpd allocation behaviour.
++ */
++static struct odhcpd_ipaddr *pd_addrs(struct interface *iface)
++{
++	return iface->pd_source ? iface->pd_pool : iface->addr6;
++}
++
++static size_t pd_addr_len(struct interface *iface)
++{
++	return iface->pd_source ? iface->pd_pool_len : iface->addr6_len;
++}
++
+ static struct dhcpv6_lease *
+ dhcpv6_alloc_lease(size_t extra_len)
+ {
+@@ -290,8 +302,8 @@ static void apply_lease(struct dhcpv6_lease *a, bool add)
+ {
+ 	struct interface *iface = a->iface;
+-	struct odhcpd_ipaddr *addrs = iface->addr6;
+-	ssize_t addrlen = (ssize_t)iface->addr6_len;
++	struct odhcpd_ipaddr *addrs = pd_addrs(iface);
++	ssize_t addrlen = (ssize_t)pd_addr_len(iface);
+ 
+ 	__apply_lease(a, addrs, addrlen, add);
+ }
+@@ -302,9 +314,10 @@ static void set_border_assignment_size(struct interface *iface, struct dhcpv6_lease *b)
+ {
+ 	time_t now = odhcpd_time();
+ 	int minprefix = -1;
++	struct odhcpd_ipaddr *addrs = pd_addrs(iface);
+ 
+-	for (size_t i = 0; i < iface->addr6_len; ++i) {
+-		struct odhcpd_ipaddr *addr = &iface->addr6[i];
++	for (size_t i = 0; i < pd_addr_len(iface); ++i) {
++		struct odhcpd_ipaddr *addr = &addrs[i];
+ 
+ 		if (ADDR_MATCH_PIO_FILTER(addr, iface))
+ 			continue;
+@@ -326,7 +339,7 @@ static bool assign_pd(struct interface *iface, struct dhcpv6_lease *assign)
+ {
+ 	struct dhcpv6_lease *c;
+ 
+-	if (iface->addr6_len < 1)
++	if (pd_addr_len(iface) < 1)
+ 		return false;
+ 
+ 	/* Try honoring the hint first.
+@@ -420,6 +433,9 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
+ 	struct list_head reassign = LIST_HEAD_INIT(reassign);
+ 	time_t now = odhcpd_time();
+ 
++	/* A configured PD source is independent of addresses on the LAN device. */
++	if (iface->pd_source)
++		return;
++
+ 	list_for_each_entry(c, &iface->ia_assignments, head) {
+ 		if ((c->flags & OAF_DHCPV6_PD) && !(iface->ra_flags & ND_RA_FLAG_MANAGED)
+ 		    && (c->bound))
+@@ -461,6 +477,80 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
+ 	iface->update_statefile = true;
+ }
+ 
++/*
++ * Replace the delegated-prefix pool without exposing it as an address on the
++ * serving interface. Routes for bound leases are removed using the old pool
++ * before it is freed, then retained/reassigned leases are installed against
++ * the new pool. The first /64 slot (subnet-id zero) remains reserved for the
++ * router's own LAN prefix, matching the existing allocator's start-at-one
++ * policy.
++ */
++void dhcpv6_ia_update_pd_pool(struct interface *iface,
++			      const struct odhcpd_ipaddr *addrs, size_t addrlen)
++{
++	struct odhcpd_ipaddr *new_pool = NULL;
++	struct dhcpv6_lease *c, *d, *border;
++	struct list_head reassign = LIST_HEAD_INIT(reassign);
++	bool same = addrlen == iface->pd_pool_len;
++	time_t now = odhcpd_time();
++
++	if (addrlen) {
++		new_pool = malloc(addrlen * sizeof(*new_pool));
++		if (!new_pool) {
++			warn("Failed to allocate DHCPv6-PD pool on %s", iface->name);
++			return;
++		}
++		memcpy(new_pool, addrs, addrlen * sizeof(*new_pool));
++	}
++
++	for (size_t i = 0; same && i < addrlen; ++i) {
++		if (new_pool[i].prefix_len != iface->pd_pool[i].prefix_len ||
++		    !IN6_ARE_ADDR_EQUAL(&new_pool[i].addr.in6, &iface->pd_pool[i].addr.in6))
++			same = false;
++	}
++
++	/* Lifetimes may refresh while the delegated prefix itself stays stable. */
++	if (same) {
++		free(iface->pd_pool);
++		iface->pd_pool = new_pool;
++		iface->pd_pool_len = addrlen;
++		return;
++	}
++
++	list_for_each_entry(c, &iface->ia_assignments, head) {
++		if ((c->flags & OAF_DHCPV6_PD) && c->bound)
++			__apply_lease(c, iface->pd_pool, iface->pd_pool_len, false);
++	}
++
++	free(iface->pd_pool);
++	iface->pd_pool = new_pool;
++	iface->pd_pool_len = addrlen;
++
++	if (list_empty(&iface->ia_assignments))
++		return;
++
++	border = list_last_entry(&iface->ia_assignments, struct dhcpv6_lease, head);
++	set_border_assignment_size(iface, border);
++
++	list_for_each_entry_safe(c, d, &iface->ia_assignments, head) {
++		if (c == border || c->duid_len == 0 || !(c->flags & OAF_DHCPV6_PD) ||
++		    (!INFINITE_VALID(c->valid_until) && c->valid_until < now))
++			continue;
++
++		if (c->assigned_subnet_id >= border->assigned_subnet_id)
++			list_move(&c->head, &reassign);
++		else if (c->bound)
++			apply_lease(c, true);
++
++		if (c->accept_fr_nonce && c->fr_cnt == 0) {
++			struct dhcpv6_lease *a;
++
++			start_reconf(c);
++			list_for_each_entry(a, &iface->ia_assignments, head)
++				if (a != c && a->duid_len == c->duid_len &&
++				    !memcmp(a->duid, c->duid, a->duid_len))
++					a->fr_cnt = INT_MAX;
++		}
++	}
++
++	while (!list_empty(&reassign)) {
++		c = list_first_entry(&reassign, struct dhcpv6_lease, head);
++		list_del_init(&c->head);
++		if (!assign_pd(iface, c)) {
++			/* Old routes were removed above; do not remove from the new pool. */
++			c->bound = false;
++			dhcpv6_free_lease(c);
++		}
++	}
++
++	iface->update_statefile = true;
++}
++
+ static void reconf_timeout_cb(struct uloop_timeout *event)
+ {
+ 	struct dhcpv6_lease *a = container_of(event, struct dhcpv6_lease, fr_timer);
+@@ -610,8 +690,8 @@ static size_t build_ia(uint8_t *buf, size_t buflen, uint16_t status,
+-		struct odhcpd_ipaddr *addrs = iface->addr6;
+-		size_t addrlen = iface->addr6_len;
++		struct odhcpd_ipaddr *addrs = (a->flags & OAF_DHCPV6_PD) ? pd_addrs(iface) : iface->addr6;
++		size_t addrlen = (a->flags & OAF_DHCPV6_PD) ? pd_addr_len(iface) : iface->addr6_len;
+ 		size_t m = get_preferred_addr(addrs, addrlen);
+@@ -760,8 +840,8 @@ static size_t build_ia(uint8_t *buf, size_t buflen, uint16_t status,
+-				struct odhcpd_ipaddr *addrs = iface->addr6;
+-				size_t addrlen = iface->addr6_len;
++				struct odhcpd_ipaddr *addrs = (ia->type == htons(DHCPV6_OPT_IA_PD)) ? pd_addrs(iface) : iface->addr6;
++				size_t addrlen = (ia->type == htons(DHCPV6_OPT_IA_PD)) ? pd_addr_len(iface) : iface->addr6_len;
+ 
+ 				for (size_t i = 0; i < addrlen; ++i) {
+ 					struct in6_addr addr;
+@@ -925,8 +1005,8 @@ static bool dhcpv6_ia_on_link(const struct dhcpv6_ia_hdr *ia, struct dhcpv6_lease *a,
+ {
+-	struct odhcpd_ipaddr *addrs = iface->addr6;
+-	size_t addrlen = iface->addr6_len;
++	struct odhcpd_ipaddr *addrs = (ia->type == htons(DHCPV6_OPT_IA_PD)) ? pd_addrs(iface) : iface->addr6;
++	size_t addrlen = (ia->type == htons(DHCPV6_OPT_IA_PD)) ? pd_addr_len(iface) : iface->addr6_len;
+ 	time_t now = odhcpd_time();
+@@ -1197,7 +1277,7 @@ static ssize_t dhcpv6_ia_handle_IAs(uint8_t *buf, size_t buflen, struct interface *iface,
+-			if (!assigned || iface->addr6_len == 0) {
++			if (!assigned || (is_pd ? pd_addr_len(iface) : iface->addr6_len) == 0) {
+ 				/* Set error status */
+ 				status = is_pd ? DHCPV6_STATUS_NOPREFIXAVAIL : DHCPV6_STATUS_NOADDRSAVAIL;
+diff --git a/src/config.c b/src/config.c
+--- a/src/config.c
++++ b/src/config.c
+@@ -85,6 +85,7 @@ enum {
+ 	IFACE_ATTR_MASTER,
+ 	IFACE_ATTR_UPSTREAM,
++	IFACE_ATTR_PD_SOURCE,
+ 	IFACE_ATTR_RA,
+@@ -133,6 +134,7 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
+ 	[IFACE_ATTR_MASTER] = { .name = "master", .type = BLOBMSG_TYPE_BOOL },
+ 	[IFACE_ATTR_UPSTREAM] = { .name = "upstream", .type = BLOBMSG_TYPE_ARRAY },
++	[IFACE_ATTR_PD_SOURCE] = { .name = "pd_source", .type = BLOBMSG_TYPE_STRING },
+ 	[IFACE_ATTR_RA] = { .name = "ra", .type = BLOBMSG_TYPE_STRING },
+@@ -340,6 +342,7 @@ static void clean_interface(struct interface *iface)
+ 	free(iface->upstream);
++	free(iface->pd_source);
+ 	free(iface->dhcpv4_routers);
+@@ -362,6 +365,7 @@ static void close_interface(struct interface *iface)
+ 	clean_interface(iface);
+ 	free(iface->oaddrs4);
+ 	free(iface->addr6);
++	free(iface->pd_pool);
+ 	free(iface->ifname);
+ 	free(iface);
+@@ -1260,6 +1264,15 @@ int config_parse_interface(void *data, size_t len, const char *name, bool overwrite)
+ 		}
+ 	}
+ 
++	if (overwrite && (c = tb[IFACE_ATTR_PD_SOURCE])) {
++		char *source = strdup(blobmsg_get_string(c));
++		if (!source)
++			goto err;
++		free(iface->pd_source);
++		iface->pd_source = source;
++	}
++
+ 	if ((c = tb[IFACE_ATTR_RA])) {
+ 		if ((mode = parse_mode(blobmsg_get_string(c))) >= 0) {
+ 			iface->ra = mode;
+diff --git a/src/ubus.c b/src/ubus.c
+--- a/src/ubus.c
++++ b/src/ubus.c
+@@ -12,6 +12,7 @@
+ #include "odhcpd.h"
+ #include "dhcpv6.h"
++#include "dhcpv6-ia.h"
+ #include "dhcpv4.h"
+ #include "statefiles.h"
+@@ -309,6 +310,14 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
+ 	[IFACE_ATTR_ADDRESS] = { .name = "ipv6-address", .type = BLOBMSG_TYPE_ARRAY },
+ };
+ 
++enum {
++	PD_PREFIX_ATTR_ADDRESS,
++	PD_PREFIX_ATTR_MASK,
++	PD_PREFIX_ATTR_PREFERRED,
++	PD_PREFIX_ATTR_VALID,
++	PD_PREFIX_ATTR_MAX
++};
++
++static const struct blobmsg_policy pd_prefix_attrs[PD_PREFIX_ATTR_MAX] = {
++	[PD_PREFIX_ATTR_ADDRESS] = { .name = "address", .type = BLOBMSG_TYPE_STRING },
++	[PD_PREFIX_ATTR_MASK] = { .name = "mask", .type = BLOBMSG_TYPE_INT32 },
++	[PD_PREFIX_ATTR_PREFERRED] = { .name = "preferred", .type = BLOBMSG_TYPE_INT32 },
++	[PD_PREFIX_ATTR_VALID] = { .name = "valid", .type = BLOBMSG_TYPE_INT32 },
++};
++
++static uint32_t pd_expiry(uint32_t lifetime, time_t now)
++{
++	if (lifetime == UINT32_MAX)
++		return UINT32_MAX;
++	if (lifetime > UINT32_MAX - (uint32_t)now)
++		return UINT32_MAX;
++	return (uint32_t)now + lifetime;
++}
++
++static void update_pd_pool(struct interface *iface, struct blob_attr *prefixes)
++{
++	struct odhcpd_ipaddr *pool = NULL, *tmp;
++	struct blob_attr *entry;
++	unsigned rem;
++	size_t count = 0;
++	time_t now = odhcpd_time();
++
++	if (iface->pd_source && prefixes &&
++	    blobmsg_type(prefixes) == BLOBMSG_TYPE_ARRAY &&
++	    blobmsg_check_attr(prefixes, false)) {
++		blobmsg_for_each_attr(entry, prefixes, rem) {
++			struct blob_attr *tb[PD_PREFIX_ATTR_MAX];
++			struct in6_addr addr;
++			uint32_t mask, preferred, valid;
++
++			if (blobmsg_type(entry) != BLOBMSG_TYPE_TABLE ||
++			    !blobmsg_check_attr(entry, false))
++				continue;
++
++			blobmsg_parse(pd_prefix_attrs, PD_PREFIX_ATTR_MAX, tb,
++				      blobmsg_data(entry), blobmsg_data_len(entry));
++			if (!tb[PD_PREFIX_ATTR_ADDRESS] || !tb[PD_PREFIX_ATTR_MASK] ||
++			    !tb[PD_PREFIX_ATTR_VALID])
++				continue;
++
++			mask = blobmsg_get_u32(tb[PD_PREFIX_ATTR_MASK]);
++			valid = blobmsg_get_u32(tb[PD_PREFIX_ATTR_VALID]);
++			preferred = tb[PD_PREFIX_ATTR_PREFERRED] ?
++				blobmsg_get_u32(tb[PD_PREFIX_ATTR_PREFERRED]) : 0;
++
++			/* The allocator uses a 32-bit subnet-id and delegates /64s. */
++			if (mask <= 32 || mask >= 64 || !valid)
++				continue;
++
++			if (inet_pton(AF_INET6, blobmsg_get_string(tb[PD_PREFIX_ATTR_ADDRESS]),
++				      &addr) != 1 ||
++			    IN6_IS_ADDR_UNSPECIFIED(&addr) || IN6_IS_ADDR_MULTICAST(&addr) ||
++			    IN6_IS_ADDR_LINKLOCAL(&addr) || IN6_IS_ADDR_ULA(&addr))
++				continue;
++
++			/* netifd reports network prefixes; normalize any host bits defensively. */
++			for (uint32_t bit = mask; bit < 128; ++bit)
++				addr.s6_addr[bit / 8] &= ~(1U << (7 - bit % 8));
++
++			tmp = realloc(pool, (count + 1) * sizeof(*pool));
++			if (!tmp) {
++				free(pool);
++				warn("Failed to build DHCPv6-PD pool for %s", iface->name);
++				return;
++			}
++			pool = tmp;
++			memset(&pool[count], 0, sizeof(pool[count]));
++			pool[count].addr.in6 = addr;
++			pool[count].prefix_len = mask;
++			pool[count].preferred_lt = pd_expiry(preferred, now);
++			pool[count].valid_lt = pd_expiry(valid, now);
++			count++;
++		}
++	}
++
++	/*
++	 * The current allocator reserves subnet-id zero for the router's own
++	 * LAN /64. Refuse a pool if the LAN uses another /64 inside that pool;
++	 * silently delegating that slot would overlap the router's LAN.
++	 */
++	for (size_t i = 0; i < count; ++i) {
++		for (size_t j = 0; j < iface->addr6_len; ++j) {
++			uint32_t slots, subnet_id;
++			if (iface->addr6[j].prefix_len != 64 ||
++			    odhcpd_bmemcmp(&iface->addr6[j].addr.in6, &pool[i].addr.in6,
++					   pool[i].prefix_len))
++				continue;
++
++			slots = 1U << (64 - pool[i].prefix_len);
++			subnet_id = ntohl(iface->addr6[j].addr.in6.s6_addr32[1] ^
++					  pool[i].addr.in6.s6_addr32[1]) & (slots - 1);
++			if (subnet_id != 0) {
++				warn("Refusing PD pool on %s: LAN prefix is subnet-id %u, not reserved subnet-id 0",
++				     iface->name, subnet_id);
++				free(pool);
++				return;
++			}
++		}
++	}
++
++	dhcpv6_ia_update_pd_pool(iface, pool, count);
++	free(pool);
++}
++
+ 
+ static void handle_dump(_o_unused struct ubus_request *req, _o_unused int type, struct blob_attr *msg)
+@@ -378,6 +487,7 @@ void ubus_apply_network(void)
+ {
+ 	struct blob_attr *a;
+ 	unsigned rem;
++	struct interface *iface;
+ 
+ 	if (!dump)
+ 		return;
+@@ -408,6 +518,27 @@ void ubus_apply_network(void)
+ 					blobmsg_data_len(tb[IFACE_ATTR_DATA]), interface, false);
+ 	}
++
++	/* Apply netifd delegated prefixes after all DHCP interfaces are configured. */
++	avl_for_each_element(&interfaces, iface, avl) {
++		struct blob_attr *prefixes = NULL;
++		if (iface->pd_source) {
++			struct blob_attr *entry;
++			unsigned entry_rem;
++			blobmsg_for_each_attr(entry, dump, entry_rem) {
++				struct blob_attr *tb[IFACE_ATTR_MAX];
++				blobmsg_parse(iface_attrs, IFACE_ATTR_MAX, tb,
++					      blobmsg_data(entry), blobmsg_data_len(entry));
++				if (tb[IFACE_ATTR_INTERFACE] &&
++				    !strcmp(iface->pd_source,
++					    blobmsg_get_string(tb[IFACE_ATTR_INTERFACE]))) {
++					prefixes = tb[IFACE_ATTR_PREFIX];
++					break;
++				}
++			}
++		}
++		update_pd_pool(iface, prefixes);
++	}
+ }
