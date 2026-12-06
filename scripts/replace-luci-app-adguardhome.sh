@@ -7,6 +7,7 @@ readonly SOURCE_REPO="https://github.com/kenzok8/openwrt-packages.git"
 readonly SOURCE_COMMIT="14ce7c68f8576329f9fa41ea9288a0f03bfdbf45"
 readonly PACKAGE_NAME="luci-app-adguardhome"
 readonly ROOT_DIR="$PWD"
+readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly SOURCE_DIR="$ROOT_DIR/tmp/kenzok8-openwrt-packages-adguardhome"
 readonly SOURCE_PACKAGE="$SOURCE_DIR/$PACKAGE_NAME"
 readonly FEED_PACKAGE="$ROOT_DIR/feeds/luci/applications/$PACKAGE_NAME"
@@ -45,6 +46,9 @@ grep -q 'include $(TOPDIR)/feeds/luci/luci.mk' "$SOURCE_PACKAGE/Makefile" \
 # package/feeds/luci is recreated below so no older package copy remains active.
 rm -rf "$FEED_PACKAGE"
 cp -a "$SOURCE_PACKAGE" "$FEED_PACKAGE"
+
+# Fix stale dnsmasq upstream entries before the package is indexed for compilation.
+python3 "$SCRIPT_DIR/patch-luci-app-adguardhome.py" "$FEED_PACKAGE/root/etc/init.d/AdGuardHome"
 rm -rf "$FEED_LINK"
 ln -s "../../../feeds/luci/applications/$PACKAGE_NAME" "$FEED_LINK"
 
