@@ -97,7 +97,7 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
  	list_for_each_entry(c, &iface->ia_assignments, head) {
  		if ((c->flags & OAF_DHCPV6_PD) && !(iface->ra_flags & ND_RA_FLAG_MANAGED)
  		    && (c->bound))
-@@ -523,3 +527,77 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
+@@ -523,6 +527,95 @@ static void handle_addrlist_change(struct netevent_handler_info *info)
  	iface->update_statefile = true;
  }
  
