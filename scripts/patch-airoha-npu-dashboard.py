@@ -99,21 +99,21 @@ def patch(package):
 
     backend = once(
         backend,
-        '\\tlocal npu_clock=0\\n',
-        '\\t# Read NPU core count and firmware from the bound driver's sysfs attributes.\\n'
-        '\\tlocal npu_driver_fw_version="${npu_ver:-Unknown}"\\n'
-        '\\tlocal npu_hw_cores=0\\n'
-        '\\tif [ -n "$npu_device" ]; then\\n'
-        '\\t\\tlocal npu_sysfs="$npu_driver_path/$npu_device"\\n'
-        '\\t\\tif [ -r "$npu_sysfs/fw_version" ]; then\\n'
-        '\\t\\t\\tnpu_driver_fw_version=$(cat "$npu_sysfs/fw_version" 2>/dev/null || echo "${npu_ver:-Unknown}")\\n'
-        '\\t\\t\\t[ -n "$npu_driver_fw_version" ] || npu_driver_fw_version="${npu_ver:-Unknown}"\\n'
-        '\\t\\tfi\\n'
-        '\\t\\tif [ -r "$npu_sysfs/num_cores" ]; then\\n'
-        '\\t\\t\\tnpu_hw_cores=$(as_uint "$(cat "$npu_sysfs/num_cores" 2>/dev/null || true)")\\n'
-        '\\t\\tfi\\n'
-        '\\tfi\\n'
-        '\\tlocal npu_clock=0\\n',
+        '\tlocal npu_clock=0\n',
+        '\t# Read NPU core count and firmware from the bound driver's sysfs attributes.\n'
+        '\tlocal npu_driver_fw_version="${npu_ver:-Unknown}"\n'
+        '\tlocal npu_hw_cores=0\n'
+        '\tif [ -n "$npu_device" ]; then\n'
+        '\t\tlocal npu_sysfs="$npu_driver_path/$npu_device"\n'
+        '\t\tif [ -r "$npu_sysfs/fw_version" ]; then\n'
+        '\t\t\tnpu_driver_fw_version=$(cat "$npu_sysfs/fw_version" 2>/dev/null || echo "${npu_ver:-Unknown}")\n'
+        '\t\t\t[ -n "$npu_driver_fw_version" ] || npu_driver_fw_version="${npu_ver:-Unknown}"\n'
+        '\t\tfi\n'
+        '\t\tif [ -r "$npu_sysfs/num_cores" ]; then\n'
+        '\t\t\tnpu_hw_cores=$(as_uint "$(cat "$npu_sysfs/num_cores" 2>/dev/null || true)")\n'
+        '\t\tfi\n'
+        '\tfi\n'
+        '\tlocal npu_clock=0\n',
         "NPU driver sysfs core-count and firmware reader"
     )
 
@@ -125,8 +125,8 @@ def patch(package):
     )
     backend = once(
         backend,
-        """\\t\\t"$(json_escape "${npu_ver:-Unknown}")" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "$npu_wdt_irq_lines" "$offload_bound" """,
-        """\\t\\t"$(json_escape "${npu_ver:-Unknown}")" "$(json_escape "${npu_driver_fw_version:-Unknown}")" "$npu_hw_cores" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "$npu_wdt_irq_lines" "$offload_bound" """,
+        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "$npu_wdt_irq_lines" "$offload_bound" """,
+        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$(json_escape "${npu_driver_fw_version:-Unknown}")" "$npu_hw_cores" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "$npu_wdt_irq_lines" "$offload_bound" """,
         "NPU sysfs identity JSON arguments"
     )
 
