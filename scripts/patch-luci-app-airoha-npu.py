@@ -50,4 +50,3 @@ if js_source.count(old_js) != 1:
     raise SystemExit("ERROR: expected NPU core display expression was not found exactly once")
 js_target.write_text(js_source.replace(old_js, new_js, 1), encoding="utf-8")
 print("Patched luci-app-airoha-npu: driver-reported NPU cores/firmware; missing values show N/A.")
-print("Patched luci-app-airoha-npu: AN7581 NPU core count is fixed at 8 RISC-V cores.")
