@@ -193,10 +193,10 @@ def patch(package, mode):
     # displayed maximum to the mode-specific policy ceiling so future
     # upstream config/env changes cannot expose a larger UI range.
     js = once(js, "ocMax = parseInt(ocMax) || 1600;", "ocMax = Math.min(parseInt(ocMax) || " + ("1500" if mode == "experimental" else "1400") + ", " + ("1500" if mode == "experimental" else "1400") + ");", "frontend PLL maximum")
-    js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / Cores / WDT IRQ lines')", "frontend NPU metric label")
+    js = once(js, "_('Firmware / Clock / Cores')", "_('Firmware / Clock / NPU Cores / WDT IRQ lines')", "frontend NPU metric label")
     js = once(js, "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)",
-                 "_('%s | %s | %d cores | %d WDT IRQ lines').format((st.npu_driver_fw_version && st.npu_driver_fw_version !== 'Unknown') ? st.npu_driver_fw_version : (st.npu_version||_('N/A')), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_hw_cores||0, st.npu_wdt_irq_lines||0)",
-                 "frontend NPU metric value")
+                 "_('%s | %s | %s cores | %d WDT IRQ lines').format((st.npu_driver_fw_version && st.npu_driver_fw_version !== 'Unknown') ? st.npu_driver_fw_version : (st.npu_version||_('N/A')), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_hw_cores > 0 ? String(st.npu_hw_cores) : _('N/A'), st.npu_wdt_irq_lines||0)",
+                 "frontend NPU core and WDT IRQ metrics")
 
     # Keep the upstream gettext key; the Chinese msgstr is supplied by the zh_Hans catalog.
 
@@ -474,8 +474,8 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "MT7530 Switch Uplink (LAN2/3/4)": "MT7530交换机上联（LAN2/3/4）",
         "PON WAN (GEM Data Path)": "PON广域网（GEM数据通路）",
         "LAN1 (EN8811H 2.5G)": "LAN1（EN8811H 2.5G）",
-        "Firmware / Clock / Cores / WDT IRQ lines": "固件 / 时钟 / NPU 核心数 / 看门狗中断线",
-        "%s | %s | %d cores | %d WDT IRQ lines": "%s | %s | %d 个核心 | %d 条看门狗中断线",
+        "Firmware / Clock / NPU Cores / WDT IRQ lines": "固件 / 时钟 / NPU 核心数 / 看门狗中断线",
+        "%s | %s | %s cores | %d WDT IRQ lines": "%s | %s | %s 个核心 | %d 条看门狗中断线",
     }.items():
         if 'msgid "' + msgid + '"' not in po_text:
             po_text = po_text.rstrip() + '\n\nmsgid "' + msgid + '"\nmsgstr "' + msgstr + '"\n'
