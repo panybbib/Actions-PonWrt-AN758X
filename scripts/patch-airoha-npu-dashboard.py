@@ -32,6 +32,9 @@ def patch(package):
         if not path.is_file():
             die("missing upstream v1.3.0 file: " + str(path))
 
+    if po_target_path.exists():
+        die("airoha-npu.po already exists; review duplicate translation catalogs")
+
     backend = backend_path.read_text(encoding="utf-8")
     acl_text = acl_path.read_text(encoding="utf-8")
     js = js_path.read_text(encoding="utf-8")
@@ -142,7 +145,6 @@ def patch(package):
     if "setOverclock" not in methods:
         die("upstream ACL does not expose the intended setOverclock ubus method")
     app_acl["description"] = "Grant access to Airoha SoC status and cpufreq/PLL controls"
-    acl_path.write_text(json.dumps(acl, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
 
     backend = once(
         backend,
@@ -449,6 +451,7 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
     po_source_path.replace(po_target_path)
     po_target_path.write_text(po_text, encoding="utf-8")
 
+    acl_path.write_text(json.dumps(acl, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     backend_path.write_text(backend, encoding="utf-8")
     js_path.write_text(js, encoding="utf-8")
     print("[OK] applied XG-040G-MD PLL, telemetry and zh_Hans translation policy to " + str(package))
