@@ -40,6 +40,12 @@ grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' "$LUCI_DIR/Makefile" || die "LuC
 # Advertise the per-network enabled option because this branch's init script implements it.
 python3 "$GITHUB_WORKSPACE/scripts/patch-luci-app-zerotier.py" "$LUCI_DIR"
 
+# Preserve the ZeroTier identity/config directory across restarts and ensure
+# all nftables include files exist even when optional firewall features are off.
+python3 "$GITHUB_WORKSPACE/scripts/patch-zerotier-runtime.py" \
+  "$PWD/feeds/packages/net/zerotier/files/etc/init.d/zerotier" \
+  "$PWD/feeds/packages/net/zerotier/files/usr/bin/zerotier-fw4"
+
 # Keep the existing OpenWrt package recipe and its toolchain integration, but
 # pin the daemon source version/hash. The 1.14.2 source is BSL 1.1 licensed.
 readonly ZT_MAKEFILE="$PWD/feeds/packages/net/zerotier/Makefile"
