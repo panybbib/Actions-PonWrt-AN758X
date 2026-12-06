@@ -9,6 +9,9 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from ImmortalWrt source root"
 
+# Pin the generated APK distfeeds.list to the six supported Vsean feeds.
+python3 "$GITHUB_WORKSPACE/scripts/patch-distfeeds-list.py" --source "$PWD"
+
 # Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
 bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
