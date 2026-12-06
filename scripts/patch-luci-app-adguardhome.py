@@ -14,7 +14,7 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     data = path.read_text(encoding="utf-8")
     old_count = data.count(old)
     new_count = data.count(new)
-    if old_count == 0 and new_count == 1:
+    if old_count == 0 and (new_count == 1 or new == ""):
         print(f"[AdGuardHome] {label}: already patched")
         return
     if old_count != 1:
