@@ -25,4 +25,5 @@ fi
 grep -Fq 'dhcpv6_ia_update_pd_pool' "$PATCH_TARGET" || die "odhcpd PD pool update hook missing"
 grep -Fq 'pd_source' "$PATCH_TARGET" || die "odhcpd PD source option missing"
 grep -Fq 'IFACE_ATTR_PREFIX' "$PATCH_TARGET" || die "netifd delegated-prefix parser missing"
+grep -Fq 'c->pd_source' "$PATCH_TARGET" || die "netifd PD-source event subscription guard missing"
 echo "[OK] Staged the pinned odhcpd DHCPv6-PD pool patch."
