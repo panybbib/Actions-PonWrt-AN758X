@@ -22,12 +22,23 @@ def remove_once(source: str, old: str, label: str) -> str:
     print(f"[AdGuardHome] Removed {label}")
     return source.replace(old, "", 1)
 
-# Keep the YAML conffile declaration, but do not register the lowercase UCI config.
-text = remove_once(
-    text,
-    "/etc/config/adguardhome\n",
-    "lowercase /etc/config/adguardhome conffile",
-)
+# Remove the lowercase config only from the conffiles declaration.
+# The same path also appears in the install recipe, so matching the bare line
+# globally is ambiguous and incorrectly reports two matches.
+old_conffiles = """define Package/adguardhome/conffiles
+/etc/adguardhome/adguardhome.yaml
+/etc/config/adguardhome
+endef
+"""
+new_conffiles = """define Package/adguardhome/conffiles
+/etc/adguardhome/adguardhome.yaml
+endef
+"""
+count = text.count(old_conffiles)
+if count != 1:
+    raise SystemExit(f"[AdGuardHome] conffiles block: expected one exact block, found {count}")
+text = text.replace(old_conffiles, new_conffiles, 1)
+print("[AdGuardHome] Removed lowercase /etc/config/adguardhome from binary package conffiles")
 
 # Keep the binary, capabilities, sysctl tuning and package metadata. Remove only
 # the legacy package-owned config, init script and first-boot migration script.
