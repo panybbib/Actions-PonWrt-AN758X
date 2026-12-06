@@ -475,7 +475,7 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "MT7530 Switch Uplink (LAN2/3/4)": "MT7530交换机上联（LAN2/3/4）",
         "PON WAN (GEM Data Path)": "PON广域网（GEM数据通路）",
         "LAN1 (EN8811H 2.5G)": "LAN1（EN8811H 2.5G）",
-        "Firmware / Clock / NPU Cores / WDT IRQ lines": "固件 / 时钟 / NPU 核心数 / 看门狗中断线",
+        "Firmware / Clock / NPU Cores (driver-reported) / WDT IRQ lines": "固件 / 时钟 / NPU 核心数（驱动报告）/ 看门狗中断线",
         "%s | %s | %s cores | %d WDT IRQ lines": "%s | %s | %s 个核心 | %d 条看门狗中断线",
     }.items():
         if 'msgid "' + msgid + '"' not in po_text:
