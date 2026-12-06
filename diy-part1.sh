@@ -9,6 +9,9 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from ImmortalWrt source root"
 
+# Patch only the pinned odhcpd revision used by this ImmortalWrt baseline.
+bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
+
 # Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
 bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
