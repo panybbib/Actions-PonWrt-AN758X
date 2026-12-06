@@ -19,7 +19,7 @@ env:
   DIY_P2_SH: diy-part2.sh
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
-  UPLOAD_RELEASE: ${{ github.event.inputs.upload_release || 'true' }}
+  UPLOAD_RELEASE: ${{ github.ref_name == 'fix/odhcpd-dynamic-pd-pool' && 'false' || (github.event.inputs.upload_release || 'true') }}
   USE_DL_CACHE: true
   USE_CCACHE: false
   TZ: Asia/Shanghai
@@ -36,6 +36,7 @@ on:
   push:
     branches:
       - immortalwrt-XG-040G-MD
+      - fix/odhcpd-dynamic-pd-pool
   repository_dispatch:
   workflow_dispatch:
     inputs:
