@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Correct AN7581 NPU core reporting in luci-app-airoha-npu.
+"""Report NPU cores and firmware from the Airoha driver sysfs attributes.
 
-AN7581 has 8 RISC-V network-processor cores. Counting watchdog IRQ lines
-is not a reliable core count because IRQ registration is not a silicon
-topology interface. Other SoCs retain the existing IRQ-derived fallback
-until their NPU topology is independently verified.
+Watchdog IRQ registrations are not used as a proxy for accelerator core topology.
 """
 from pathlib import Path
 import sys
@@ -21,17 +18,18 @@ old = '''\tlocal npu_cores offload_bound offload_total
 \toffload_total=$(grep -c '^[0-9a-fA-F]' /sys/kernel/debug/ppe/entries 2>/dev/null || true)
 \tnpu_cores=$(as_uint "${npu_cores:-0}")
 '''
-new = '''\tlocal npu_cores offload_bound offload_total
-\t# AN7581 silicon contains eight RISC-V network-processor cores.
-\t# Do not infer core count from watchdog IRQ lines: IRQ registration is
-\t# an implementation detail and is not a hardware-topology interface.
-\tcase "$soc" in
-\t\ten7581) npu_cores=8 ;;
-\t\t*)
-\t\t\tnpu_cores=$(grep -c "airoha-npu-wdt" /proc/interrupts 2>/dev/null || true)
-\t\t\tnpu_cores=$(as_uint "${npu_cores:-0}")
-\t\t\t;;
-\tesac
+new = '''\tlocal npu_cores=0 offload_bound offload_total
+\t# Read core count and firmware from the bound NPU driver's sysfs attributes.
+\tif [ -n "${npu_device:-}" ]; then
+\t\tlocal npu_sysfs="$npu_driver_path/$npu_device"
+\t\tif [ -r "$npu_sysfs/num_cores" ]; then
+\t\t\tnpu_cores=$(as_uint "$(cat "$npu_sysfs/num_cores" 2>/dev/null || true)")
+\t\tfi
+\t\tif [ -r "$npu_sysfs/fw_version" ]; then
+\t\t\tnpu_ver=$(cat "$npu_sysfs/fw_version" 2>/dev/null || echo "${npu_ver:-Unknown}")
+\t\t\t[ -n "$npu_ver" ] || npu_ver="Unknown"
+\t\tfi
+\tfi
 \toffload_bound=$(grep -c '^[0-9a-fA-F]' /sys/kernel/debug/ppe/bind 2>/dev/null || true)
 \toffload_total=$(grep -c '^[0-9a-fA-F]' /sys/kernel/debug/ppe/entries 2>/dev/null || true)
 '''
@@ -39,6 +37,17 @@ if source.count(old) != 1:
     raise SystemExit("ERROR: expected NPU core-count block was not found exactly once; upstream source may have changed")
 updated = source.replace(old, new, 1)
 target.write_text(updated, encoding="utf-8")
-if 'en7581) npu_cores=8 ;;' not in updated:
-    raise SystemExit("ERROR: AN7581 NPU core-count patch verification failed")
+if '$npu_sysfs/num_cores' not in updated or '$npu_sysfs/fw_version' not in updated:
+    raise SystemExit("ERROR: NPU driver sysfs reader verification failed")
+
+js_target = root / "package/custom/luci-app-airoha-npu/htdocs/luci-static/resources/view/airoha_npu/status.js"
+if not js_target.is_file():
+    raise SystemExit(f"ERROR: missing Airoha NPU status view: {js_target}")
+js_source = js_target.read_text(encoding="utf-8")
+old_js = "_('%s | %s | %d cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores||0)"
+new_js = "_('%s | %s | %s cores').format(st.npu_version||_('N/A'), st.npu_clock?(st.npu_clock/1e6).toFixed(0)+' MHz':_('N/A'), st.npu_cores > 0 ? String(st.npu_cores) : _('N/A'))"
+if js_source.count(old_js) != 1:
+    raise SystemExit("ERROR: expected NPU core display expression was not found exactly once")
+js_target.write_text(js_source.replace(old_js, new_js, 1), encoding="utf-8")
+print("Patched luci-app-airoha-npu: driver-reported NPU cores/firmware; missing values show N/A.")
 print("Patched luci-app-airoha-npu: AN7581 NPU core count is fixed at 8 RISC-V cores.")
