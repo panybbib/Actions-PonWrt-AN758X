@@ -1,7 +1,7 @@
 diff --git a/src/odhcpd.h b/src/odhcpd.h
 --- a/src/odhcpd.h
 +++ b/src/odhcpd.h
-@@ -350,6 +350,9 @@ struct interface {
+@@ -369,6 +369,9 @@ struct interface {
  	// IPv6 runtime data
  	struct odhcpd_ipaddr *addr6;
  	size_t addr6_len;
@@ -21,7 +21,7 @@ diff --git a/src/odhcpd.h b/src/odhcpd.h
 diff --git a/src/dhcpv6-ia.h b/src/dhcpv6-ia.h
 --- a/src/dhcpv6-ia.h
 +++ b/src/dhcpv6-ia.h
-@@ -19,5 +19,8 @@
+@@ -17,5 +17,8 @@
  #define _DHCPV6_IA_H_
  
 +void dhcpv6_ia_update_pd_pool(struct interface *iface,
@@ -33,7 +33,7 @@ diff --git a/src/dhcpv6-ia.h b/src/dhcpv6-ia.h
 diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
 --- a/src/dhcpv6-ia.c
 +++ b/src/dhcpv6-ia.c
-@@ -48,5 +48,20 @@ static struct uloop_timeout valid_until_timeout = {.cb = valid_until_cb};
+@@ -44,5 +44,20 @@ static struct uloop_timeout valid_until_timeout = {.cb = valid_until_cb};
  static uint32_t serial = 0;
  
 +/*
@@ -228,21 +228,21 @@ diff --git a/src/dhcpv6-ia.c b/src/dhcpv6-ia.c
 diff --git a/src/config.c b/src/config.c
 --- a/src/config.c
 +++ b/src/config.c
-@@ -98,3 +98,4 @@ enum {
+@@ -97,3 +97,4 @@ enum {
  	IFACE_ATTR_MASTER,
  	IFACE_ATTR_UPSTREAM,
 +	IFACE_ATTR_PD_SOURCE,
  	IFACE_ATTR_RA,
-@@ -153,3 +154,4 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
+@@ -152,3 +153,4 @@ static const struct blobmsg_policy iface_attrs[IFACE_ATTR_MAX] = {
  	[IFACE_ATTR_MASTER] = { .name = "master", .type = BLOBMSG_TYPE_BOOL },
  	[IFACE_ATTR_UPSTREAM] = { .name = "upstream", .type = BLOBMSG_TYPE_ARRAY },
 +	[IFACE_ATTR_PD_SOURCE] = { .name = "pd_source", .type = BLOBMSG_TYPE_STRING },
  	[IFACE_ATTR_RA] = { .name = "ra", .type = BLOBMSG_TYPE_STRING },
-@@ -344,2 +346,3 @@ static void clean_interface(struct interface *iface)
+@@ -349,2 +351,3 @@ static void clean_interface(struct interface *iface)
  	free(iface->upstream);
 +	free(iface->pd_source);
  	free(iface->dhcpv4_routers);
-@@ -369,5 +372,6 @@ static void close_interface(struct interface *iface)
+@@ -381,5 +384,6 @@ static void close_interface(struct interface *iface)
  	clean_interface(iface);
  	free(iface->oaddrs4);
  	free(iface->addr6);
@@ -267,7 +267,7 @@ diff --git a/src/config.c b/src/config.c
 diff --git a/src/ubus.c b/src/ubus.c
 --- a/src/ubus.c
 +++ b/src/ubus.c
-@@ -12,4 +12,5 @@
+@@ -9,4 +9,5 @@
  #include "odhcpd.h"
  #include "dhcpv6.h"
 +#include "dhcpv6-ia.h"
