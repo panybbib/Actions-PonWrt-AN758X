@@ -51,6 +51,9 @@ die()      { echo "::error::$*" >&2; exit 1; }
 group()    { echo "::group::$*"; }
 endgroup() { echo "::endgroup::"; }
 
+# Pin the generated APK distfeeds.list to the six supported Vsean feeds.
+python3 "$GITHUB_WORKSPACE/scripts/patch-distfeeds-list.py" --source "$PWD"
+
 # 带指数退避的重试
 retry() {
   local attempts=$1 max=$2; shift 2
