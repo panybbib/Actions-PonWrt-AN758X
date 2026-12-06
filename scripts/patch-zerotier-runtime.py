@@ -117,24 +117,24 @@ replace_once(fw4, old_input, new_input, "independent input rule generation")
 old_forward = """\t\t\tgrep -q "$iface" "$FW_PATH/forward.nft" 2>"/dev/null" && continue
 \t\t\tfwd_ifaces="$(uci -q get zerotier."$network_cfg".fw_forward_ifaces)"
 \t\t\trule="iifname $iface counter accept comment \\"!fw4: Accept ZeroTier input forward $iface\\""
-\t\t\t[ -n "$fwd_ifaces" ] && rule="oifname { \${fwd_ifaces// /, } } $rule"
+\t\t\t[ -n "$fwd_ifaces" ] && rule="oifname { ${fwd_ifaces// /, } } $rule"
 \t\t\techo "$rule" >> "$FW_PATH/forward.nft"
 \t\t\tnft insert rule inet fw4 forward "$rule"
 
 \t\t\trule="oifname $iface counter accept comment \\"!fw4: Accept ZeroTier output forward $iface\\""
-\t\t\t[ -n "$fwd_ifaces" ] && rule="iifname { \${fwd_ifaces// /, } } $rule"
+\t\t\t[ -n "$fwd_ifaces" ] && rule="iifname { ${fwd_ifaces// /, } } $rule"
 \t\t\techo "$rule" >> "$FW_PATH/forward.nft"
 \t\t\tnft insert rule inet fw4 forward "$rule"
 """
 new_forward = """\t\t\tif ! grep -q "$iface" "$FW_PATH/forward.nft" 2>"/dev/null"; then
 \t\t\t\tfwd_ifaces="$(uci -q get zerotier."$network_cfg".fw_forward_ifaces)"
 \t\t\t\trule="iifname $iface counter accept comment \\"!fw4: Accept ZeroTier input forward $iface\\""
-\t\t\t\t[ -n "$fwd_ifaces" ] && rule="oifname { \${fwd_ifaces// /, } } $rule"
+\t\t\t\t[ -n "$fwd_ifaces" ] && rule="oifname { ${fwd_ifaces// /, } } $rule"
 \t\t\t\techo "$rule" >> "$FW_PATH/forward.nft"
 \t\t\t\tnft insert rule inet fw4 forward "$rule"
 
 \t\t\t\trule="oifname $iface counter accept comment \\"!fw4: Accept ZeroTier output forward $iface\\""
-\t\t\t\t[ -n "$fwd_ifaces" ] && rule="iifname { \${fwd_ifaces// /, } } $rule"
+\t\t\t\t[ -n "$fwd_ifaces" ] && rule="iifname { ${fwd_ifaces// /, } } $rule"
 \t\t\t\techo "$rule" >> "$FW_PATH/forward.nft"
 \t\t\t\tnft insert rule inet fw4 forward "$rule"
 \t\t\tfi
@@ -144,14 +144,14 @@ replace_once(fw4, old_forward, new_forward, "independent forward rule generation
 old_masq = """\t\t\tgrep -q "$iface" "$FW_PATH/srcnat.nft" 2>"/dev/null" && continue
 \t\t\tmasq_ifaces="$(uci -q get zerotier."$network_cfg".fw_masq_ifaces)"
 \t\t\trule="oifname $iface counter masquerade comment \\"!fw4: Masquerade ZeroTier traffic $iface\\""
-\t\t\t[ -n "$masq_ifaces" ] && rule="iifname { \${masq_ifaces// /, } } $rule"
+\t\t\t[ -n "$masq_ifaces" ] && rule="iifname { ${masq_ifaces// /, } } $rule"
 \t\t\techo "$rule" >> "$FW_PATH/srcnat.nft"
 \t\t\tnft insert rule inet fw4 srcnat "$rule"
 """
 new_masq = """\t\t\tif ! grep -q "$iface" "$FW_PATH/srcnat.nft" 2>"/dev/null"; then
 \t\t\t\tmasq_ifaces="$(uci -q get zerotier."$network_cfg".fw_masq_ifaces)"
 \t\t\t\trule="oifname $iface counter masquerade comment \\"!fw4: Masquerade ZeroTier traffic $iface\\""
-\t\t\t\t[ -n "$masq_ifaces" ] && rule="iifname { \${masq_ifaces// /, } } $rule"
+\t\t\t\t[ -n "$masq_ifaces" ] && rule="iifname { ${masq_ifaces// /, } } $rule"
 \t\t\t\techo "$rule" >> "$FW_PATH/srcnat.nft"
 \t\t\t\tnft insert rule inet fw4 srcnat "$rule"
 \t\t\tfi
@@ -160,7 +160,7 @@ replace_once(fw4, old_masq, new_masq, "independent masquerade rule generation")
 
 init_text = init.read_text(encoding="utf-8")
 fw_text = fw4.read_text(encoding="utf-8")
-if 'rm -rf "\${CONFIG_PATH}" "\${RUN_PATH}"' in init_text:
+if 'rm -rf "${CONFIG_PATH}" "${RUN_PATH}"' in init_text:
     raise SystemExit("[ZeroTier] stop_service still deletes persistent CONFIG_PATH")
 if 'Keep the ZeroTier state directory persistent' not in init_text:
     raise SystemExit("[ZeroTier] persistent CONFIG_PATH guard was not applied")
