@@ -49,6 +49,12 @@ cp -a "$SOURCE_PACKAGE" "$FEED_PACKAGE"
 
 # Fix stale dnsmasq upstream entries before the package is indexed for compilation.
 python3 "$SCRIPT_DIR/patch-luci-app-adguardhome.py" "$FEED_PACKAGE/root/etc/init.d/AdGuardHome"
+
+# Keep the AdGuardHome binary package available, but let luci-app-adguardhome
+# own the only runtime config and init script (capitalized AdGuardHome).
+readonly BINARY_PACKAGE_MAKEFILE="$ROOT_DIR/feeds/packages/net/adguardhome/Makefile"
+[ -f "$BINARY_PACKAGE_MAKEFILE" ] || die "packages feed adguardhome binary package is missing"
+python3 "$SCRIPT_DIR/patch-adguardhome-binary-package.py" "$BINARY_PACKAGE_MAKEFILE"
 rm -rf "$FEED_LINK"
 ln -s "../../../feeds/luci/applications/$PACKAGE_NAME" "$FEED_LINK"
 
