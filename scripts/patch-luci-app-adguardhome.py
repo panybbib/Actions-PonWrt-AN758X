@@ -7,6 +7,8 @@ receives the same reviewed runtime/UI behavior without carrying a fork.
 """
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import sys
 
 
@@ -142,6 +144,45 @@ def patch_exchange_yaml_status(init_path: Path, base_path: Path,
         init_path.write_text(init_text, encoding="utf-8")
     elif 'split(dotted,seg,".")' not in init_text:
         raise SystemExit(f"[AdGuardHome] config_editor() count: {len(matches)}")
+    # Regression test: pprof.port precedes dns.port in this fixture.
+    with tempfile.TemporaryDirectory(prefix="agh-yaml-editor-test-") as tmpdir:
+        test_file = Path(tmpdir) / "AdGuardHome.yaml"
+        test_file.write_text(
+            "http:\n"
+            "  doh:\n"
+            "    pprof:\n"
+            "      port: 0\n"
+            "  address: 0.0.0.0:3030\n"
+            "dns:\n"
+            "  port: 0\n"
+            "users:\n"
+            "  - name: admin\n"
+            "    password: old-hash\n",
+            encoding="utf-8",
+        )
+        shell = (
+            replacement
+            + "\ntest_file='" + str(test_file) + "'\n"
+            + 'config_editor dns.port 53 "$test_file"\n'
+            + 'config_editor users.password new-hash "$test_file"\n'
+            + 'dns_port="$(config_editor dns.port "" "$test_file" 1)"\n'
+            + 'user_pass="$(config_editor users.password "" "$test_file" 1)"\n'
+            + '[ "$dns_port" = "53" ] && [ "$user_pass" = "new-hash" ]\n'
+        )
+        test_run = subprocess.run(
+            ["/bin/sh", "-c", shell], capture_output=True, text=True, check=False
+        )
+        yaml_result = test_file.read_text(encoding="utf-8")
+        if test_run.returncode != 0:
+            raise SystemExit("[AdGuardHome] YAML editor fixture failed: " + test_run.stderr)
+        if not re.search(r"(?m)^      port: 0$", yaml_result):
+            raise SystemExit("[AdGuardHome] YAML editor changed http.doh.pprof.port")
+        if not re.search(r"(?m)^  port: 53$", yaml_result):
+            raise SystemExit("[AdGuardHome] YAML editor did not change dns.port")
+        if not re.search(r"(?m)^    password: new-hash$", yaml_result):
+            raise SystemExit("[AdGuardHome] YAML editor failed users.password path")
+    print("[AdGuardHome] nested YAML path regression fixture passed")
+
 
     # The basic page must display dns.port, not http.pprof.port.
     base_text = base_path.read_text(encoding="utf-8")
@@ -303,6 +344,11 @@ end
     elif "data.redirect_mode && data.redirect_mode !== 'none'" not in overview:
         raise SystemExit("[AdGuardHome] overview paint block drift")
 
+    shell_syntax = subprocess.run(
+        ["/bin/sh", "-n", str(init_path)], capture_output=True, text=True, check=False
+    )
+    if shell_syntax.returncode != 0:
+        raise SystemExit("[AdGuardHome] generated init script shell syntax error: " + shell_syntax.stderr)
     init_text = init_path.read_text(encoding="utf-8")
     if 'split(dotted,seg,".")' not in init_text:
         raise SystemExit("[AdGuardHome] nested YAML writer verification failed")
