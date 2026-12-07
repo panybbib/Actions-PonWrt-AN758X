@@ -87,7 +87,7 @@ def patch_exchange_yaml_status(init_path: Path, base_path: Path,
     init_text = init_path.read_text(encoding="utf-8")
     replacement = r'''config_editor()
 {
-	local yaml="$1" value="$2" file="$3" ro="$4"
+	local yaml="$1" value="${2:-}" file="${3:-}" ro="${4:-}"
 	[ -f "$file" ] || return 1
 	if [ "$ro" = "1" ]; then
 		awk -v dotted="$yaml" '
