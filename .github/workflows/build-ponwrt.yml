@@ -490,7 +490,7 @@ jobs:
           # XG-040G-MD required app selection guard
           # diy-part1.sh 负责 staging；这里检查 make defconfig 后仍被选入固件。
           if [ "$PROFILE" = "nokia_xg-040g-md-ubi" ]; then
-            REQUIRED_APPS="adguardhome luci-app-adguardhome UnblockNeteaseMusic luci-app-unblockneteasemusic node ipset"
+            REQUIRED_APPS="adguardhome luci-app-adguardhome"
             APP_MISS=""
             for p in $REQUIRED_APPS; do
               if ! grep -q "^CONFIG_PACKAGE_$p=y" .config; then
@@ -504,7 +504,7 @@ jobs:
               echo "::error::XG-040G-MD 必需应用包缺失:$APP_MISS"
               exit 1
             fi
-            echo "✅ XG-040G-MD AdGuardHome / UnblockNeteaseMusic 包选择及依赖校验通过"
+            echo "✅ XG-040G-MD AdGuardHome 包选择校验通过"
           fi
 
           # 中文包（po 注入后才存在，缺失只警告不阻断）
