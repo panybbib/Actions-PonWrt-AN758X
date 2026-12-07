@@ -366,7 +366,7 @@ jobs:
           cd "$OPENWRT"
           make package/network/services/odhcpd/compile V=s -j2
           ARTIFACT="$(find bin/packages -type f \
-            \( -name 'odhcpd-ipv6only_*.apk' -o -name 'odhcpd-ipv6only_*.ipk' \) \
+            \( -name 'odhcpd-ipv6only-*.apk' -o -name 'odhcpd-ipv6only_*.ipk' \) \
             -print -quit)"
           test -n "$ARTIFACT"
           echo "[OK] Built package artifact: $ARTIFACT"
