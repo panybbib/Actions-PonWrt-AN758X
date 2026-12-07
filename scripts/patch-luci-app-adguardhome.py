@@ -144,6 +144,25 @@ def patch_exchange_yaml_status(init_path: Path, base_path: Path,
         init_path.write_text(init_text, encoding="utf-8")
     elif 'split(dotted,seg,".")' not in init_text:
         raise SystemExit(f"[AdGuardHome] config_editor() count: {len(matches)}")
+    # Make port exchange fail closed: verify the YAML write before changing dnsmasq.
+    init_text = init_path.read_text(encoding="utf-8")
+    old_swap = """\tconfig_editor "dns.port" "53" "$configpath"
+\tuci set dhcp.@dnsmasq[0].port="$AdGuardHome_PORT"
+\tuci commit dhcp
+\t/etc/init.d/dnsmasq reload"""
+    new_swap = """\tconfig_editor "dns.port" "53" "$configpath" || return 1
+\tlocal verified_dns_port
+\tverified_dns_port="$(config_editor "dns.port" "" "$configpath" "1")" || return 1
+\t[ "$verified_dns_port" = "53" ] || return 1
+\tuci set dhcp.@dnsmasq[0].port="$AdGuardHome_PORT" || return 1
+\tuci commit dhcp || return 1
+\t/etc/init.d/dnsmasq reload || return 1"""
+    if old_swap in init_text:
+        init_text = init_text.replace(old_swap, new_swap, 1)
+        init_path.write_text(init_text, encoding="utf-8")
+    elif new_swap not in init_text:
+        raise SystemExit("[AdGuardHome] use_port53() exchange write block drift")
+
     # Regression test: pprof.port precedes dns.port in this fixture.
     with tempfile.TemporaryDirectory(prefix="agh-yaml-editor-test-") as tmpdir:
         test_file = Path(tmpdir) / "AdGuardHome.yaml"
@@ -497,6 +516,8 @@ end''',
         "scalar old_enabled": 'uci set AdGuardHome.@AdGuardHome[0].old_enabled="$enabled"' in init_text,
         "exchange port=0 path": 'if [ "$redirect" = "exchange" ]; then' in init_text,
         "redirect status set after apply": 'active_dns_port="$(config_editor "dns.port" "" "$configpath" "1")"' in init_text,
+        "exchange YAML write checked": 'verified_dns_port="$(config_editor "dns.port" "" "$configpath" "1")" || return 1' in init_text,
+        "exchange dnsmasq commit checked": 'uci commit dhcp || return 1' in init_text,
         "obsolete -p removed": 'ADDITIONAL_ARGS="$ADDITIONAL_ARGS -p $httpport"' not in init_text,
         "stale overview hint removed": "配置「基础设置 → 5553 重定向」" not in overview_text,
         "overview binding removed": "adg-ov-redir-sub" not in overview_text,
