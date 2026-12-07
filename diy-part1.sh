@@ -264,15 +264,20 @@ fi
 
 ./scripts/feeds update custom
 
-./scripts/feeds install -p custom "$PKG_NAME"
-./scripts/feeds install -p custom UnblockNeteaseMusic
-./scripts/feeds install -p custom luci-app-unblockneteasemusic
-./scripts/feeds install -p custom luci-app-pon-status
-./scripts/feeds install -p custom luci-app-hqos
+# These six packages intentionally replace same-named ImmortalWrt core
+# packages. -f is required: without it feeds.sh refuses to override core.
+./scripts/feeds install -f -p custom "$PKG_NAME"
+./scripts/feeds install -f -p custom UnblockNeteaseMusic
+./scripts/feeds install -f -p custom luci-app-unblockneteasemusic
+./scripts/feeds install -f -p custom luci-app-pon-status
+./scripts/feeds install -f -p custom luci-app-hqos
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
-./scripts/feeds install -p custom nft-qos
-./scripts/feeds install -p custom luci-app-nft-qos
+./scripts/feeds install -f -p custom nft-qos
+./scripts/feeds install -f -p custom luci-app-nft-qos
+
+# Fix two upstream Kconfig dependency loops before prepare-tmpinfo/defconfig.
+python3 "$GITHUB_WORKSPACE/scripts/fix-kconfig-recursive-deps.py" --source "$PWD"
 
 # Register the repository-owned PPPoE Relay LuCI package as a dedicated local feed.
 # This makes package metadata indexing point directly at the version-controlled source.
