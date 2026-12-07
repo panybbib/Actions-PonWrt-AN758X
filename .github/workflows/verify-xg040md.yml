@@ -19,6 +19,392 @@ jobs:
           bash -n diy-part1.sh diy-part2.sh
           bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh scripts/prepare-odhcpd-dynamic-pd-pool.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
+
+      - name: Validate Kconfig recursion repairs
+        run: |
+          set -Eeuo pipefail
+          python3 -m py_compile scripts/fix-kconfig-recursive-deps.py
+          TMP="$RUNNER_TEMP/kconfig-recursion-fixture"
+          mkdir -p "$TMP/feeds/video/frameworks/qt5/qt5base" "$TMP/feeds/packages/net/fwknop"
+          cat > "$TMP/feeds/video/frameworks/qt5/qt5base/Config.in" <<'EOF'
+          config BUILD_qt5base-core_INOTIFY
+              bool "Use native inotify support on Linux"
+              depends on PACKAGE_qt5base-core
+          choice
+              prompt "Which OpenGL variant to use"
+              default BUILD_qt5base-gui_OPENGL_NONE
+              depends on PACKAGE_qt5base-gui
+          config BUILD_qt5base-gui_OPENGL_OPENGLES2
+              bool "es2"
+          config BUILD_qt5base-gui_OPENGL_NONE
+              bool "no"
+          endchoice
+          EOF
+          cat > "$TMP/feeds/packages/net/fwknop/Config.in" <<'EOF'
+          menu "Configuration"
+              depends on PACKAGE_fwknopd || PACKAGE_fwknop
+          config FWKNOPD_GPG
+              bool "Enable GPG support"
+              select PACKAGE_gnupg2
+          endmenu
+          EOF
+          python3 scripts/fix-kconfig-recursive-deps.py --source "$TMP"
+          python3 scripts/fix-kconfig-recursive-deps.py --source "$TMP"
+          ! grep -A4 '^choice
+      - name: Validate Dashboard temperature Chinese translations
+        run: |
+          set -Eeuo pipefail
+          TMP="$RUNNER_TEMP/luci-dashboard-i18n"
+          git clone --depth=1 --filter=blob:none --no-checkout https://github.com/openwrt/luci.git "$TMP"
+          git -C "$TMP" sparse-checkout init --cone
+          git -C "$TMP" sparse-checkout set modules/luci-mod-dashboard/po/zh_Hans
+          git -C "$TMP" checkout --quiet
+          PO="$TMP/modules/luci-mod-dashboard/po/zh_Hans/dashboard.po"
+          python3 -m py_compile scripts/patch-luci-dashboard-temperature-zh.py
+          python3 scripts/patch-luci-dashboard-temperature-zh.py "$PO"
+          python3 scripts/patch-luci-dashboard-temperature-zh.py "$PO"
+          if command -v msgfmt >/dev/null 2>&1; then msgfmt --check --check-format -o /dev/null "$PO"; fi
+          grep -Fq 'msgid "Temperature history"' "$PO"
+          grep -Fq 'msgstr "温度历史"' "$PO"
+          grep -Fq 'msgid "Temperatures"' "$PO"
+          grep -Fq 'msgstr "温度"' "$PO"
+          grep -Fq 'msgid "Component"' "$PO"
+          grep -Fq 'msgstr "部件"' "$PO"
+          grep -Fq 'msgid "Sensor"' "$PO"
+          grep -Fq 'msgstr "传感器"' "$PO"
+          grep -Fq 'msgstr "部分温度传感器暂不可用"' "$PO"
+          echo "[OK] Dashboard temperature translations are complete and idempotent."
+      - name: YAML syntax
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml
+          python3 - <<'PY'
+          import yaml
+          for path in (".github/workflows/build-ponwrt.yml", ".github/workflows/verify-xg040md.yml"):
+              with open(path, encoding="utf-8") as f:
+                  yaml.compose(f)
+              print("[OK] YAML syntax:", path)
+          PY
+      - name: Repository and profile checks
+        run: |
+          set -Eeuo pipefail
+          bash scripts/check-xg040md-repo.sh
+          python3 scripts/check-odhcpd-pd-patch.py
+          bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config
+          python3 -m py_compile scripts/patch-pon-dts.py
+          python3 -m py_compile scripts/patch-xg040md-ubi-upgrade.py
+
+
+      - name: Validate pinned PON feeds and ImmortalWrt DTS overlay
+        run: |
+          set -Eeuo pipefail
+          source upstream.lock
+          TMP="$RUNNER_TEMP/pon-migration-validation"
+          mkdir -p "$TMP"
+
+          for feed in pon_drivers pon_userspace; do
+            case "$feed" in
+              pon_drivers) repo="$PON_DRIVERS_REPO"; commit="$PON_DRIVERS_COMMIT" ;;
+              pon_userspace) repo="$PON_USERSPACE_REPO"; commit="$PON_USERSPACE_COMMIT" ;;
+            esac
+            git init "$TMP/$feed"
+            git -C "$TMP/$feed" remote add origin "$repo"
+            git -C "$TMP/$feed" fetch --depth=1 origin "$commit"
+            git -C "$TMP/$feed" checkout --detach FETCH_HEAD
+            test "$(git -C "$TMP/$feed" rev-parse HEAD)" = "$commit"
+          done
+
+          for path in airoha-xpon/Makefile airoha-pon-frontends/Makefile; do
+            test -s "$TMP/pon_drivers/$path"
+          done
+          for path in airoha-pon-daemons/Makefile airoha-ponctl/Makefile luci-app-pon/Makefile luci-app-iptv/Makefile; do
+            test -s "$TMP/pon_userspace/$path"
+          done
+
+          git init "$TMP/immortalwrt"
+          git -C "$TMP/immortalwrt" remote add origin "$IMMORTALWRT_REPO"
+          git -C "$TMP/immortalwrt" fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
+          git -C "$TMP/immortalwrt" sparse-checkout init --cone
+          git -C "$TMP/immortalwrt" sparse-checkout set target/linux/airoha/dts
+          git -C "$TMP/immortalwrt" checkout --detach FETCH_HEAD
+          python3 scripts/patch-pon-dts.py --source "$TMP/immortalwrt"
+          python3 scripts/patch-pon-dts.py --source "$TMP/immortalwrt"
+          DTS="$TMP/immortalwrt/target/linux/airoha/dts"
+          grep -Fq 'linux,usable-memory-range' "$DTS/an758x-nokia_xg-040g-common.dtsi"
+          grep -Fq 'pon_calibration: calibration@2' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
+          grep -Fq 'pon_serial: pon-serial@1a' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e 0>;' "$DTS/an758x-nokia_xg-040g-common.dtsi"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e (1)>;' "$DTS/an758x-nokia_xg-040g-common.dtsi"
+          grep -Fq 'nvmem-cells = <&macaddr_factory_3e (2)>;' "$DTS/an7581-nokia_xg-040g-md-common.dtsi"
+          ! grep -Fq 'nvmem-cells = <&macaddr_factory_3e (0)>;' "$DTS/an7581-nokia_xg-040g-md-common.dtsi"
+          echo "[OK] PON/GDM1/GDM4 use distinct factory MAC offsets 0/1/2; DTS overlay is idempotent."
+      - name: Validate Nokia MD UBI upgrade guard and kernel options
+        run: |
+          set -Eeuo pipefail
+          source upstream.lock
+          TMP="$RUNNER_TEMP/ubi-upgrade-validation"
+          mkdir -p "$TMP"
+          git init "$TMP/immortalwrt"
+          git -C "$TMP/immortalwrt" remote add origin "$IMMORTALWRT_REPO"
+          git -C "$TMP/immortalwrt" fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
+          git -C "$TMP/immortalwrt" sparse-checkout init --cone
+          git -C "$TMP/immortalwrt" sparse-checkout set target/linux/airoha/an7581
+          git -C "$TMP/immortalwrt" checkout --detach FETCH_HEAD
+          python3 scripts/patch-xg040md-ubi-upgrade.py --source "$TMP/immortalwrt"
+          python3 scripts/patch-xg040md-ubi-upgrade.py --source "$TMP/immortalwrt"
+          PLATFORM="$TMP/immortalwrt/target/linux/airoha/an7581/base-files/lib/upgrade/platform.sh"
+          KCONF="$TMP/immortalwrt/target/linux/airoha/an7581/config-6.18"
+          sh -n "$PLATFORM"
+          grep -Fq 'airoha_require_ubi_layout bosa ri && fit_do_upgrade "$1"' "$PLATFORM"
+          grep -Fq 'CONFIG_MTD_UBI_FASTMAP=y' "$KCONF"
+          grep -Fq 'CONFIG_NVMEM_U_BOOT_ENV=y' "$KCONF"
+          grep -Fq 'CONFIG_NVMEM_LAYOUT_U_BOOT_ENV=y' "$KCONF"
+          echo "[OK] Nokia MD UBI volumes are checked before sysupgrade; Fastmap and U-Boot NVMEM are enabled."
+      - name: Check SkyHigh SPI-NAND workaround patch application
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          TMP="$RUNNER_TEMP/skyhigh-linux-6.18"
+          CORE="$TMP/drivers/mtd/nand/spi/core.c"
+          mkdir -p "$(dirname "$CORE")"
+
+          API_URL="https://api.github.com/repos/torvalds/linux/contents/drivers/mtd/nand/spi/core.c?ref=v6.18"
+          CDN_URL="https://cdn.jsdelivr.net/gh/torvalds/linux@v6.18/drivers/mtd/nand/spi/core.c"
+          RAW_URL="https://raw.githubusercontent.com/torvalds/linux/v6.18/drivers/mtd/nand/spi/core.c"
+
+          fetch_linux_core() {
+            local label="$1"
+            local url="$2"
+            local use_api="$3"
+            local curl_rc=0
+            local http_code=""
+            local -a curl_args=(
+              -fLsS
+              --connect-timeout 15
+              --max-time 90
+              --retry 3
+              --retry-all-errors
+              --retry-delay 2
+              -o "$CORE.tmp"
+              -w '%{http_code}'
+            )
+
+            if [[ "$use_api" == "api" ]]; then
+              curl_args+=(
+                -H "Accept: application/vnd.github.raw+json"
+                -H "Authorization: Bearer $GH_TOKEN"
+                -H "X-GitHub-Api-Version: 2022-11-28"
+              )
+            fi
+
+            rm -f "$CORE.tmp"
+            echo "Fetching Linux v6.18 SPI-NAND core via $label"
+            # Explicitly capture curl's status so a failed source cannot abort
+            # the fallback sequence under set -e.
+            set +e
+            http_code="$(curl "${curl_args[@]}" "$url")"
+            curl_rc=$?
+            set -e
+
+            if [[ "$curl_rc" -eq 0 && -s "$CORE.tmp" ]] && grep -Fq 'spinand_read_reg_op' "$CORE.tmp"; then
+              mv "$CORE.tmp" "$CORE"
+              echo "[OK] Downloaded Linux v6.18 SPI-NAND core via $label (HTTP $http_code, $(wc -c < "$CORE") bytes)."
+              return 0
+            fi
+
+            rm -f "$CORE.tmp"
+            echo "::warning::Download via $label failed (curl exit=$curl_rc, HTTP=${http_code:-unknown}); trying fallback."
+            return 1
+          }
+
+          if ! fetch_linux_core "GitHub Contents API" "$API_URL" "api"; then
+            if ! fetch_linux_core "jsDelivr" "$CDN_URL" "cdn"; then
+              if ! fetch_linux_core "raw.githubusercontent.com" "$RAW_URL" "raw"; then
+                echo "::error::Unable to retrieve the pinned Linux v6.18 SPI-NAND core from all three sources."
+                exit 1
+              fi
+            fi
+          fi
+
+          patch --batch --forward --dry-run -p1 -d "$TMP" \
+            < "$GITHUB_WORKSPACE/patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
+          echo "[OK] SkyHigh workaround applies cleanly to Linux v6.18 SPI-NAND core."
+      - name: Stage and validate pinned rtp2httpd packages
+        run: |
+          set -Eeuo pipefail
+          TMP="$RUNNER_TEMP/rtp2httpd-work"
+          mkdir -p "$TMP/package/custom" "$TMP/include"
+          : > "$TMP/include/toplevel.mk"
+          (
+            cd "$TMP"
+            GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash "$GITHUB_WORKSPACE/scripts/prepare-rtp2httpd.sh"
+          )
+          grep -Fq 'RELEASE_VERSION:=3.17.2' "$TMP/package/custom/rtp2httpd/Makefile"
+          grep -Fq 'PKG_HASH:=ce866091321a0d69dff7e8f7dda5d68be94e901659ed7d2ff4896029c8200ee6' "$TMP/package/custom/rtp2httpd/Makefile"
+          grep -Fq 'LUCI_DEPENDS:=+rtp2httpd' "$TMP/package/custom/luci-app-rtp2httpd/Makefile"
+          test -s "$TMP/package/custom/luci-app-rtp2httpd/po/zh_Hans/rtp2httpd.po"
+      - name: Stage and validate pinned ONU optics status package
+        run: |
+          set -Eeuo pipefail
+          TMP="$RUNNER_TEMP/onu-optics-status-work"
+          mkdir -p "$TMP/include" "$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d"
+          : > "$TMP/include/toplevel.mk"
+          cat > "$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json" <<'JSON'
+          {
+            "admin/status/overview": {
+              "depends": {
+                "acl": [ "luci-mod-status-index" ]
+              }
+            }
+          }
+          JSON
+          (
+            cd "$TMP"
+            GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
+          )
+          JS="$TMP/package/custom/luci-app-pon-status/htdocs/luci-static/resources/view/status/include/29a_pon.js"
+          ACL="$TMP/package/custom/luci-app-pon-status/root/usr/share/rpcd/acl.d/luci-app-pon-status.json"
+          node --check "$JS"
+          python3 -m json.tool "$ACL" >/dev/null
+          MENU="$TMP/feeds/luci/modules/luci-mod-status/root/usr/share/luci/menu.d/luci-mod-status.json"
+          python3 -m json.tool "$MENU" >/dev/null
+          grep -Fq '"luci-app-pon-status"' "$MENU"
+          grep -Fq "title: 'ONU 光模块'" "$JS"
+          grep -Fq 'rx_power_dbm' "$JS"
+          grep -Fq 'tx_power_dbm' "$JS"
+          grep -Fq 'temperature_celsius' "$JS"
+          grep -Fq 'voltage_volts' "$JS"
+          grep -Fq 'tx_bias_ma' "$JS"
+          echo "[OK] ONU optics LuCI package, ACL and telemetry view validated."
+      - name: Apply and validate pinned HQoS package adaptation
+        run: |
+          set -Eeuo pipefail
+          source ./upstream.lock
+          PKG_DIR="$RUNNER_TEMP/luci-app-hqos"
+          git clone --filter=blob:none --no-checkout --depth=1 "$HQOS_REPO" "$PKG_DIR"
+          git -C "$PKG_DIR" fetch --depth=1 origin "$HQOS_COMMIT"
+          git -C "$PKG_DIR" sparse-checkout init --cone
+          git -C "$PKG_DIR" sparse-checkout set applications/luci-app-hqos
+          git -C "$PKG_DIR" checkout --detach FETCH_HEAD
+          python3 scripts/patch-hqos-package.py --package "$PKG_DIR/applications/luci-app-hqos"
+          ! grep -Fq 'kmod-airoha-an7581-ppe' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-flower' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+
+      - name: Apply and validate the pinned NPU dashboard patch
+        run: |
+          set -Eeuo pipefail
+          source ./upstream.lock
+          PKG_DIR="$RUNNER_TEMP/luci-app-airoha-npu"
+          STABLE_DIR="$RUNNER_TEMP/luci-app-airoha-npu-stable"
+          git clone --no-checkout --filter=blob:none "$AIROHA_NPU_UI_REPO" "$PKG_DIR"
+          git -C "$PKG_DIR" fetch --depth=1 origin "$AIROHA_NPU_UI_COMMIT"
+          git -C "$PKG_DIR" checkout --detach FETCH_HEAD
+          cp -a "$PKG_DIR" "$STABLE_DIR"
+          python3 scripts/patch-airoha-npu-dashboard.py --mode stable --package "$STABLE_DIR"
+          python3 scripts/patch-airoha-npu-dashboard.py --mode experimental --package "$PKG_DIR"
+          for DIR in "$STABLE_DIR" "$PKG_DIR"; do
+            sh -n "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            node --check "$DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            python3 -m json.tool "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json" >/dev/null
+            grep -Fq 'AIROHA_OC_MIN_MHZ=500' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'setOverclock' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'setMinFreq' "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+            grep -Fq 'uci_persist_cpufreq' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'set_min_freq()' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'config_load cpufreq' "$DIR/root/etc/init.d/airoha-npu"
+            grep -Fq '/etc/init.d/airoha-npu enable' "$DIR/root/etc/uci-defaults/90-airoha-npu"
+            grep -Fq '+jsonfilter' "$DIR/Makefile"
+            grep -Fq 'var OC_TESTED_MHZ = 1400;' "$DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            ! grep -q '/dev/mem' "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+          done
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1400' "$STABLE_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1400, 1400);' "$STABLE_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          ! grep -Fq '/etc/airoha-npu-overclock.enabled' "$STABLE_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1500, 1500);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq '/etc/airoha-npu-overclock.enabled' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+
+
+  odhcpd-package-check:
+    name: Prepare and compile only odhcpd-ipv6only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout customization repository
+        uses: actions/checkout@v5
+
+      - name: Install OpenWrt build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib gettext \
+            git libncurses-dev libssl-dev python3 python3-pip python3-setuptools \
+            rsync unzip zlib1g-dev file wget curl xz-utils zstd libelf-dev
+
+      - name: Clone the exact ImmortalWrt source revision
+        run: |
+          set -Eeuo pipefail
+          source "$GITHUB_WORKSPACE/upstream.lock"
+          test "$IMMORTALWRT_COMMIT" = "73bc086a62f951d96e5d7404f04c4d73e141cad2"
+          git init "$RUNNER_TEMP/immortalwrt"
+          git -C "$RUNNER_TEMP/immortalwrt" remote add origin "$IMMORTALWRT_REPO"
+          git -C "$RUNNER_TEMP/immortalwrt" fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
+          git -C "$RUNNER_TEMP/immortalwrt" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/immortalwrt" rev-parse HEAD)" = "$IMMORTALWRT_COMMIT"
+          echo "OPENWRT=$RUNNER_TEMP/immortalwrt" >> "$GITHUB_ENV"
+
+      - name: Configure Nokia AN7581 and odhcpd-ipv6only
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          cat > .config <<'CONFIG'
+          CONFIG_TARGET_airoha=y
+          CONFIG_TARGET_airoha_an7581=y
+          CONFIG_TARGET_MULTI_PROFILE=y
+          CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_nokia_xg-040g-md-ubi=y
+          CONFIG_PACKAGE_odhcpd-ipv6only=y
+          CONFIG
+          make defconfig
+          grep -Fxq 'CONFIG_PACKAGE_odhcpd-ipv6only=y' .config
+          ! grep -Eq '^CONFIG_PACKAGE_odhcpd=y$' .config
+
+      - name: Stage patch and run the real OpenWrt prepare target
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
+          make package/network/services/odhcpd/prepare V=s -j1
+          BUILD_DIR="$(find build_dir -type d -path '*/odhcpd-ipv6only/odhcpd-*' -print -quit)"
+          test -n "$BUILD_DIR"
+          for source in odhcpd.h config.c dhcpv6-ia.h dhcpv6-ia.c ubus.c odhcpd.c; do
+            test -s "$BUILD_DIR/src/$source"
+          done
+          test ! -e "$BUILD_DIR/src/ubus.c.rej"
+          test ! -e "$BUILD_DIR/src/dhcpv6-ia.c.rej"
+
+      - name: Build tools and target toolchain
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          make tools/install -j2 V=s
+          make toolchain/install -j2 V=s
+
+      - name: Compile only the odhcpd package
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          make package/network/services/odhcpd/compile V=s -j2
+          ARTIFACT="$(find bin/packages -type f \
+            \( -name 'odhcpd-ipv6only-*.apk' -o -name 'odhcpd-ipv6only_*.ipk' \) \
+            -print -quit)"
+          test -n "$ARTIFACT"
+          echo "[OK] Built package artifact: $ARTIFACT"
+ "$TMP/feeds/video/frameworks/qt5/qt5base/Config.in" | grep -q 'depends on PACKAGE_qt5base-gui'
+          ! grep -Fq 'depends on PACKAGE_fwknopd || PACKAGE_fwknop' "$TMP/feeds/packages/net/fwknop/Config.in"
+
       - name: Validate Dashboard temperature Chinese translations
         run: |
           set -Eeuo pipefail
