@@ -440,7 +440,24 @@ jobs:
             cp "$GITHUB_WORKSPACE/${FEEDS_CONF}" feeds.conf.default
           fi
           ./scripts/feeds update -a
+
+          # XG-040G-MD 默认固件不集成 UBNM：
+          # LuCI 上游 app 依赖未提供的 UnblockNeteaseMusic 后端，
+          # 且其服务脚本基于 iptables/ipset，与本固件 fw4/nftables 方案不兼容。
+          # 必须在 feeds install -a 之前移除源目录，避免安装悬空 app 并污染包索引。
+          if [ "${PROFILE:-}" = "nokia_xg-040g-md-ubi" ]; then
+            rm -rf feeds/luci/applications/luci-app-unblockneteasemusic
+            echo "[OK] XG-040G-MD: 已从 LuCI feed 排除 iptables/ipset 版 luci-app-unblockneteasemusic"
+          fi
+
           ./scripts/feeds install -a
+
+          # 防止后续 feed 变更重新引入不兼容 app。
+          if [ "${PROFILE:-}" = "nokia_xg-040g-md-ubi" ] &&
+             [ -e package/feeds/luci/luci-app-unblockneteasemusic ]; then
+            echo "::error::XG-040G-MD 默认固件仍发现 luci-app-unblockneteasemusic feed 链接"
+            exit 1
+          fi
           # replace the openclash with latest version
           #rm -rf feeds/luci/applications/luci-app-openclash
           #git clone --depth=1 -b dev https://github.com/vernesong/OpenClash.git feeds/luci/applications/luci-app-openclash
