@@ -299,6 +299,13 @@ jobs:
             echo "[OK] $feed pinned at $actual"
           done
 
+          # XG-040G-MD 默认固件不集成 UBNM：避免 LuCI feed 中的前端包引用缺失后端。
+          # 必须在 feeds install -a 前移除源目录，否则即使 .config 关闭也会污染包索引。
+          if [ "${PROFILE:-}" = "nokia_xg-040g-md-ubi" ]; then
+            rm -rf feeds/luci/applications/luci-app-unblockneteasemusic
+            echo "[OK] XG-040G-MD: 已排除 luci-app-unblockneteasemusic feed 源"
+          fi
+
           ./scripts/feeds install -a
 
       # =========================================================
@@ -466,7 +473,7 @@ jobs:
           # 编完发现界面里没这个菜单时才察觉就晚了
           # =========================================================
           OPT_MISS=""
-          for p in luci-app-airoha-npu luci-app-autoreboot luci-app-nft-qos nft-qos luci-app-smartdns luci-app-pppoe-relay luci-app-watchcat luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn openssh-sftp-server; do
+          for p in luci-app-airoha-npu luci-app-autoreboot luci-app-smartdns luci-app-pppoe-relay luci-app-watchcat luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn openssh-sftp-server; do
             if ! grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
               OPT_MISS="$OPT_MISS $p"
               echo "::warning::${p} 在 defconfig 后未启用"
