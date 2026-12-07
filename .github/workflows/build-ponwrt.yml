@@ -36,6 +36,7 @@ on:
   push:
     branches:
       - immortalwrt-XG-040G-MD
+      - ci/odhcpd-dynamic-pd-pool-verify
   repository_dispatch:
   workflow_dispatch:
     inputs:
