@@ -1,7 +1,7 @@
 name: Verify ImmortalWrt XG-040G-MD customization
 on:
   push:
-    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning, experiment/an7581-combined, immortalwrt-XG-040G-MD]
+    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning, experiment/an7581-combined, immortalwrt-XG-040G-MD, fix/odhcpd-dynamic-pd-pool, ci/odhcpd-dynamic-pd-pool-verify]
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash -n diy-part1.sh diy-part2.sh
-          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
+          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh scripts/prepare-odhcpd-dynamic-pd-pool.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
       - name: Validate Dashboard temperature Chinese translations
         run: |
@@ -58,6 +58,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash scripts/check-xg040md-repo.sh
+          python3 scripts/check-odhcpd-pd-patch.py
           bash scripts/check-xg040md-config.sh configs/nokia_xg-040g-md-ubi.config
           python3 -m py_compile scripts/patch-pon-dts.py
           python3 -m py_compile scripts/patch-xg040md-ubi-upgrade.py
@@ -293,3 +294,79 @@ jobs:
           grep -Fq 'AIROHA_OC_MAX_MHZ=1500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
           grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1500, 1500);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
           grep -Fq '/etc/airoha-npu-overclock.enabled' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+
+
+  odhcpd-package-check:
+    name: Prepare and compile only odhcpd-ipv6only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout customization repository
+        uses: actions/checkout@v5
+
+      - name: Install OpenWrt build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib gettext \
+            git libncurses-dev libssl-dev python3 python3-pip python3-setuptools \
+            rsync unzip zlib1g-dev file wget curl xz-utils zstd libelf-dev
+
+      - name: Clone the exact ImmortalWrt source revision
+        run: |
+          set -Eeuo pipefail
+          source "$GITHUB_WORKSPACE/upstream.lock"
+          test "$IMMORTALWRT_COMMIT" = "73bc086a62f951d96e5d7404f04c4d73e141cad2"
+          git init "$RUNNER_TEMP/immortalwrt"
+          git -C "$RUNNER_TEMP/immortalwrt" remote add origin "$IMMORTALWRT_REPO"
+          git -C "$RUNNER_TEMP/immortalwrt" fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
+          git -C "$RUNNER_TEMP/immortalwrt" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/immortalwrt" rev-parse HEAD)" = "$IMMORTALWRT_COMMIT"
+          echo "OPENWRT=$RUNNER_TEMP/immortalwrt" >> "$GITHUB_ENV"
+
+      - name: Configure Nokia AN7581 and odhcpd-ipv6only
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          cat > .config <<'CONFIG'
+          CONFIG_TARGET_airoha=y
+          CONFIG_TARGET_airoha_an7581=y
+          CONFIG_TARGET_MULTI_PROFILE=y
+          CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_nokia_xg-040g-md-ubi=y
+          CONFIG_PACKAGE_odhcpd-ipv6only=y
+          CONFIG
+          make defconfig
+          grep -Fxq 'CONFIG_PACKAGE_odhcpd-ipv6only=y' .config
+          ! grep -Eq '^CONFIG_PACKAGE_odhcpd=y$' .config
+
+      - name: Stage patch and run the real OpenWrt prepare target
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
+          make package/network/services/odhcpd/prepare V=s -j1
+          BUILD_DIR="$(find build_dir -type d -path '*/odhcpd-ipv6only/odhcpd-*' -print -quit)"
+          test -n "$BUILD_DIR"
+          for source in odhcpd.h config.c dhcpv6-ia.h dhcpv6-ia.c ubus.c odhcpd.c; do
+            test -s "$BUILD_DIR/src/$source"
+          done
+          test ! -e "$BUILD_DIR/src/ubus.c.rej"
+          test ! -e "$BUILD_DIR/src/dhcpv6-ia.c.rej"
+
+      - name: Build tools and target toolchain
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          make tools/install -j2 V=s
+          make toolchain/install -j2 V=s
+
+      - name: Compile only the odhcpd package
+        run: |
+          set -Eeuo pipefail
+          cd "$OPENWRT"
+          make package/network/services/odhcpd/compile V=s -j2
+          ARTIFACT="$(find bin/packages -type f \
+            \( -name 'odhcpd-ipv6only_*.apk' -o -name 'odhcpd-ipv6only_*.ipk' \) \
+            -print -quit)"
+          test -n "$ARTIFACT"
+          echo "[OK] Built package artifact: $ARTIFACT"

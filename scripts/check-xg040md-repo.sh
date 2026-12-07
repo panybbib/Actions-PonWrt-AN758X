@@ -15,6 +15,8 @@ required_files=(
   "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/check-applied-airoha-patches.sh" "scripts/patch-pon-dts.py"
   "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py"
   "scripts/prepare-zerotier.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-unblockneteasemusic.sh" "scripts/prepare-luci-app-pon-status.sh"
+  "scripts/prepare-odhcpd-dynamic-pd-pool.sh" "scripts/check-odhcpd-pd-patch.py"
+  "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
@@ -81,7 +83,8 @@ source upstream.lock
 [ "$AIROHA_NPU_MAILBOX_ORDERING_FIX_COMMIT" = "ca676912a9fc9cd012e5ba3e15406736505263c2" ]
 
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh
-bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh scripts/prepare-luci-app-pon-status.sh
+bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh scripts/prepare-luci-app-pon-status.sh scripts/prepare-odhcpd-dynamic-pd-pool.sh
+python3 -m py_compile scripts/check-odhcpd-pd-patch.py
 python3 - <<'PY'
 from pathlib import Path
 for path in ("scripts/patch-airoha-npu-dashboard.py", "scripts/patch-hqos-package.py", "scripts/patch-pon-dts.py"):
