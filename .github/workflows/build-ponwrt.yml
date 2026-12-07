@@ -506,6 +506,17 @@ jobs:
             echo "✅ XG-040G-MD AdGuardHome 包选择校验通过"
           fi
 
+          # XG-040G-MD default firmware must not select iptables-only UBNM
+          if [ "$PROFILE" = "nokia_xg-040g-md-ubi" ]; then
+            for p in UnblockNeteaseMusic luci-app-unblockneteasemusic; do
+              if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
+                echo "::error::默认固件禁止选入依赖 iptables/ipset 的 UnblockNeteaseMusic: ${p}"
+                exit 1
+              fi
+            done
+            echo "✅ XG-040G-MD 默认固件未选入 UnblockNeteaseMusic"
+          fi
+
           # 中文包（po 注入后才存在，缺失只警告不阻断）
           #if ! grep -q "^CONFIG_PACKAGE_luci-i18n-airoha-npu-zh-cn=y" .config; then
           #  echo "::warning::luci-i18n-airoha-npu-zh-cn 未启用（po/zh_Hans 未注入？界面将为英文）"
