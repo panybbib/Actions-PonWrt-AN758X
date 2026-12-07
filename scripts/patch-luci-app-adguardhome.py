@@ -446,31 +446,35 @@ end''',
         "redirect status starts as inactive",
     )
 
-    # exchange must also run when dnsmasq DNS is already disabled (port=0).
-    replace_once(
-        init_path,
-        '''if [ "$redirect" = "redirect" ]; then
-\t\tset_iptable "$ipv6_server" "$tcp_server"
-\telif [ "$redirect" = "dnsmasq-upstream" ]; then
-\t\tset_forward_dnsmasq "$AdGuardHome_PORT"
-\telif [ "$redirect" = "exchange" ] && [ "$(uci get dhcp.@dnsmasq[0].port 2>/dev/null)" = "53" ]; then
-\t\tuse_port53
-\tfi''',
-        '''if [ "$redirect" = "redirect" ]; then
-\t\tset_iptable "$ipv6_server" "$tcp_server"
-\t\techo -n "1" > /var/run/AdGredir
-\telif [ "$redirect" = "dnsmasq-upstream" ]; then
-\t\tset_forward_dnsmasq "$AdGuardHome_PORT"
-\t\techo -n "1" > /var/run/AdGredir
-\telif [ "$redirect" = "exchange" ]; then
-\t\t# Swap AGH/dnsmasq ports even when dnsmasq currently has port=0.
-\t\tuse_port53
-\t\tlocal active_dns_port
-\t\tactive_dns_port="$(config_editor "dns.port" "" "$configpath" "1")"
-\t\t[ "$active_dns_port" = "53" ] && echo -n "1" > /var/run/AdGredir
-\tfi''',
-        "exchange mode handles dnsmasq port=0",
-    )
+    exchange_marker = 'exchange redirect not active: dns.port must be 53'
+    if exchange_marker not in init_path.read_text(encoding="utf-8"):
+        # First replace the pinned upstream branch; the next helper expands it.
+        replace_once(
+            init_path,
+            '''if [ "$redirect" = "redirect" ]; then
+		set_iptable "$ipv6_server" "$tcp_server"
+	elif [ "$redirect" = "dnsmasq-upstream" ]; then
+		set_forward_dnsmasq "$AdGuardHome_PORT"
+	elif [ "$redirect" = "exchange" ] && [ "$(uci get dhcp.@dnsmasq[0].port 2>/dev/null)" = "53" ]; then
+		use_port53
+	fi''',
+            '''if [ "$redirect" = "redirect" ]; then
+		set_iptable "$ipv6_server" "$tcp_server"
+		echo -n "1" > /var/run/AdGredir
+	elif [ "$redirect" = "dnsmasq-upstream" ]; then
+		set_forward_dnsmasq "$AdGuardHome_PORT"
+		echo -n "1" > /var/run/AdGredir
+	elif [ "$redirect" = "exchange" ]; then
+		# Swap AGH/dnsmasq ports even when dnsmasq currently has port=0.
+		use_port53
+		local active_dns_port
+		active_dns_port="$(config_editor "dns.port" "" "$configpath" "1")"
+		[ "$active_dns_port" = "53" ] && echo -n "1" > /var/run/AdGredir
+	fi''',
+            "exchange mode handles dnsmasq port=0",
+        )
+    else:
+        print("[AdGuardHome] exchange mode: already patched")
 
     # AdGuardHome v1.0.1 treats -p as a no-op. Persist the LuCI management
     # port in YAML's bind_port instead of passing the obsolete CLI argument.
