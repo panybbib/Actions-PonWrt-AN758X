@@ -152,7 +152,7 @@ end'''
     new = '''local port = "?"
 local yaml = fs.readfile(configpath) or ""
 local in_dns = false
-for line in yaml:gmatch("[^\\\\r\\\\n]+") do
+for line in yaml:gmatch("[^\\r\\n]+") do
 	if line:match("^dns:%s*$") then
 		in_dns = true
 	elseif in_dns and line:match("^[^%s#]") then
@@ -239,7 +239,7 @@ end
 	local yaml = fs.readfile(configpath) or ""
 	local dns_port = "0"
 	local in_dns = false
-	for line in yaml:gmatch("[^\\\\r\\\\n]+") do
+	for line in yaml:gmatch("[^\\r\\n]+") do
 		if line:match("^dns:%s*$") then
 			in_dns = true
 		elseif in_dns and line:match("^[^%s#]") then
