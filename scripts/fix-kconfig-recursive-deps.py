@@ -33,23 +33,23 @@ def main() -> int:
     # qt5base-gui depends on the OpenGL build option through its package
     # Makefile. The choice must not depend back on qt5base-gui.
     qt_old = (
-        'choice' + "\\n"
-        '    prompt "Which OpenGL variant to use"' + "\\n"
-        '    default BUILD_qt5base-gui_OPENGL_NONE' + "\\n"
-        '    depends on PACKAGE_qt5base-gui' + "\\n"
+        'choice' + "\n"
+        '    prompt "Which OpenGL variant to use"' + "\n"
+        '    default BUILD_qt5base-gui_OPENGL_NONE' + "\n"
+        '    depends on PACKAGE_qt5base-gui' + "\n"
     )
     qt_new = (
-        'choice' + "\\n"
-        '    prompt "Which OpenGL variant to use"' + "\\n"
-        '    default BUILD_qt5base-gui_OPENGL_NONE' + "\\n"
+        'choice' + "\n"
+        '    prompt "Which OpenGL variant to use"' + "\n"
+        '    default BUILD_qt5base-gui_OPENGL_NONE' + "\n"
     )
     replace_once(qt, qt_old, qt_new, "qt5base OpenGL choice recursion")
 
     # This menu dependency propagates PACKAGE_fwknopd into FWKNOPD_GPG.
     # luci-app-fwknopd selects fwknopd while depending on FWKNOPD_GPG,
     # closing a recursive dependency. Keep the feature switch independent.
-    fw_old = 'menu "Configuration"' + "\\n" + '\\tdepends on PACKAGE_fwknopd || PACKAGE_fwknop' + "\\n"
-    fw_new = 'menu "Configuration"' + "\\n"
+    fw_old = 'menu "Configuration"' + "\n" + '\tdepends on PACKAGE_fwknopd || PACKAGE_fwknop' + "\n"
+    fw_new = 'menu "Configuration"' + "\n"
     replace_once(fwknop, fw_old, fw_new, "fwknop GPG option recursion")
 
     qt_text = qt.read_text(encoding="utf-8")
