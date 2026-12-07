@@ -487,6 +487,26 @@ jobs:
           fi
           echo "✅ 状态插件校验通过"
 
+          # XG-040G-MD required app selection guard
+          # diy-part1.sh 负责 staging；这里检查 make defconfig 后仍被选入固件。
+          if [ "$PROFILE" = "nokia_xg-040g-md-ubi" ]; then
+            REQUIRED_APPS="adguardhome luci-app-adguardhome UnblockNeteaseMusic luci-app-unblockneteasemusic node ipset"
+            APP_MISS=""
+            for p in $REQUIRED_APPS; do
+              if ! grep -q "^CONFIG_PACKAGE_$p=y" .config; then
+                APP_MISS="$APP_MISS $p"
+                echo "::error::XG-040G-MD 必需应用/依赖在 defconfig 后未启用: $p"
+                echo "  package/custom/$p: $([ -d "package/custom/$p" ] && echo 存在 || echo 不存在)"
+                echo "  package index: $(grep -c "Package: $p$" tmp/.packageinfo 2>/dev/null || echo 0)"
+              fi
+            done
+            if [ -n "$APP_MISS" ]; then
+              echo "::error::XG-040G-MD 必需应用包缺失:$APP_MISS"
+              exit 1
+            fi
+            echo "✅ XG-040G-MD AdGuardHome / UnblockNeteaseMusic 包选择及依赖校验通过"
+          fi
+
           # 中文包（po 注入后才存在，缺失只警告不阻断）
           #if ! grep -q "^CONFIG_PACKAGE_luci-i18n-airoha-npu-zh-cn=y" .config; then
           #  echo "::warning::luci-i18n-airoha-npu-zh-cn 未启用（po/zh_Hans 未注入？界面将为英文）"
