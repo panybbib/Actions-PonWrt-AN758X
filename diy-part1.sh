@@ -17,7 +17,6 @@ bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
 
 # Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
-bash "$GITHUB_WORKSPACE/scripts/prepare-unblockneteasemusic.sh"
 
 # Avoid treating iptables-nft compatibility rules as legacy iptables rules in LuCI.
 python3 "$GITHUB_WORKSPACE/scripts/patch-luci-nftables-legacy-detection.py" --source "$PWD"
