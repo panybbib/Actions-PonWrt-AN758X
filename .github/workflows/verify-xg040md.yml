@@ -26,31 +26,13 @@ jobs:
           python3 -m py_compile scripts/fix-kconfig-recursive-deps.py
           TMP="$RUNNER_TEMP/kconfig-recursion-fixture"
           mkdir -p "$TMP/feeds/video/frameworks/qt5/qt5base" "$TMP/feeds/packages/net/fwknop"
-          cat > "$TMP/feeds/video/frameworks/qt5/qt5base/Config.in" <<'EOF'
-          config BUILD_qt5base-core_INOTIFY
-              bool "Use native inotify support on Linux"
-              depends on PACKAGE_qt5base-core
-          choice
-              prompt "Which OpenGL variant to use"
-              default BUILD_qt5base-gui_OPENGL_NONE
-              depends on PACKAGE_qt5base-gui
-          config BUILD_qt5base-gui_OPENGL_OPENGLES2
-              bool "es2"
-          config BUILD_qt5base-gui_OPENGL_NONE
-              bool "no"
-          endchoice
-          EOF
-          cat > "$TMP/feeds/packages/net/fwknop/Config.in" <<'EOF'
-          menu "Configuration"
-              depends on PACKAGE_fwknopd || PACKAGE_fwknop
-          config FWKNOPD_GPG
-              bool "Enable GPG support"
-              select PACKAGE_gnupg2
-          endmenu
-          EOF
+          printf '%b' 'config BUILD_qt5base-core_INOTIFY\n    bool "Use native inotify support on Linux"\n    depends on PACKAGE_qt5base-core\nchoice\n    prompt "Which OpenGL variant to use"\n    default BUILD_qt5base-gui_OPENGL_NONE\n    depends on PACKAGE_qt5base-gui\nconfig BUILD_qt5base-gui_OPENGL_OPENGLES2\n    bool "es2"\nconfig BUILD_qt5base-gui_OPENGL_NONE\n    bool "no"\nendchoice\n' > "$TMP/feeds/video/frameworks/qt5/qt5base/Config.in"
+          printf '%b' 'menu "Configuration"\n\tdepends on PACKAGE_fwknopd || PACKAGE_fwknop\nconfig FWKNOPD_GPG\n\tbool "Enable GPG support"\n\tselect PACKAGE_gnupg2\nendmenu\n' > "$TMP/feeds/packages/net/fwknop/Config.in"
           python3 scripts/fix-kconfig-recursive-deps.py --source "$TMP"
           python3 scripts/fix-kconfig-recursive-deps.py --source "$TMP"
-          ! grep -A4 '^choice
+          ! grep -Fq 'depends on PACKAGE_qt5base-gui' "$TMP/feeds/video/frameworks/qt5/qt5base/Config.in"
+          ! grep -Fq 'depends on PACKAGE_fwknopd || PACKAGE_fwknop' "$TMP/feeds/packages/net/fwknop/Config.in"
+
       - name: Validate Dashboard temperature Chinese translations
         run: |
           set -Eeuo pipefail
