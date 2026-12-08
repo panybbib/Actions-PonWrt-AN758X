@@ -17,7 +17,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash -n diy-part1.sh diy-part2.sh
-          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh scripts/prepare-odhcpd-dynamic-pd-pool.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh
+          bash -n scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh scripts/prepare-odhcpd-dynamic-pd-pool.sh scripts/prepare-zerotier.sh
           python3 -m py_compile scripts/fix-kconfig-recursive-deps.py
           sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
       - name: Validate Dashboard temperature Chinese translations
@@ -258,9 +258,19 @@ jobs:
           git -C "$PKG_DIR" sparse-checkout set applications/luci-app-hqos
           git -C "$PKG_DIR" checkout --detach FETCH_HEAD
           python3 scripts/patch-hqos-package.py --package "$PKG_DIR/applications/luci-app-hqos"
-          ! grep -Fq 'kmod-airoha-an7581-ppe' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'tc-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'ip-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-core' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'kmod-sched-flower' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-connmark' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-nft-connlimit' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'conntrack' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-airoha-an7581-ppe' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'an7581-bsp-ppe.0.auto' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/airoha.lua"
+          grep -Fq 'flower skip_hw' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/cpu.lua"
+          grep -Fq "option enabled '0'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
+          grep -Fq "option backend 'auto'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
 
       - name: Apply and validate the pinned NPU dashboard patch
         run: |
