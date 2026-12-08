@@ -267,6 +267,9 @@ jobs:
           grep -Fq 'kmod-nft-connlimit' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'conntrack' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'kmod-airoha-an7581-ppe' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'HQOS_AN7581_PPE_SOURCES' scripts/patch-hqos-package.py
+          grep -Fq '$(TOPDIR)/feeds' scripts/patch-hqos-package.py
+          grep -Fq 'Package/kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py
           grep -Fq 'an7581-bsp-ppe.0.auto' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/airoha.lua"
           grep -Fq 'flower skip_hw' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/cpu.lua"
           grep -Fq "option enabled '0'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
