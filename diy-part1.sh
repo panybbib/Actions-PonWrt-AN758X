@@ -237,12 +237,15 @@ grep -q 'LUCI_TITLE' "$PKG_DIR/Makefile" || die "Not a LuCI package"
 readonly HQOS_SOURCE_DIR="$PWD/tmp/hqos-luci-source"
 readonly HQOS_DEST="$PWD/package/custom/luci-app-hqos"
 [[ "$HQOS_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid HQoS source commit pin"
+[[ "$HQOS_BRANCH" == "openwrt-25.12" ]] || die "HQoS source must use upstream openwrt-25.12 branch"
 rm -rf "$HQOS_SOURCE_DIR" "$HQOS_DEST"
 git clone --filter=blob:none --no-checkout --depth=1 "$HQOS_REPO" "$HQOS_SOURCE_DIR"
 git -C "$HQOS_SOURCE_DIR" fetch --depth=1 origin "$HQOS_COMMIT"
 git -C "$HQOS_SOURCE_DIR" sparse-checkout init --cone
 git -C "$HQOS_SOURCE_DIR" sparse-checkout set applications/luci-app-hqos
 git -C "$HQOS_SOURCE_DIR" checkout --detach FETCH_HEAD
+[[ "$(git -C "$HQOS_SOURCE_DIR" rev-parse HEAD)" == "$HQOS_COMMIT" ]] || die "HQoS checkout does not match the locked commit"
+echo "[INFO] HQoS source: $HQOS_REPO / $HQOS_BRANCH / $HQOS_COMMIT"
 cp -a "$HQOS_SOURCE_DIR/applications/luci-app-hqos" "$HQOS_DEST"
 python3 "$GITHUB_WORKSPACE/scripts/patch-hqos-package.py" --package "$HQOS_DEST"
 [ -f "$HQOS_DEST/Makefile" ] || die "HQoS LuCI package was not staged"
