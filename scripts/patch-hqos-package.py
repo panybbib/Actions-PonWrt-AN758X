@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the exact openwrt-25.12 luci-app-hqos tree for AN7581 integration."""
+"""Adapt and validate the exact openwrt-25.12 luci-app-hqos tree for AN7581."""
 from pathlib import Path
 import argparse
 import re
@@ -16,7 +16,14 @@ CPU_DEPENDENCIES = (
     "kmod-sched-connmark",
     "conntrack",
 )
-BSP_GUARD = """ifneq ($(shell grep -q '^define KernelPackage/airoha-an7581-ppe$$' $(TOPDIR)/package/kernel/linux/modules/netdevices.mk && echo y),)
+ORIGINAL_BSP_GUARD = """ifneq ($(shell grep -q '^define KernelPackage/airoha-an7581-ppe$$' $(TOPDIR)/package/kernel/linux/modules/netdevices.mk && echo y),)
+LUCI_DEPENDS+=+TARGET_airoha_an7581:kmod-airoha-an7581-ppe
+endif"""
+BSP_GUARD = """# Detect the optional AN7581 BSP PPE module in any installed source feed.
+# QWRT/vendor feeds may define the package outside the upstream netdevices.mk.
+HQOS_AN7581_PPE_SOURCES := $(shell grep -RIlE --include=Makefile --include='*.mk' '^[[:space:]]*define[[:space:]]+(KernelPackage/airoha-an7581-ppe|Package/kmod-airoha-an7581-ppe)$$' $(TOPDIR)/package $(TOPDIR)/feeds $(TOPDIR)/target 2>/dev/null)
+SCAN_DEPS += $(HQOS_AN7581_PPE_SOURCES)
+ifneq ($(strip $(HQOS_AN7581_PPE_SOURCES)),)
 LUCI_DEPENDS+=+TARGET_airoha_an7581:kmod-airoha-an7581-ppe
 endif"""
 REQUIRED_FILES = (
@@ -46,6 +53,25 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit("ERROR: " + message)
 
 
+def adapt_driver_discovery(makefile_path: Path) -> str:
+    text = makefile_path.read_text(encoding="utf-8")
+    old_count = text.count(ORIGINAL_BSP_GUARD)
+    new_count = text.count(BSP_GUARD)
+
+    if old_count == 1 and new_count == 0:
+        text = text.replace(ORIGINAL_BSP_GUARD, BSP_GUARD, 1)
+        makefile_path.write_text(text, encoding="utf-8")
+        print("[OK] HQoS: broadened AN7581 BSP driver discovery to package/feeds/target")
+    elif old_count == 0 and new_count == 1:
+        print("[OK] HQoS: external-feed AN7581 BSP driver discovery already applied")
+    else:
+        raise SystemExit(
+            "ERROR: unexpected upstream AN7581 BSP dependency guard "
+            f"(upstream={old_count}, adapted={new_count})"
+        )
+    return text
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--package", type=Path, required=True)
@@ -54,15 +80,21 @@ def main() -> int:
     missing = [rel for rel in REQUIRED_FILES if not (package / rel).is_file()]
     require(not missing, "openwrt-25.12 HQoS source tree is incomplete: " + ", ".join(missing))
 
-    makefile = (package / "Makefile").read_text(encoding="utf-8")
+    makefile_path = package / "Makefile"
+    makefile = adapt_driver_discovery(makefile_path)
     for dependency in CPU_DEPENDENCIES:
         require(dependency in makefile, f"HQoS CPU/IFB package dependency is missing: {dependency}")
     require("SCAN_DEPS = $(TOPDIR)/package/kernel/linux/modules/netdevices.mk" in makefile,
-            "HQoS Makefile must rescan the kernel module definitions")
+            "HQoS upstream SCAN_DEPS base must remain intact")
     require(makefile.count(BSP_GUARD) == 1,
-            "expected one conditional AN7581 BSP PPE package guard")
-    require(makefile.count("kmod-airoha-an7581-ppe") == 1,
-            "AN7581 BSP PPE dependency must appear only inside its availability guard")
+            "expected one dynamic AN7581 BSP PPE package discovery block")
+    require(ORIGINAL_BSP_GUARD not in makefile,
+            "HQoS Makefile must not be limited to netdevices.mk")
+    require("$(TOPDIR)/package $(TOPDIR)/feeds $(TOPDIR)/target" in BSP_GUARD,
+            "AN7581 BSP discovery must include package, installed feeds and target sources")
+    require("KernelPackage/airoha-an7581-ppe" in BSP_GUARD and
+            "Package/kmod-airoha-an7581-ppe" in BSP_GUARD,
+            "AN7581 BSP discovery must accept KernelPackage and Package declarations")
     require("TARGET_airoha_an7581:kmod-airoha-an7581-ppe" in BSP_GUARD,
             "AN7581 target-qualified BSP package dependency changed")
 
@@ -102,7 +134,7 @@ def main() -> int:
     require(re.search(r"option backend ['\"]auto['\"]", config) is not None,
             "HQoS default backend must remain auto")
 
-    print("[OK] Latest openwrt-25.12 HQoS tree validated: LuCI/RPC, AN7581 guard, CPU/IFB fallback")
+    print("[OK] openwrt-25.12 HQoS validated: LuCI/RPC, optional external AN7581 BSP driver, CPU/IFB fallback")
     return 0
 
 
