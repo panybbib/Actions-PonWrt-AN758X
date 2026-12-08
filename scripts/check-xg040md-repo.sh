@@ -6,22 +6,22 @@ required_files=(
 "configs/nokia_xg-040g-md-ubi.config"
 "diy-part1.sh" "diy-part2.sh"
 "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/prepare-zerotier.sh"
-"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-unblockneteasemusic.sh"
+"scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-rtp2httpd.sh" "scripts/fix-kconfig-recursive-deps.py"
 "files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp" "files/etc/sysctl.d/99-xg040md-network.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
 "files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh"
 "upstream.lock" "docs/XG-040G-MD.md" "patches/xg-040g-md/README.md" "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
 for f in "${required_files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
 [ ! -e diy-part3.sh ] || { echo "::error::diy-part3.sh should be removed"; exit 1; }
-bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh
-python3 -c 'compile(open("scripts/patch-airoha-npu-dashboard.py", encoding="utf-8").read(), "scripts/patch-airoha-npu-dashboard.py", "exec"); compile(open("scripts/patch-hqos-package.py", encoding="utf-8").read(), "scripts/patch-hqos-package.py", "exec")'
+bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/prepare-zerotier.sh scripts/prepare-rtp2httpd.sh
+python3 -m py_compile scripts/patch-airoha-npu-dashboard.py scripts/patch-hqos-package.py scripts/fix-kconfig-recursive-deps.py
 sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh files/etc/uci-defaults/99-xg040md-network-policy files/etc/hotplug.d/net/98-xg040md-lldp files/etc/init.d/xg040md-cpufreq files/usr/sbin/xg040md-ppe-bind-rate.sh
 grep -q "nokia_xg-040g-md-ubi" .github/workflows/build-ponwrt.yml
 grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
 grep -Fxq 'HQOS_REPO=https://github.com/coolsnowwolf/luci' upstream.lock || { echo "::error::HQoS repository pin is missing"; exit 1; }
-grep -Fxq 'HQOS_COMMIT=0ad50b4efbd663fbba676971b7e67b6949209ed5' upstream.lock || { echo "::error::HQoS source commit pin is missing"; exit 1; }
-grep -Fq 'kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must remove the unavailable BSP PPE module dependency"; exit 1; }
+grep -Fxq 'HQOS_COMMIT=aa40a0548aa587a67f3750e729bfaad47c158bdd' upstream.lock || { echo "::error::HQoS source commit pin is missing"; exit 1; }
+grep -Fq 'BSP_GUARD' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must retain a conditional BSP PPE dependency guard"; exit 1; }
 grep -Fxq 'AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.0 source"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_REPO=https://github.com/Ser9ei/luci-app-zerotier' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI repository"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_TAG=v1.2.4' upstream.lock || { echo "::error::luci-app-zerotier must be pinned to v1.2.4"; exit 1; }
@@ -30,11 +30,8 @@ grep -Fxq 'ZEROTIER_VERSION=1.14.2' upstream.lock || { echo "::error::ZeroTier d
 grep -Fxq 'ZEROTIER_COMMIT=185a3a2c76e6bf1b1c0415871f43076638eb007c' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source commit"; exit 1; }
 grep -Fq 'git ls-remote "$ZEROTIER_REPO" "refs/tags/$ZEROTIER_VERSION"' scripts/prepare-zerotier.sh || { echo "::error::ZeroTier tag must resolve to the locked commit"; exit 1; }
 grep -Fxq 'ZEROTIER_SHA256=c2f64339fccf5148a7af089b896678d655fbfccac52ddce7714314a59d7bddbb' upstream.lock || { echo "::error::Unexpected ZeroTier 1.14.2 source hash"; exit 1; }
-grep -Fxq 'NFT_QOS_REPO=https://github.com/rosywrt/nft-qos' upstream.lock || { echo "::error::Unexpected nft-qos source repository"; exit 1; }
-grep -Fxq 'NFT_QOS_COMMIT=2458d96e93964df4366cc01aa02a4b2296188eb6' upstream.lock || { echo "::error::Unexpected nft-qos source commit"; exit 1; }
-grep -Fq 'prepare-nft-qos.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned nft-qos packages"; exit 1; }
-grep -Fq 'luci-app-nft-qos' diy-part1.sh || { echo "::error::luci-app-nft-qos must be installed from custom feed"; exit 1; }
-grep -Fq "option limit_enable '0'" scripts/prepare-nft-qos.sh || { echo "::error::nft-qos must default to disabled rate limiting"; exit 1; }
+! grep -Eq 'prepare-nft-qos|nft-qos|luci-app-nft-qos' diy-part1.sh || { echo "::error::Disabled nft-qos must not be staged, installed or indexed"; exit 1; }
+! grep -Fq 'NFT_QOS_' upstream.lock || { echo "::error::Retired nft-qos source pins must be removed"; exit 1; }
 grep -Fq 'prepare-zerotier.sh' diy-part1.sh || { echo "::error::diy-part1.sh must prepare the pinned ZeroTier packages"; exit 1; }
 grep -Fq 'MINIUPNPC_API_VERSION < 18' patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch || { echo "::error::ZeroTier 1.14.2 miniupnpc compatibility patch is missing"; exit 1; }
 grep -Fq 'devmem_dec() {' scripts/patch-airoha-npu-dashboard.py || { echo "::error::NPU patcher must require the upstream Frame Engine safe-read fix"; exit 1; }
@@ -85,10 +82,7 @@ grep -Fq 'vm.percpu_pagelist_high_fraction = 128' files/etc/sysctl.d/99-xg040md-
 grep -Fq 'priority -301' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::LAN discovery NOTRACK must run before conntrack"; exit 1; }
 grep -Fq 'ip daddr 239.255.255.250 udp dport 1900 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::SSDP NOTRACK rule missing"; exit 1; }
 grep -Fq 'udp dport 3702 notrack' files/etc/nftables.d/30-xg040md-discovery-notrack.nft || { echo "::error::WS-Discovery NOTRACK rule missing"; exit 1; }
-grep -Fq 'prepare-unblockneteasemusic.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage UnblockNeteaseMusic server and LuCI packages"; exit 1; }
-grep -Fq 'UnblockNeteaseMusic luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::both UnblockNeteaseMusic packages must be indexed"; exit 1; }
-grep -Fq 'luci-compat' scripts/prepare-unblockneteasemusic.sh || { echo "::error::Legacy Lua LuCI compatibility dependency handling is missing"; exit 1; }
-grep -Fq 'SOURCE_COMMIT="14ce7c68f8576329f9fa41ea9288a0f03bfdbf45"' scripts/prepare-unblockneteasemusic.sh || { echo "::error::UnblockNeteaseMusic source commit pin changed"; exit 1; }
+! grep -Eqi 'prepare-unblockneteasemusic|UnblockNeteaseMusic|luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::UBNM must remain excluded from the default firmware"; exit 1; }
 
 echo "[OK] XG-040G-MD repository checks passed."
 
