@@ -47,7 +47,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq python3-yaml
+          sudo apt-get install -y -qq python3-yaml lua5.1
           python3 - <<'PY'
           import yaml
           for path in (".github/workflows/build-ponwrt.yml", ".github/workflows/verify-xg040md.yml"):
@@ -247,9 +247,10 @@ jobs:
           grep -Fq 'voltage_volts' "$JS"
           grep -Fq 'tx_bias_ma' "$JS"
           echo "[OK] ONU optics LuCI package, ACL and telemetry view validated."
-      - name: Apply and validate pinned HQoS package adaptation
+      - name: Apply and validate upstream HQoS with open-source Airoha TC backend
         run: |
           set -Eeuo pipefail
+          sudo apt-get install -y -qq lua5.1
           source ./upstream.lock
           PKG_DIR="$RUNNER_TEMP/luci-app-hqos"
           git clone --filter=blob:none --no-checkout --depth=1 "$HQOS_REPO" "$PKG_DIR"
@@ -258,25 +259,48 @@ jobs:
           git -C "$PKG_DIR" sparse-checkout set applications/luci-app-hqos
           git -C "$PKG_DIR" checkout --detach FETCH_HEAD
           python3 scripts/patch-hqos-package.py --package "$PKG_DIR/applications/luci-app-hqos"
-          grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'tc-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'ip-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'kmod-sched-core' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'kmod-sched-flower' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'kmod-sched-connmark' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'kmod-nft-connlimit' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'conntrack' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'kmod-airoha-an7581-ppe' "$PKG_DIR/applications/luci-app-hqos/Makefile"
-          grep -Fq 'HQOS_AN7581_PPE_SOURCES' scripts/patch-hqos-package.py
-          grep -Fq '$(TOPDIR)/feeds' scripts/patch-hqos-package.py
-          grep -Fq 'Package/kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py
-          hqos_probe_root="$(mktemp -d)"
-          mkdir -p "$hqos_probe_root/package" "$hqos_probe_root/feeds/qwrt" "$hqos_probe_root/target"
-          printf 'define Package/kmod-airoha-an7581-ppe\nendef\n' > "$hqos_probe_root/feeds/qwrt/Makefile"
-          hqos_probe_pattern='^[[:space:]]*define[[:space:]]+(KernelPackage/airoha-an7581-ppe|Package/kmod-airoha-an7581-ppe)          grep -Fq 'an7581-bsp-ppe.0.auto' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/airoha.lua"
-          grep -Fq 'flower skip_hw' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/cpu.lua"
-          grep -Fq "option enabled '0'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
-          grep -Fq "option backend 'auto'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
+          python3 -m py_compile scripts/fix-kconfig-recursive-deps.py scripts/patch-hqos-package.py
+          python3 scripts/patch-hqos-package.py --package "$PKG_DIR/applications/luci-app-hqos"
+
+          APP="$PKG_DIR/applications/luci-app-hqos"
+          test -s "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          test ! -e "$APP/root/usr/lib/lua/hqos/airoha.lua"
+          ! grep -R -nE 'an7581-bsp-ppe\.0\.auto|kmod-airoha-an7581-ppe|airoha%-hqos%-v1' "$APP"
+          ! grep -Fq 'kmod-airoha-an7581-ppe' "$APP/Makefile"
+          grep -Fq 'TARGET_airoha_an7581:kmod-sched-ets' "$APP/Makefile"
+          grep -Fq 'tc-full' "$APP/Makefile"
+          grep -Fq 'kmod-ifb' "$APP/Makefile"
+          grep -Fq 'kmod-sched-core' "$APP/Makefile"
+          grep -Fq 'kmod-sched-flower' "$APP/Makefile"
+          grep -Fq 'kmod-sched-connmark' "$APP/Makefile"
+          grep -Fq 'kmod-nft-connlimit' "$APP/Makefile"
+
+          grep -Fq "['airoha-tc']" "$APP/root/usr/lib/lua/hqos/manager.lua"
+          grep -Fq "if name=='airoha-ppe' then name='auto' end" "$APP/root/usr/lib/lua/hqos/manager.lua"
+          grep -Fq 'fallback_reason' "$APP/root/usr/lib/lua/hqos/manager.lua"
+          grep -Fq 'htb default 1 offload' "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          grep -Fq 'ets bands 8' "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          grep -Fq 'ethtool -i' "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          grep -Fq 'skip_sw' "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          grep -Fq 'skbedit queue_mapping' "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          grep -Fq 'in_hw' "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          grep -Fq 'Airoha TC upload MAC offload is not verified' "$APP/root/usr/lib/lua/hqos/airoha_tc.lua"
+          grep -Fq 'flow_offloading_hw' "$APP/root/usr/lib/lua/hqos/cpu.lua"
+          grep -Fq 'restore_firewall_hw_offload' "$APP/root/usr/lib/lua/hqos/cpu.lua"
+          grep -Fq 'hardware_flowtable_offload() ~= false' "$APP/root/usr/lib/lua/hqos/cpu.lua"
+          grep -Fq 'flower skip_hw' "$APP/root/usr/lib/lua/hqos/cpu.lua"
+          grep -Fq "option enabled '0'" "$APP/root/etc/config/hqos"
+          grep -Fq "option backend 'auto'" "$APP/root/etc/config/hqos"
+          grep -Fq "Airoha Linux HTB / ETS (candidate)" "$APP/htdocs/luci-static/resources/view/hqos.js"
+          grep -Fq 'fallback_reason' "$APP/htdocs/luci-static/resources/view/hqos.js"
+          grep -Fq 'Airoha TC 探测结果' "$APP/po/zh_Hans/hqos.po"
+
+          for file in "$APP"/root/usr/lib/lua/hqos/*.lua; do
+            luac5.1 -p "$file"
+          done
+          luac5.1 -p "$APP/root/usr/libexec/rpcd/hqos"
+          python3 -m json.tool "$APP/root/usr/share/rpcd/acl.d/luci-app-hqos.json" >/dev/null
+          python3 -m json.tool "$APP/root/usr/share/luci/menu.d/luci-app-hqos.json" >/dev/null
 
       - name: Apply and validate the pinned NPU dashboard patch
         run: |
