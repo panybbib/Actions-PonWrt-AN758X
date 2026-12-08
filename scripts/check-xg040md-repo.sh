@@ -135,5 +135,6 @@ grep -Fq 'admin/status/overview' scripts/prepare-luci-app-pon-status.sh || { ech
 grep -Fq 'STATUS_MENU' scripts/prepare-luci-app-pon-status.sh || { echo "::error::ONU optics status menu patch is missing"; exit 1; }
 ! grep -Eq 'prepare-nft-qos|nft-qos|luci-app-nft-qos' diy-part1.sh || { echo "::error::Disabled nft-qos must not be staged, installed or indexed"; exit 1; }
 ! grep -Eqi 'prepare-unblockneteasemusic|UnblockNeteaseMusic|luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::UBNM must remain excluded from the default firmware"; exit 1; }
+! grep -Fq 'NFT_QOS_' upstream.lock || { echo "::error::Retired nft-qos source pins must be removed"; exit 1; }
 
 echo "[OK] ImmortalWrt base, PON feed pins, DTS overlay and EN7581 patch overlay checks passed."
