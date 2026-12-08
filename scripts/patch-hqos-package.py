@@ -34,7 +34,7 @@ def main() -> int:
         raise SystemExit("ERROR: BSP PPE dependency must only exist inside package-source availability guard")
     airoha = paths["airoha"].read_text(encoding="utf-8")
     for token in ("an7581-bsp-ppe.0.auto", "M.path .. '/hqos_clients'", "M.path .. '/status'",
-                  "airoha-hqos-v1 max_clients=", "initialized=1 npu_ready=1", "admission=1 failed=0"):
+                  "airoha%-hqos%-v1 max_clients=", "initialized=1 npu_ready=1", "admission=1 failed=0"):
         if token not in airoha:
             raise SystemExit(f"ERROR: HQoS Airoha backend interface changed: {token}")
     cpu = paths["cpu"].read_text(encoding="utf-8")
