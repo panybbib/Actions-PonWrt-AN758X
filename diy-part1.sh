@@ -340,7 +340,7 @@ echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
  package feeds target 2>/dev/null || true)"
 if [[ -n "$HQOS_BSP_PPE_SOURCES" ]]; then
   echo "[OK] HQoS: found AN7581 BSP PPE package source:"
-  printf '  %s\\n' "$HQOS_BSP_PPE_SOURCES"
+  printf '  %s\n' "$HQOS_BSP_PPE_SOURCES"
 else
   echo "::warning::HQoS: no AN7581 BSP PPE package source found in package/, feeds/ or target/; Airoha hardware backend unavailable, CPU/IFB is the fallback."
 fi
