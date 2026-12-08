@@ -68,6 +68,53 @@ jobs:
           grep -Fq 'HQOS_AN7581_PPE_SOURCES' scripts/patch-hqos-package.py
           grep -Fq '$(TOPDIR)/feeds' scripts/patch-hqos-package.py
           grep -Fq 'Package/kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py
+          hqos_probe_root="$(mktemp -d)"
+          mkdir -p "$hqos_probe_root/package" "$hqos_probe_root/feeds/qwrt" "$hqos_probe_root/target"
+          printf 'define Package/kmod-airoha-an7581-ppe\nendef\n' > "$hqos_probe_root/feeds/qwrt/Makefile"
+          hqos_probe_pattern='^[[:space:]]*define[[:space:]]+(KernelPackage/airoha-an7581-ppe|Package/kmod-airoha-an7581-ppe)          grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'tc-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'ip-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-core' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-flower' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-connmark' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-nft-connlimit' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'conntrack' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'an7581-bsp-ppe.0.auto' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/airoha.lua"
+          grep -Fq 'flower skip_hw' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/cpu.lua"
+          grep -Fq "option enabled '0'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
+          grep -Fq "option backend 'auto'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
+
+      - name: Apply and validate the pinned NPU dashboard patch
+        env:
+          DASHBOARD_PATCH_MODE: stable
+        run: |
+          set -Eeuo pipefail
+          source ./upstream.lock
+          PKG_DIR="$RUNNER_TEMP/luci-app-airoha-npu"
+          git clone --no-checkout --filter=blob:none "$AIROHA_NPU_UI_REPO" "$PKG_DIR"
+          git -C "$PKG_DIR" fetch --depth=1 origin "$AIROHA_NPU_UI_COMMIT"
+          git -C "$PKG_DIR" checkout --detach FETCH_HEAD
+          python3 scripts/patch-airoha-npu-dashboard.py --mode "$DASHBOARD_PATCH_MODE" --package "$PKG_DIR"
+          sh -n "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          node --check "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          python3 -m json.tool "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json" >/dev/null
+          grep -Fq 'AIROHA_OC_MIN_MHZ=500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1400' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'setOverclock' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'case "$target_mhz" in' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'target_mhz % 25' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'target_mhz % 50' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'PLL readback did not match requested frequency' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'setOverclock' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1400, 1400);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'function counterRate(current, previous, elapsedMs)' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'function buildFeRates(' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq 'WDT IRQ lines' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          ! grep -q '/dev/mem' "$PKG_DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+
+          hqos_probe_found="$(grep -RIlE --include=Makefile --include='*.mk' "$hqos_probe_pattern" "$hqos_probe_root/package" "$hqos_probe_root/feeds" "$hqos_probe_root/target" 2>/dev/null)"
+          test "$hqos_probe_found" = "$hqos_probe_root/feeds/qwrt/Makefile" || { echo "::error::HQoS external-feed BSP driver discovery test failed"; exit 1; }
+          rm -rf "$hqos_probe_root"
           grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'tc-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'ip-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
