@@ -65,7 +65,7 @@ def main() -> int:
         "path = '/sys/bus/platform/devices/an7581-bsp-ppe.0.auto'",
         "M.path .. '/hqos_clients'",
         "M.path .. '/status'",
-        "airoha-hqos-v1 max_clients=",
+        "airoha%-hqos%-v1 max_clients=",
         "initialized=1 npu_ready=1",
         "admission=1 failed=0",
     ):
