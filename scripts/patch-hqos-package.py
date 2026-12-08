@@ -536,7 +536,8 @@ def main() -> int:
     for token in ("ethtool -i", "airoha_eth", "htb default 1 offload", "ets bands 8",
                   "skbedit queue_mapping", "skip_sw", "in_hw",
                   "Airoha TC upload MAC offload is not verified",
-                  "tc -s -d filter show", "qdma_channels = 4"):
+                  "Airoha per-MAC hardware shaping is not validated",
+                  "classification_verified = false", "tc -s -d filter show", "qdma_channels = 4"):
         require(token in airoha_tc, f"open-source Airoha TC validation contract missing: {token}")
     require("an7581-bsp-ppe.0.auto" not in airoha_tc and "airoha-an7581-ppe" not in airoha_tc,
             "new Airoha TC backend must not reference the private BSP sysfs/module ABI")
