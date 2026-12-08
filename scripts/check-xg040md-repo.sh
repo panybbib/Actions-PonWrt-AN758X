@@ -14,7 +14,7 @@ required_files=(
   "configs/nokia_xg-040g-md-ubi.config" "diy-part1.sh" "diy-part2.sh" "upstream.lock"
   "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/check-applied-airoha-patches.sh" "scripts/patch-pon-dts.py"
   "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py"
-  "scripts/prepare-zerotier.sh" "scripts/prepare-nft-qos.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-unblockneteasemusic.sh" "scripts/prepare-luci-app-pon-status.sh"
+  "scripts/prepare-zerotier.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-luci-app-pon-status.sh"
   "scripts/prepare-odhcpd-dynamic-pd-pool.sh" "scripts/check-odhcpd-pd-patch.py"
   "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
   "patches/xg-040g-md/README.md"
@@ -83,7 +83,7 @@ source upstream.lock
 [ "$AIROHA_NPU_MAILBOX_ORDERING_FIX_COMMIT" = "ca676912a9fc9cd012e5ba3e15406736505263c2" ]
 
 bash -n diy-part1.sh diy-part2.sh scripts/check-xg040md-config.sh scripts/check-xg040md-repo.sh scripts/check-applied-airoha-patches.sh
-bash -n scripts/prepare-zerotier.sh scripts/prepare-nft-qos.sh scripts/prepare-rtp2httpd.sh scripts/prepare-unblockneteasemusic.sh scripts/prepare-luci-app-pon-status.sh scripts/prepare-odhcpd-dynamic-pd-pool.sh
+bash -n scripts/prepare-zerotier.sh scripts/prepare-rtp2httpd.sh scripts/prepare-luci-app-pon-status.sh scripts/prepare-odhcpd-dynamic-pd-pool.sh
 python3 -m py_compile scripts/check-odhcpd-pd-patch.py
 python3 - <<'PY'
 from pathlib import Path
@@ -133,9 +133,7 @@ grep -Fq 'CONFIG_PACKAGE_luci-app-pon-status=y' configs/nokia_xg-040g-md-ubi.con
 grep -Fq 'PON_STATUS_UI_COMMIT' upstream.lock || { echo "::error::ONU optics UI source pin missing"; exit 1; }
 grep -Fq 'admin/status/overview' scripts/prepare-luci-app-pon-status.sh || { echo "::error::ONU optics ACL is not bound to the status overview route"; exit 1; }
 grep -Fq 'STATUS_MENU' scripts/prepare-luci-app-pon-status.sh || { echo "::error::ONU optics status menu patch is missing"; exit 1; }
-grep -Fq 'prepare-unblockneteasemusic.sh' diy-part1.sh || { echo "::error::diy-part1.sh must stage UnblockNeteaseMusic server and LuCI packages"; exit 1; }
-grep -Fq 'UnblockNeteaseMusic luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::both UnblockNeteaseMusic packages must be indexed"; exit 1; }
-grep -Fq 'luci-compat' scripts/prepare-unblockneteasemusic.sh || { echo "::error::Legacy Lua LuCI compatibility dependency handling is missing"; exit 1; }
-grep -Fq 'SOURCE_COMMIT="14ce7c68f8576329f9fa41ea9288a0f03bfdbf45"' scripts/prepare-unblockneteasemusic.sh || { echo "::error::UnblockNeteaseMusic source commit pin changed"; exit 1; }
+! grep -Eq 'prepare-nft-qos|nft-qos|luci-app-nft-qos' diy-part1.sh || { echo "::error::Disabled nft-qos must not be staged, installed or indexed"; exit 1; }
+! grep -Eqi 'prepare-unblockneteasemusic|UnblockNeteaseMusic|luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::UBNM must remain excluded from the default firmware"; exit 1; }
 
 echo "[OK] ImmortalWrt base, PON feed pins, DTS overlay and EN7581 patch overlay checks passed."
