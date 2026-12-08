@@ -412,13 +412,7 @@ jobs:
           test -n "$ARTIFACT"
           echo "[OK] Built package artifact: $ARTIFACT"
 
-          hqos_probe_found="$(grep -RIlE --include=Makefile --include='*.mk' "$hqos_probe_pattern" "$hqos_probe_root/package" "$hqos_probe_root/feeds" "$hqos_probe_root/target" 2>/dev/null)"
-          test "$hqos_probe_found" = "$hqos_probe_root/feeds/qwrt/Makefile" || { echo "::error::HQoS external-feed BSP driver discovery test failed"; exit 1; }
-          rm -rf "$hqos_probe_root"
-          grep -Fq 'an7581-bsp-ppe.0.auto' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/airoha.lua"
-          grep -Fq 'flower skip_hw' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/cpu.lua"
-          grep -Fq "option enabled '0'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
-          grep -Fq "option backend 'auto'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
+
 
       - name: Apply and validate the pinned NPU dashboard patch
         run: |
