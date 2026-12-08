@@ -98,7 +98,6 @@ python3 "$GITHUB_WORKSPACE/scripts/patch-hqos-package.py" --package "$HQOS_DEST"
 [ -f "$HQOS_DEST/Makefile" ] || die "HQoS LuCI package was not staged"
 
 bash "$GITHUB_WORKSPACE/scripts/prepare-rtp2httpd.sh"
-bash "$GITHUB_WORKSPACE/scripts/prepare-nft-qos.sh"
 
 # Register package/custom as a local feed; otherwise Kconfig cannot see the package.
 CUSTOM_FEED_LINE="src-link custom $PWD/package/custom"
@@ -111,13 +110,10 @@ fi
 ./scripts/feeds update custom
 
 ./scripts/feeds install -p custom "$PKG_NAME"
-./scripts/feeds install -p custom UnblockNeteaseMusic
-./scripts/feeds install -p custom luci-app-unblockneteasemusic
 ./scripts/feeds install -p custom luci-app-hqos
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
-./scripts/feeds install -p custom nft-qos
-./scripts/feeds install -p custom luci-app-nft-qos
+python3 "$GITHUB_WORKSPACE/scripts/fix-kconfig-recursive-deps.py" --source "$PWD"
 
 # Register the repository-owned PPPoE Relay LuCI package as a dedicated local feed.
 # This makes package metadata indexing point directly at the version-controlled source.
@@ -174,8 +170,8 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in UnblockNeteaseMusic luci-app-unblockneteasemusic "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn nft-qos luci-app-nft-qos \
-  luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
+for p in "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
+  luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
   openssh-sftp-server; do
   grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
