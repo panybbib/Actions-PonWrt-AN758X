@@ -13,7 +13,7 @@ required_files=(
   ".github/workflows/build-ponwrt.yml" ".github/workflows/verify-xg040md.yml"
   "configs/nokia_xg-040g-md-ubi.config" "diy-part1.sh" "diy-part2.sh" "upstream.lock"
   "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/check-applied-airoha-patches.sh" "scripts/patch-pon-dts.py"
-  "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py"
+  "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/hqos-airoha-tc.lua"
   "scripts/prepare-zerotier.sh" "scripts/fix-kconfig-recursive-deps.py" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-luci-app-pon-status.sh"
   "scripts/prepare-odhcpd-dynamic-pd-pool.sh" "scripts/check-odhcpd-pd-patch.py"
   "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
@@ -68,6 +68,16 @@ grep -Fq 'phylink_disconnect_phy(dev->phylink);' diy-part1.sh || { echo "::error
 ! grep -Fq 'airoha_ppe_debugfs_config_show' "patches/xg-040g-md/925-net-airoha-add-PON-PPE-offload-metadata.patch" || { echo "::error::Temporary PPE register-dump debugfs node must not remain"; exit 1; }
 
 source upstream.lock
+grep -Fxq 'HQOS_REPO=https://github.com/coolsnowwolf/luci' upstream.lock || { echo "::error::HQoS repository pin is missing"; exit 1; }
+grep -Fxq 'HQOS_COMMIT=aa40a0548aa587a67f3750e729bfaad47c158bdd' upstream.lock || { echo "::error::HQoS source commit pin is missing"; exit 1; }
+grep -Fq 'strip_private_bsp_guard' scripts/patch-hqos-package.py || { echo "::error::HQoS must strip the closed-source PPE dependency"; exit 1; }
+grep -Fq 'require("kmod-airoha-an7581-ppe" not in makefile' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must reject the private PPE package dependency"; exit 1; }
+grep -Fq 'airoha_tc.lua' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must stage the open-source Airoha TC backend"; exit 1; }
+grep -Fq 'htb default 1 offload' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must request HTB hardware offload"; exit 1; }
+grep -Fq 'ets bands 8' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must validate ETS"; exit 1; }
+grep -Fq 'skip_sw' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha MAC classifier must be hardware-only"; exit 1; }
+grep -Fq 'Airoha TC upload MAC offload is not verified' scripts/hqos-airoha-tc.lua || { echo "::error::Unsupported upload MAC direction must fail closed"; exit 1; }
+grep -Fq 'hardware_flowtable_offload() ~= false' scripts/patch-hqos-package.py || { echo "::error::CPU/IFB status must detect re-enabled hardware flow offload"; exit 1; }
 [ "$IMMORTALWRT_REPO" = "https://github.com/immortalwrt/immortalwrt" ]
 [ "$IMMORTALWRT_BRANCH" = "master" ]
 [ "$IMMORTALWRT_COMMIT" = "73bc086a62f951d96e5d7404f04c4d73e141cad2" ]
