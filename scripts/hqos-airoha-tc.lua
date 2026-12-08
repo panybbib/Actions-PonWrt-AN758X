@@ -117,7 +117,9 @@ function M.diagnostics()
   },
   download_mac = {
    supported = false,
-   reason = 'requires skip_sw flower + skbedit queue_mapping to be accepted in hardware'
+   classification_verified = false,
+   traffic_seen = false,
+   reason = '当前 Linux 6.18 Airoha PPE 将硬件加速流量按 DSA/GDM 端口分配 QoS channel，尚无可证明的客户端 MAC 到 QDMA 队列映射；按 MAC 硬件整形保持禁用并回退 CPU/IFB'
   }
  }
  if not fs.access('/sbin/tc') then
@@ -142,7 +144,7 @@ function M.diagnostics()
  result.driver_ok = #matched > 0
  if result.driver_ok then
   result.driver = 'airoha_eth'
-  result.reason = 'Airoha TC candidate detected; HTB/ETS and both MAC directions are verified during apply'
+  result.reason = '已识别 airoha_eth 驱动；当前驱动的 PPE 流量按端口分配 QoS channel，尚未验证按客户端 MAC 分类到 QDMA 队列，因此不启用 per-MAC 硬件整形'
  else
   result.reason = 'No selected WAN/LAN netdev resolves to the running airoha_eth driver'
  end
@@ -150,6 +152,12 @@ function M.diagnostics()
 end
 
 function M.probe()
+ -- Do not auto-select an unverified per-MAC backend. The current open-source
+ -- PPE maps accelerated flows by DSA/GDM port, not by client MAC.
+ return nil
+end
+
+function M._probe_candidate_disabled()
  local d = M.diagnostics()
  if not d.driver_ok or not fs.access('/sbin/tc') then return nil end
  return {
@@ -248,6 +256,9 @@ function M.apply(clients, snapshot)
  if #download == 0 then return end
  assert(#download <= 3, 'Airoha QDMA has four QoS channels; one is reserved for the default class, so at most three per-MAC classes can be allocated')
  local s = snapshot.selection or selection()
+ if #download > 0 then
+  error('Airoha per-MAC hardware shaping is not validated: PPE QoS channels are assigned by DSA/GDM port, not by a proven client-MAC classifier. CPU/IFB fallback required', 0)
+ end
  local port
  for _, c in ipairs(download) do
   local dev = fdb_port(s.root, c.mac)
@@ -288,7 +299,7 @@ function M.apply(clients, snapshot)
    -- ETS is installed beneath each HTB leaf. The driver must accept both
    -- TC_SETUP_QDISC_HTB and TC_SETUP_QDISC_ETS for this class/channel.
    run('tc qdisc add dev ' .. quote(port) .. ' parent 7:' .. minor ..
-    ' handle ' .. (10 + minor) .. ': ets bands 8 strict 4 quanta 1514 1514 1514 1514')
+    ' handle ' .. (10 + minor) .. ': ets bands 8 strict 4 quanta 1514 1514 1514 1514 1514 1514 1514 1514')
    local ets = output('tc -d qdisc show dev ' .. quote(port) .. ' parent 7:' .. minor)
    assert(ets:find('ets', 1, true) and
     (ets:find('offload', 1, true) or ets:find('in_hw', 1, true)),
@@ -339,9 +350,8 @@ function M.status()
   end
   d.ets_offload_verified = ets_ok
   d.qdma_available = d.htb_offload_verified and d.ets_offload_verified and state.qdma_allocated ~= nil
-  d.download_mac = { supported = d.qdma_available, traffic_seen = false,
-   reason = d.qdma_available and 'skip_sw filters and HTB/ETS qdiscs are reported in hardware' or
-    'HTB, ETS or QDMA runtime state is no longer verified' }
+  d.download_mac = { supported = false, classification_verified = false, traffic_seen = false,
+   reason = '规则 in_hw 仅表示过滤器已安装到硬件，不证明真实客户端流量命中对应 QDMA 队列；当前按 MAC 硬件分类尚未验证，保持 CPU/IFB 回退' }
   d.download_filters = {}
   local text = output('tc -s -d filter show dev ' .. quote(state.port) .. ' parent 7:')
   for _, c in ipairs(state.clients or {}) do
@@ -355,6 +365,7 @@ function M.status()
    }
    if not in_hw then d.download_mac.supported = false end
    if (bytes or 0) > 0 then d.download_mac.traffic_seen = true end
+   d.download_filters[c.mac].classification_verified = false
   end
  end
  return d
