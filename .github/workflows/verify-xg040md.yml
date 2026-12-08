@@ -261,6 +261,59 @@ jobs:
           grep -Fq 'HQOS_AN7581_PPE_SOURCES' scripts/patch-hqos-package.py
           grep -Fq '$(TOPDIR)/feeds' scripts/patch-hqos-package.py
           grep -Fq 'Package/kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py
+          hqos_probe_root="$(mktemp -d)"
+          mkdir -p "$hqos_probe_root/package" "$hqos_probe_root/feeds/qwrt" "$hqos_probe_root/target"
+          printf 'define Package/kmod-airoha-an7581-ppe\nendef\n' > "$hqos_probe_root/feeds/qwrt/Makefile"
+          hqos_probe_pattern='^[[:space:]]*define[[:space:]]+(KernelPackage/airoha-an7581-ppe|Package/kmod-airoha-an7581-ppe)          grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'tc-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'ip-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-core' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-flower' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-sched-connmark' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'kmod-nft-connlimit' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'conntrack' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'an7581-bsp-ppe.0.auto' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/airoha.lua"
+          grep -Fq 'flower skip_hw' "$PKG_DIR/applications/luci-app-hqos/root/usr/lib/lua/hqos/cpu.lua"
+          grep -Fq "option enabled '0'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
+          grep -Fq "option backend 'auto'" "$PKG_DIR/applications/luci-app-hqos/root/etc/config/hqos"
+
+      - name: Apply and validate the pinned NPU dashboard patch
+        run: |
+          set -Eeuo pipefail
+          source ./upstream.lock
+          PKG_DIR="$RUNNER_TEMP/luci-app-airoha-npu"
+          STABLE_DIR="$RUNNER_TEMP/luci-app-airoha-npu-stable"
+          git clone --no-checkout --filter=blob:none "$AIROHA_NPU_UI_REPO" "$PKG_DIR"
+          git -C "$PKG_DIR" fetch --depth=1 origin "$AIROHA_NPU_UI_COMMIT"
+          git -C "$PKG_DIR" checkout --detach FETCH_HEAD
+          cp -a "$PKG_DIR" "$STABLE_DIR"
+          python3 scripts/patch-airoha-npu-dashboard.py --mode stable --package "$STABLE_DIR"
+          python3 scripts/patch-airoha-npu-dashboard.py --mode experimental --package "$PKG_DIR"
+          for DIR in "$STABLE_DIR" "$PKG_DIR"; do
+            sh -n "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            node --check "$DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            python3 -m json.tool "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json" >/dev/null
+            grep -Fq 'AIROHA_OC_MIN_MHZ=500' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'setOverclock' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'setMinFreq' "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+            grep -Fq 'uci_persist_cpufreq' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'set_min_freq()' "$DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+            grep -Fq 'config_load cpufreq' "$DIR/root/etc/init.d/airoha-npu"
+            grep -Fq '/etc/init.d/airoha-npu enable' "$DIR/root/etc/uci-defaults/90-airoha-npu"
+            grep -Fq '+jsonfilter' "$DIR/Makefile"
+            grep -Fq 'var OC_TESTED_MHZ = 1400;' "$DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+            ! grep -q '/dev/mem' "$DIR/root/usr/share/rpcd/acl.d/luci-app-airoha-npu.json"
+          done
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1400' "$STABLE_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1400, 1400);' "$STABLE_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          ! grep -Fq '/etc/airoha-npu-overclock.enabled' "$STABLE_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'AIROHA_OC_MAX_MHZ=1500' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+          grep -Fq 'ocMax = Math.min(parseInt(ocMax) || 1500, 1500);' "$PKG_DIR/htdocs/luci-static/resources/view/airoha_npu/status.js"
+          grep -Fq '/etc/airoha-npu-overclock.enabled' "$PKG_DIR/root/usr/libexec/rpcd/luci.airoha_npu"
+
+          hqos_probe_found="$(grep -RIlE --include=Makefile --include='*.mk' "$hqos_probe_pattern" "$hqos_probe_root/package" "$hqos_probe_root/feeds" "$hqos_probe_root/target" 2>/dev/null)"
+          test "$hqos_probe_found" = "$hqos_probe_root/feeds/qwrt/Makefile" || { echo "::error::HQoS external-feed BSP driver discovery test failed"; exit 1; }
+          rm -rf "$hqos_probe_root"
           grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'tc-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'ip-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
