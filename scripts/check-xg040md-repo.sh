@@ -5,7 +5,7 @@ required_files=(
 ".github/workflows/verify-xg040md.yml"
 "configs/nokia_xg-040g-md-ubi.config"
 "diy-part1.sh" "diy-part2.sh"
-"scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/prepare-zerotier.sh"
+"scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/hqos-airoha-tc.lua" "scripts/prepare-zerotier.sh"
 "scripts/xg040md-runtime-check.sh" "scripts/xg040md-flash-info.sh" "scripts/prepare-rtp2httpd.sh" "scripts/fix-kconfig-recursive-deps.py"
 "files/etc/uci-defaults/99-xg040md-network-policy" "files/etc/hotplug.d/net/98-xg040md-lldp" "files/etc/sysctl.d/99-xg040md-network.conf" "files/etc/nftables.d/30-xg040md-discovery-notrack.nft"
 "files/etc/init.d/xg040md-cpufreq" "files/usr/sbin/xg040md-ppe-bind-rate.sh"
@@ -21,7 +21,14 @@ grep -q "PONWRT_COMMIT" .github/workflows/build-ponwrt.yml
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::diy-part1.sh must apply the stable NPU dashboard patch"; exit 1; }
 grep -Fxq 'HQOS_REPO=https://github.com/coolsnowwolf/luci' upstream.lock || { echo "::error::HQoS repository pin is missing"; exit 1; }
 grep -Fxq 'HQOS_COMMIT=aa40a0548aa587a67f3750e729bfaad47c158bdd' upstream.lock || { echo "::error::HQoS source commit pin is missing"; exit 1; }
-grep -Fq 'BSP_GUARD' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must retain a conditional BSP PPE dependency guard"; exit 1; }
+grep -Fq 'strip_private_bsp_guard' scripts/patch-hqos-package.py || { echo "::error::HQoS must strip the closed-source PPE dependency"; exit 1; }
+grep -Fq 'require("kmod-airoha-an7581-ppe" not in makefile' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must reject the private PPE package dependency"; exit 1; }
+grep -Fq 'airoha_tc.lua' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must stage the open-source Airoha TC backend"; exit 1; }
+grep -Fq 'htb default 1 offload' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must request HTB hardware offload"; exit 1; }
+grep -Fq 'ets bands 8' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must validate ETS"; exit 1; }
+grep -Fq 'skip_sw' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha MAC classifier must be hardware-only"; exit 1; }
+grep -Fq 'Airoha TC upload MAC offload is not verified' scripts/hqos-airoha-tc.lua || { echo "::error::Unsupported upload MAC direction must fail closed"; exit 1; }
+grep -Fq 'hardware_flowtable_offload() ~= false' scripts/patch-hqos-package.py || { echo "::error::CPU/IFB status must detect re-enabled hardware flow offload"; exit 1; }
 grep -Fxq 'AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.0 source"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_REPO=https://github.com/Ser9ei/luci-app-zerotier' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI repository"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_TAG=v1.2.4' upstream.lock || { echo "::error::luci-app-zerotier must be pinned to v1.2.4"; exit 1; }
