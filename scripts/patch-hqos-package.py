@@ -39,8 +39,6 @@ OLD_BACKENDS = """local backends = {['mtk-ppe']=require 'hqos.mtk', ['airoha-ppe
 local backend
 local function select_backend(cursor, name)
  name=name or cursor:get('hqos','global','backend') or 'auto'
- -- Migrate a persisted private-QWRT backend choice to automatic selection.
- if name=='airoha-ppe' then name='auto' end
  if name=='auto' then
   if backends['qca-ppe'].probe() then name='qca-ppe'
   elseif backends['airoha-ppe'].probe() then name='airoha-ppe'
