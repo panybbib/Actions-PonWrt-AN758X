@@ -271,6 +271,87 @@ fi
 ./scripts/feeds install -f -p custom "$PKG_NAME"
 ./scripts/feeds install -f -p custom luci-app-pon-status
 ./scripts/feeds install -f -p custom luci-app-hqos
+
+# Report the optional AN7581 BSP PPE driver source after all feeds have been installed.
+# This may be supplied by a vendor/QWRT feed; do not mistake the generic airoha_eth
+# driver for the private an7581_bsp_ppe sysfs ABI required by luci-app-hqos.
+HQOS_BSP_PPE_SOURCES="$(grep -RIlE --include=Makefile --include='*.mk' '^[[:space:]]*define[[:space:]]+(KernelPackage/airoha-an7581-ppe|Package/kmod-airoha-an7581-ppe)./scripts/feeds install -p custom rtp2httpd
+./scripts/feeds install -p custom luci-app-rtp2httpd
+
+# Fix two upstream Kconfig dependency loops before prepare-tmpinfo/defconfig.
+python3 "$GITHUB_WORKSPACE/scripts/fix-kconfig-recursive-deps.py" --source "$PWD"
+
+# Register the repository-owned PPPoE Relay LuCI package as a dedicated local feed.
+# This makes package metadata indexing point directly at the version-controlled source.
+readonly PPP_RELAY_LOCAL="$GITHUB_WORKSPACE/package/local/luci-app-pppoe-relay"
+readonly PPP_RELAY_FEED_LINE="src-link local $GITHUB_WORKSPACE/package/local"
+[ -f "$PPP_RELAY_LOCAL/Makefile" ] || die "Local luci-app-pppoe-relay source is missing"
+[ -f "$PWD/feeds/packages/net/rp-pppoe/Makefile" ] || die "rp-pppoe daemon package source is missing"
+grep -Fq 'files/pppoe-relay.init $(1)/etc/init.d/pppoe-relay' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay no longer owns the expected init script"
+readonly PPP_RELAY_INIT="$PWD/feeds/packages/net/rp-pppoe/files/pppoe-relay.init"
+[ -f "$PPP_RELAY_INIT" ] || die "rp-pppoe-relay init script is missing"
+python3 - "$PPP_RELAY_INIT" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+old = '[ -z "${NEED_INTFS}" ] || return 1 # need at least 2 interfaces, one for server(s) and one for client(s)'
+new = '''if [ -n "${NEED_INTFS}" ]; then
+		logger -t pppoe-relay "Not started: unable to resolve required netifd interfaces (missing=${NEED_INTFS}; server=${server_interfaces}; client=${client_interfaces})"
+		return 1
+	fi'''
+marker = 'unable to resolve required netifd interfaces'
+if marker not in text:
+    if old not in text:
+        raise SystemExit("unexpected rp-pppoe-relay init script; missing interface validation anchor")
+    text = text.replace(old, new, 1)
+path.write_text(text, encoding="utf-8")
+if marker not in path.read_text(encoding="utf-8"):
+    raise SystemExit("failed to add PPPoE Relay interface-resolution diagnostic")
+PY
+grep -Fq 'unable to resolve required netifd interfaces' "$PPP_RELAY_INIT" || die "PPPoE Relay interface diagnostic patch failed"
+if grep -qE '^src-link[[:space:]]+local[[:space:]]+' feeds.conf.default; then
+  grep -qxF "$PPP_RELAY_FEED_LINE" feeds.conf.default || die "A different local feed path is already configured"
+else
+  printf '%s\n' "$PPP_RELAY_FEED_LINE" >> feeds.conf.default
+fi
+./scripts/feeds update local
+# Do not use "scripts/feeds install" here: its preferred-feed lookup can fall
+# back to the upstream luci source package when the local index does not expose
+# this package as a distinct source. Link the repository-owned package directly.
+rm -rf "$PWD/package/feeds/luci/luci-app-pppoe-relay"
+mkdir -p "$PWD/package/feeds/local"
+rm -f "$PWD/package/feeds/local/luci-app-pppoe-relay"
+ln -s "$PPP_RELAY_LOCAL" "$PWD/package/feeds/local/luci-app-pppoe-relay"
+[ -L "$PWD/package/feeds/local/luci-app-pppoe-relay" ] || die "Local PPPoE Relay package symlink is missing"
+[ -f "$PWD/package/feeds/local/luci-app-pppoe-relay/Makefile" ] || die "Local PPPoE Relay package Makefile is not reachable"
+[ ! -e "$PWD/package/feeds/local/luci-app-pppoe-relay/root/etc/init.d/pppoe-relay" ] || die "Local LuCI package still contains the conflicting init script"
+echo "[OK] Local PPPoE Relay package linked directly; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
+
+bash "$GITHUB_WORKSPACE/scripts/prepare-zerotier.sh"
+
+rm -f tmp/.packageinfo tmp/.targetinfo
+rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
+rm -f tmp/.config-package.in tmp/.config-target.in
+make -s prepare-tmpinfo OPENWRT_BUILD=
+[ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
+for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
+  luci-app-pon-status \
+  "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
+  luci-i18n-airoha-npu-zh-cn \
+  luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
+  openssh-sftp-server; do
+  grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
+done
+echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
+ package feeds target 2>/dev/null || true)"
+if [[ -n "$HQOS_BSP_PPE_SOURCES" ]]; then
+  echo "[OK] HQoS: found AN7581 BSP PPE package source:"
+  printf '  %s\\n' "$HQOS_BSP_PPE_SOURCES"
+else
+  echo "::warning::HQoS: no AN7581 BSP PPE package source found in package/, feeds/ or target/; Airoha hardware backend will remain unavailable and CPU/IFB is the fallback."
+fi
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
 
