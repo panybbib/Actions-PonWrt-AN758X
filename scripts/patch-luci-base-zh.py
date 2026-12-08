@@ -18,15 +18,15 @@ def main():
     for msgid, msgstr in translations.items():
         qid = msgid.replace("\\", "\\\\").replace('"', '\\"')
         qstr = msgstr.replace("\\", "\\\\").replace('"', '\\"')
-        pattern = re.compile(r'(^msgid "' + re.escape(qid) + r'"\\nmsgstr )""', re.M)
+        pattern = re.compile(r'(^msgid "' + re.escape(qid) + r'"\nmsgstr )""', re.M)
         if pattern.search(text):
             text = pattern.sub(lambda m: m.group(1) + '"' + qstr + '"', text, count=1)
         elif not re.search(r'^msgid "' + re.escape(qid) + r'"$', text, re.M):
-            text += '\\nmsgid "' + qid + '"\\nmsgstr "' + qstr + '"\\n'
+            text += '\nmsgid "' + qid + '"\nmsgstr "' + qstr + '"\n'
     for msgid, msgstr in translations.items():
         qid = msgid.replace("\\", "\\\\").replace('"', '\\"')
         qstr = msgstr.replace("\\", "\\\\").replace('"', '\\"')
-        if not re.search(r'^msgid "' + re.escape(qid) + r'"\\nmsgstr "' + re.escape(qstr) + r'"$', text, re.M):
+        if not re.search(r'^msgid "' + re.escape(qid) + r'"\nmsgstr "' + re.escape(qstr) + r'"$', text, re.M):
             raise SystemExit(f"translation verification failed: {msgid}")
     po.write_text(text, encoding="utf-8")
     print("[OK] LuCI odhcpd self-generated IPv6 status strings translated")
