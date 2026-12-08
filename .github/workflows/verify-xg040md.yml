@@ -258,6 +258,9 @@ jobs:
           python3 scripts/patch-hqos-package.py --package "$PKG_DIR/applications/luci-app-hqos"
           python3 -m py_compile scripts/fix-kconfig-recursive-deps.py scripts/patch-hqos-package.py
           grep -Fq 'kmod-airoha-an7581-ppe' "$PKG_DIR/applications/luci-app-hqos/Makefile"
+          grep -Fq 'HQOS_AN7581_PPE_SOURCES' scripts/patch-hqos-package.py
+          grep -Fq '$(TOPDIR)/feeds' scripts/patch-hqos-package.py
+          grep -Fq 'Package/kmod-airoha-an7581-ppe' scripts/patch-hqos-package.py
           grep -Fq 'kmod-ifb' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'tc-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
           grep -Fq 'ip-full' "$PKG_DIR/applications/luci-app-hqos/Makefile"
