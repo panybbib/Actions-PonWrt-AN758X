@@ -103,7 +103,7 @@ def patch(package):
     backend = once(
         backend,
         '\tlocal npu_clock=0\n',
-        '\t# Read NPU core count and firmware from the bound driver's sysfs attributes.\n'
+        '\t# Read NPU core count and firmware from the bound driver sysfs attributes.\n'
         '\tlocal npu_driver_fw_version="${npu_ver:-Unknown}"\n'
         '\tlocal npu_hw_cores=0\n'
         '\tif [ -n "$npu_device" ]; then\n'
