@@ -263,11 +263,10 @@ fi
 
 ./scripts/feeds update custom
 
-# These six packages intentionally replace same-named ImmortalWrt core
-# packages. -f is required: without it feeds.sh refuses to override core.
+# Install the custom NPU UI and PON status packages.
+# UBNM is intentionally excluded from this firmware profile; do not stage or
+# require either its backend or LuCI frontend.
 ./scripts/feeds install -f -p custom "$PKG_NAME"
-./scripts/feeds install -f -p custom UnblockNeteaseMusic
-./scripts/feeds install -f -p custom luci-app-unblockneteasemusic
 ./scripts/feeds install -f -p custom luci-app-pon-status
 ./scripts/feeds install -f -p custom luci-app-hqos
 ./scripts/feeds install -p custom rtp2httpd
@@ -334,7 +333,6 @@ rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
 for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
-  UnblockNeteaseMusic luci-app-unblockneteasemusic \
   luci-app-pon-status \
   "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn nft-qos luci-app-nft-qos \
   luci-i18n-nft-qos-zh-cn luci-i18n-airoha-npu-zh-cn \
