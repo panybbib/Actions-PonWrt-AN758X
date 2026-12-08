@@ -45,8 +45,6 @@ CONFIG_PACKAGE_luci-app-rtp2httpd=y
 CONFIG_PACKAGE_luci-i18n-rtp2httpd-zh-cn=y
 CONFIG_PACKAGE_luci-i18n-iptv-zh-cn=y
 CONFIG_PACKAGE_luci-app-autoreboot=y
-CONFIG_PACKAGE_luci-app-nft-qos=y
-CONFIG_PACKAGE_nft-qos=y
 CONFIG_PACKAGE_luci-app-hqos=y
 CONFIG_PACKAGE_tc-full=y
 CONFIG_PACKAGE_ip-full=y
@@ -78,6 +76,19 @@ if (("${#missing[@]}")); then
   printf '  %s\n' "${missing[@]}"
   exit 1
 fi
+
+# nft-qos is intentionally disabled; HQoS is the supported QoS implementation.
+disabled=(
+  CONFIG_PACKAGE_luci-app-nft-qos
+  CONFIG_PACKAGE_nft-qos
+  CONFIG_PACKAGE_luci-i18n-nft-qos-zh-cn
+)
+for symbol in "${disabled[@]}"; do
+  if grep -Eq "^${symbol}=(y|m)$" "$CONFIG"; then
+    echo "::error::Disabled package unexpectedly selected: ${symbol}"
+    exit 1
+  fi
+done
 
 if [ -n "$KERNEL_CONFIG" ]; then
   [ -f "$KERNEL_CONFIG" ] || { echo "::error::kernel config fragment not found: $KERNEL_CONFIG"; exit 1; }
@@ -118,5 +129,5 @@ echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
 echo "[NOTE] luci-app-iptv provides configuration UI; ISP-specific VLAN, IGMP proxy and multicast behavior still require runtime configuration and testing."
 echo "[NOTE] SmartDNS and AdGuard Home are both installed; configure distinct listen addresses/ports before enabling both."
-echo "[NOTE] nft-qos uses native nftables tables. Validate QoS with Airoha PPE/nft flow offload enabled and disabled; offloaded flows may bypass software QoS hooks."
+echo "[NOTE] HQoS and its tc/IFB software-fallback dependencies are selected; validate the AN7581 BSP/PPE hardware backend and per-client shaping at runtime."
 echo "[NOTE] Package selection alone does not prove PPE hardware forwarding."
