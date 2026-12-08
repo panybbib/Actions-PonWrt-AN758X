@@ -113,9 +113,9 @@ import re
 for msgid, msgstr in TRANSLATIONS_ZH_HANS.items():
     qid = msgid.replace('\\\\', '\\\\\\\\').replace('"', '\\\"')
     qstr = msgstr.replace('\\\\', '\\\\\\\\').replace('"', '\\\"')
-    pattern = re.compile(r'(^msgid "' + re.escape(qid) + r'"\\nmsgstr )""', re.M)
+    pattern = re.compile(r'(^msgid "' + re.escape(qid) + r'"\nmsgstr )""', re.M)
     if pattern.search(po_text):
         po_text = pattern.sub(lambda m: m.group(1) + '"' + qstr + '"', po_text, count=1)
     elif ('msgid "' + qid + '"') not in po_text:
-        po_text += '\\nmsgid "' + qid + '"\\nmsgstr "' + qstr + '"\\n'
+        po_text += '\nmsgid "' + qid + '"\nmsgstr "' + qstr + '"\n'
 po.write_text(po_text, encoding="utf-8")
