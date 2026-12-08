@@ -14,7 +14,7 @@ required_files=(
   "configs/nokia_xg-040g-md-ubi.config" "diy-part1.sh" "diy-part2.sh" "upstream.lock"
   "scripts/check-xg040md-config.sh" "scripts/check-xg040md-repo.sh" "scripts/check-applied-airoha-patches.sh" "scripts/patch-pon-dts.py"
   "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py"
-  "scripts/prepare-zerotier.sh" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-luci-app-pon-status.sh"
+  "scripts/prepare-zerotier.sh" "scripts/fix-kconfig-recursive-deps.py" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-luci-app-pon-status.sh"
   "scripts/prepare-odhcpd-dynamic-pd-pool.sh" "scripts/check-odhcpd-pd-patch.py"
   "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
   "patches/xg-040g-md/README.md"
@@ -87,7 +87,7 @@ bash -n scripts/prepare-zerotier.sh scripts/prepare-rtp2httpd.sh scripts/prepare
 python3 -m py_compile scripts/check-odhcpd-pd-patch.py
 python3 - <<'PY'
 from pathlib import Path
-for path in ("scripts/patch-airoha-npu-dashboard.py", "scripts/patch-hqos-package.py", "scripts/patch-pon-dts.py"):
+for path in ("scripts/patch-airoha-npu-dashboard.py", "scripts/patch-hqos-package.py", "scripts/fix-kconfig-recursive-deps.py", "scripts/patch-pon-dts.py"):
     compile(Path(path).read_text(encoding="utf-8"), path, "exec")
 PY
 sh -n scripts/xg040md-runtime-check.sh scripts/xg040md-flash-info.sh
