@@ -167,7 +167,7 @@ def patch(package, mode):
         '\t\t\thqos_status=$(printf "%s" "$hqos_raw" | tr -d "\\n")\n'
         '\t\tfi\n'
         '\tfi\n'
-        '\tlocal npu_cores offload_bound offload_total\n'
+        '\tlocal npu_cores offload_bound offload_total\n',
         "HQoS runtime status reader"
     )
     backend = sub_once(
