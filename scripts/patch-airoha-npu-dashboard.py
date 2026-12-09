@@ -128,10 +128,15 @@ def patch(package):
     )
     backend = once(
         backend,
-        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "$npu_wdt_irq_lines" "$offload_bound" """,
-        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$(json_escape "${npu_driver_fw_version:-Unknown}")" "$npu_hw_cores" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "$npu_wdt_irq_lines" "$offload_bound" """,
+        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "${npu_wdt_irq_lines:-0}" "${offload_bound:-0}" """,
+        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$(json_escape "${npu_driver_fw_version:-Unknown}")" "$npu_hw_cores" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "${npu_wdt_irq_lines:-0}" "${offload_bound:-0}" """,
         "NPU sysfs identity JSON arguments"
     )
+
+    if '"npu_driver_fw_version":"%s","npu_hw_cores":%d' not in backend:
+        die("NPU driver identity JSON fields are missing after patch")
+    if '"$(json_escape "${npu_driver_fw_version:-Unknown}")" "${npu_hw_cores:-0}"' not in backend:
+        die("NPU driver identity JSON arguments do not match the printf schema")
 
     # Upstream v1.3.0 already removed direct /dev/mem file permissions from
     # the ACL. Keep the root-owned ubus methods but reject a regression here.
