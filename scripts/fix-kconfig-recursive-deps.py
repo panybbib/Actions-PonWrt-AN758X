@@ -28,45 +28,71 @@ def main() -> int:
     qt = root / "feeds/video/frameworks/qt5/qt5base/Config.in"
     fw_config = root / "feeds/packages/net/fwknop/Config.in"
     fw_makefile = root / "feeds/packages/net/fwknop/Makefile"
-    for path in (qt, fw_config, fw_makefile):
-        if not path.is_file():
-            raise SystemExit(f"required feed file is missing: {path}")
 
-    # The linuxfb platform plugin selects qt5base-gui. DRM's build-time
-    # option must not depend back on qt5base-gui, or Kconfig sees a cycle.
-    drm_old = (
-        'config BUILD_qt5base-gui_DRM\n'
-        '    bool "Include DRM support"\n'
-        '    depends on PACKAGE_qt5base-gui\n'
-        '    default y\n'
-    )
-    drm_new = (
-        'config BUILD_qt5base-gui_DRM\n'
-        '    bool "Include DRM support"\n'
-        '    default y\n'
-    )
-    replace_once(qt, drm_old, drm_new, "qt5base DRM option recursion")
+    # feeds.conf, when present, replaces feeds.conf.default in the OpenWrt
+    # feeds parser. The XG-040G-MD workflow intentionally excludes the
+    # multimedia/video feed, so its Qt5 Kconfig workaround must be conditional
+    # rather than treating that absent optional feed as a broken source tree.
+    feeds_config = root / "feeds.conf"
+    if not feeds_config.is_file():
+        feeds_config = root / "feeds.conf.default"
+    if not feeds_config.is_file():
+        raise SystemExit(f"active feeds configuration is missing: {feeds_config}")
+    if not fw_config.is_file() or not fw_makefile.is_file():
+        missing = [str(p) for p in (fw_config, fw_makefile) if not p.is_file()]
+        raise SystemExit("required packages feed file(s) missing: " + ", ".join(missing))
 
-    # The OpenGL choice is also a build-time option. Keep it independent
-    # of the package that selects the platform plugin.
-    choice_old = (
-        'choice\n'
-        '    prompt "Which OpenGL variant to use"\n'
-        '    default BUILD_qt5base-gui_OPENGL_NONE\n'
-        '    depends on PACKAGE_qt5base-gui\n'
-    )
-    choice_new = (
-        'choice\n'
-        '    prompt "Which OpenGL variant to use"\n'
-        '    default BUILD_qt5base-gui_OPENGL_NONE\n'
-    )
-    replace_once(qt, choice_old, choice_new, "qt5base OpenGL choice recursion")
+    def feed_is_enabled(feed_name: str) -> bool:
+        for raw_line in feeds_config.read_text(encoding="utf-8").splitlines():
+            line = raw_line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            fields = line.split()
+            if not fields or not fields[0].startswith("src-"):
+                continue
+            index = 1
+            while index < len(fields) and fields[index].startswith("--"):
+                index += 1
+            if index < len(fields) and fields[index] == feed_name:
+                return True
+        return False
 
-    # fwknopd selects libfko. Conditional GPG dependencies on fwknopd,
-    # fwknop and libfko select gnupg2 again, forming a package-selection
-    # cycle through luci-app-fwknopd. Treat GPG as an optional build feature
-    # that is available only after all of its prerequisites are selected;
-    # do not have the library or daemon select those prerequisites.
+    if feed_is_enabled("video"):
+        if not qt.is_file():
+            raise SystemExit(f"video feed is enabled but required Qt5 Config.in is missing: {qt}")
+
+        # The linuxfb platform plugin selects qt5base-gui. The DRM's build-time
+        # option must not depend back on qt5base-gui, or Kconfig sees a cycle.
+        drm_old = (
+            'config BUILD_qt5base-gui_DRM\n'
+            '    bool "Include DRM support"\n'
+            '    depends on PACKAGE_qt5base-gui\n'
+            '    default y\n'
+        )
+        drm_new = (
+            'config BUILD_qt5base-gui_DRM\n'
+            '    bool "Include DRM support"\n'
+            '    default y\n'
+        )
+        replace_once(qt, drm_old, drm_new, "qt5base DRM option recursion")
+
+        # The OpenGL choice is also a build-time option. Keep it independent
+        # of the package that selects the platform plugin.
+        choice_old = (
+            'choice\n'
+            '    prompt "Which OpenGL variant to use"\n'
+            '    default BUILD_qt5base-gui_OPENGL_NONE\n'
+            '    depends on PACKAGE_qt5base-gui\n'
+        )
+        choice_new = (
+            'choice\n'
+            '    prompt "Which OpenGL variant to use"\n'
+            '    default BUILD_qt5base-gui_OPENGL_NONE\n'
+        )
+        replace_once(qt, choice_old, choice_new, "qt5base OpenGL choice recursion")
+    else:
+        print("[SKIP] video feed is disabled; Qt5 Kconfig workaround is not applicable")
+
     menu_old = (
         'menu "Configuration"\n'
         '\tdepends on PACKAGE_fwknopd || PACKAGE_fwknop\n'
@@ -106,15 +132,16 @@ def main() -> int:
         )
 
     # Verify only the exact cyclic dependency edges were removed.
-    qt_text = qt.read_text(encoding="utf-8")
-    drm_block = qt_text.split("config BUILD_qt5base-gui_DRM", 1)[1].split(
-        "\nconfig ", 1
-    )[0]
-    choice_block = qt_text.split("choice", 1)[1].split("endchoice", 1)[0]
-    if "depends on PACKAGE_qt5base-gui" in drm_block:
-        raise SystemExit("qt5base DRM option still depends on qt5base-gui")
-    if "depends on PACKAGE_qt5base-gui" in choice_block:
-        raise SystemExit("qt5base OpenGL choice still depends on qt5base-gui")
+    if feed_is_enabled("video"):
+        qt_text = qt.read_text(encoding="utf-8")
+        drm_block = qt_text.split("config BUILD_qt5base-gui_DRM", 1)[1].split(
+            "\nconfig ", 1
+        )[0]
+        choice_block = qt_text.split("choice", 1)[1].split("endchoice", 1)[0]
+        if "depends on PACKAGE_qt5base-gui" in drm_block:
+            raise SystemExit("qt5base DRM option still depends on qt5base-gui")
+        if "depends on PACKAGE_qt5base-gui" in choice_block:
+            raise SystemExit("qt5base OpenGL choice still depends on qt5base-gui")
 
     fw_text = fw_config.read_text(encoding="utf-8")
     if "select PACKAGE_gnupg2" in fw_text:
