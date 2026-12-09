@@ -84,6 +84,14 @@ grep -Fq 'local channel = minor % 4' scripts/hqos-airoha-tc.lua || { echo "::err
 grep -Fq 'TC_H_MIN(opt->parent) % channels' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS parent-class channel contract is missing"; exit 1; }
 ! grep -Fq 'ets_handle % 4 == channel' scripts/hqos-airoha-tc.lua || { echo "::error::obsolete ETS qdisc-handle channel assertion remains"; exit 1; }
 grep -Fq 'qdma_default_channel_reserved = true' scripts/hqos-airoha-tc.lua || { echo "::error::default QDMA channel reservation is not exposed"; exit 1; }
+grep -Fq 'qdma_engines = 2' scripts/hqos-airoha-tc.lua || { echo "::error::AN7581 must expose two QDMA engines"; exit 1; }
+grep -Fq 'qdma_channels_per_engine = 4' scripts/hqos-airoha-tc.lua || { echo "::error::channel count must be per engine"; exit 1; }
+grep -Fq 'qdma_queues_per_channel = 8' scripts/hqos-airoha-tc.lua || { echo "::error::queue count must be per channel"; exit 1; }
+grep -Fq "runtime_initialization = 'unknown'" scripts/hqos-airoha-tc.lua || { echo "::error::QDMA runtime state must remain unknown until exported"; exit 1; }
+grep -Fq "per_ring_counters = 'unavailable'" scripts/hqos-airoha-tc.lua || { echo "::error::per-ring counter support must not be overstated"; exit 1; }
+grep -Fq "ppe_foe_path = 'not-implemented'" scripts/hqos-airoha-tc.lua || { echo "::error::PPE MAC classification must remain fail-closed"; exit 1; }
+grep -Fq 'QDMA engines' scripts/patch-airoha-npu-dashboard.py || { echo "::error::dashboard must show both QDMA engines"; exit 1; }
+grep -Fq 'Per-ring drop counters' scripts/patch-airoha-npu-dashboard.py || { echo "::error::dashboard must show per-ring telemetry state"; exit 1; }
 grep -Fq 'skip_sw' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha MAC classifier must be hardware-only"; exit 1; }
 grep -Fq 'Airoha TC upload MAC offload is not verified' scripts/hqos-airoha-tc.lua || { echo "::error::Unsupported upload MAC direction must fail closed"; exit 1; }
 grep -Fq 'hardware_flowtable_offload() ~= false' scripts/patch-hqos-package.py || { echo "::error::CPU/IFB status must detect re-enabled hardware flow offload"; exit 1; }

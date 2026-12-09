@@ -317,7 +317,16 @@ function renderQdmaStatus(status) {
 		upload.supported === true ? _('Verified') : _('Not verified');
 	var downloadStatus = !hasCandidate ? _('Not reported') :
 		download.classification_verified === true ? _('Verified') : _('Not verified');
-	var channels = Number(d.qdma_channels) || 4;
+	var engines = Number(d.qdma_engines) || 2;
+	var channels = Number(d.qdma_channels_per_engine) || 4;
+	var queues = Number(d.qdma_queues_per_channel) || 8;
+	var mem = d.qdma_memory && typeof d.qdma_memory === 'object' ? d.qdma_memory : {};
+	var q0 = mem.qdma0 || {}, q1 = mem.qdma1 || {};
+	var telemetry = d.qdma_telemetry && typeof d.qdma_telemetry === 'object' ? d.qdma_telemetry : {};
+	var telemetryStatus = telemetry.runtime_initialization === 'ready' ? _('Initialized') : telemetry.runtime_initialization === 'failed' ? _('Initialization failed') : _('Not instrumented');
+	var ringCounters = telemetry.per_ring_counters === 'available' ? _('Available') : _('Unavailable');
+	var classifier = d.mac_classifier && typeof d.mac_classifier === 'object' ? d.mac_classifier : {};
+	var classifierStatus = classifier.active === true ? _('Active') : _('Not implemented');
 	var reserved = d.qdma_default_channel_reserved === true ? _('Yes') : _('Not reported');
 	var maxClients = Number(d.max_clients) || 3;
 	var bands = Number(ets.bands) || 8;
@@ -333,7 +342,14 @@ function renderQdmaStatus(status) {
 		E('div', { 'class': 'airoha-npu-grid' }, [
 			metric(_('Driver'), driver),
 			metric(_('Selected HQoS backend'), backend),
-			metric(_('QDMA channels'), String(channels)),
+			metric(_('QDMA engines'), String(engines)),
+			metric(_('QoS channels / engine'), String(channels)),
+			metric(_('Queues / channel'), String(queues)),
+			metric(_('QDMA0 LAN SRAM'), '%s MiB / %s buffers'.format(Math.round(Number(q0.reserved_bytes || 0) / 1048576), Number(q0.expected_forward_buffers || 0))),
+			metric(_('QDMA1 WAN SRAM'), '%s MiB / %s buffers'.format(Math.round(Number(q1.reserved_bytes || 0) / 1048576), Number(q1.expected_forward_buffers || 0))),
+			metric(_('Buffer initialization'), telemetryStatus),
+			metric(_('Per-ring drop counters'), ringCounters),
+			metric(_('Unified MAC classifier'), classifierStatus),
 			metric(_('Runtime status'), runtime),
 			metric(_('HTB hardware offload'), htb),
 			metric(_('ETS hardware offload'), etsStatus),
@@ -349,7 +365,7 @@ function renderQdmaStatus(status) {
 			E('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px;margin-bottom:3px;word-break:break-word' },
 				_('Priority map: %s').format(priomap)),
 			E('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px' },
-				_('QDMA capacity: %d channels; default reserved: %s; per-MAC limit: %d').format(channels, reserved, maxClients))
+				_('Per engine: %d channels x %d queues; default reserved: %s; candidate client limit: %d').format(channels, queues, reserved, maxClients))
 		]),
 		E('p', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px;margin-top:6px' },
 			_('Candidate settings only; active hardware queues are reported separately.'))
@@ -597,6 +613,21 @@ function renderQdmaStatus(status) {
         "Airoha Linux HTB / ETS candidate": "Airoha Linux HTB / ETS 候选",
         "Driver": "驱动",
         "Selected HQoS backend": "当前 HQoS 后端",
+        "QDMA engines": "QDMA 引擎数",
+        "QoS channels / engine": "每引擎 QoS 通道数",
+        "Queues / channel": "每通道队列数",
+        "QDMA0 LAN SRAM": "QDMA0 LAN SRAM",
+        "QDMA1 WAN SRAM": "QDMA1 WAN SRAM",
+        "Buffer initialization": "缓冲池初始化状态",
+        "Per-ring drop counters": "逐 Ring 丢包计数",
+        "Unified MAC classifier": "统一 MAC 分类器",
+        "Initialized": "已初始化",
+        "Initialization failed": "初始化失败",
+        "Not instrumented": "驱动尚未提供状态",
+        "Available": "可用",
+        "Unavailable": "不可用",
+        "Not implemented": "尚未实现",
+        "Per engine: %d channels x %d queues; default reserved: %s; candidate client limit: %d": "每引擎：%d 通道 x %d 队列；默认通道预留：%s；候选客户端上限：%d",
         "QDMA channels": "QDMA 通道",
         "Runtime status": "运行状态",
         "HTB hardware offload": "HTB 硬件卸载",
