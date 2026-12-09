@@ -347,8 +347,7 @@ for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pon
 done
 # The local LuCI package must be the sole indexed provider, and every declared
 # runtime dependency must exist in the package metadata generated from active feeds.
-relay_count="$(grep -c '^Package: luci-app-pppoe-relay
- tmp/.packageinfo || true)"
+relay_count="$(grep -Fxc "Package: luci-app-pppoe-relay" tmp/.packageinfo || true)"
 [ "$relay_count" -eq 1 ] || die "Expected exactly one luci-app-pppoe-relay package record, found $relay_count"
 for p in luci-compat rp-pppoe-common rp-pppoe-relay ppp; do
   grep -qx "Package: $p" tmp/.packageinfo || die "PPPoE Relay runtime dependency is missing from package index: $p"
