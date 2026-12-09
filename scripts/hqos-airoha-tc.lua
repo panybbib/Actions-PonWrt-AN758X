@@ -296,10 +296,22 @@ function M.apply(clients, snapshot)
    c.down_queue = queue
    run('tc class add dev ' .. quote(port) .. ' parent 7: classid 7:' .. minor ..
     ' htb rate ' .. c.download .. 'kbit ceil ' .. c.download .. 'kbit quantum 1514')
-   -- ETS is installed beneath each HTB leaf. The driver must accept both
-   -- TC_SETUP_QDISC_HTB and TC_SETUP_QDISC_ETS for this class/channel.
+   -- ETS is installed beneath each HTB leaf. Airoha supports eight bands:
+   -- four strict-priority bands followed by four WRR bands. The four
+   -- quanta values therefore apply only to WRR bands 4..7.
+   -- The driver's fixed hardware layout requires this priority map for
+   -- priorities 0..7; repeat it for priorities 8..15 rather than relying
+   -- on the generic ETS default (all unmapped priorities use the last band).
+   --
+   -- HTB selects the QDMA channel from class minor % 4. The ETS callback
+   -- selects it from the qdisc handle major % 4, so keep both aligned.
+   local ets_handle = 20 + minor
+   assert(ets_handle % 4 == channel,
+    'Airoha ETS handle does not map to the HTB leaf QDMA channel')
    run('tc qdisc add dev ' .. quote(port) .. ' parent 7:' .. minor ..
-    ' handle ' .. (10 + minor) .. ': ets bands 8 strict 4 quanta 1514 1514 1514 1514 1514 1514 1514 1514')
+    ' handle ' .. ets_handle .. ': ets bands 8 strict 4 ' ..
+    'quanta 1514 1514 1514 1514 ' ..
+    'priomap 4 5 6 7 3 2 1 0 4 5 6 7 3 2 1 0')
    local ets = output('tc -d qdisc show dev ' .. quote(port) .. ' parent 7:' .. minor)
    assert(ets:find('ets', 1, true) and
     (ets:find('offload', 1, true) or ets:find('in_hw', 1, true)),

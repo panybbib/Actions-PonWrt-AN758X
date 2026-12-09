@@ -533,7 +533,10 @@ def main() -> int:
         require(token in cpu, f"CPU/IFB fallback contract missing: {token}")
 
     airoha_tc = (package / "root/usr/lib/lua/hqos/airoha_tc.lua").read_text(encoding="utf-8")
-    for token in ("ethtool -i", "airoha_eth", "htb default 1 offload", "ets bands 8",
+    for token in ("ethtool -i", "airoha_eth", "htb default 1 offload",
+                  "ets bands 8 strict 4", "quanta 1514 1514 1514 1514",
+                  "priomap 4 5 6 7 3 2 1 0 4 5 6 7 3 2 1 0",
+                  "local ets_handle = 20 + minor", "ets_handle % 4 == channel",
                   "skbedit queue_mapping", "skip_sw", "in_hw",
                   "Airoha TC upload MAC offload is not verified",
                   "Airoha per-MAC hardware shaping is not validated",

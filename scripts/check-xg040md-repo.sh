@@ -76,7 +76,11 @@ grep -Fq 'strip_private_bsp_guard' scripts/patch-hqos-package.py || { echo "::er
 grep -Fq 'require("kmod-airoha-an7581-ppe" not in makefile' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must reject the private PPE package dependency"; exit 1; }
 grep -Fq 'airoha_tc.lua' scripts/patch-hqos-package.py || { echo "::error::HQoS patcher must stage the open-source Airoha TC backend"; exit 1; }
 grep -Fq 'htb default 1 offload' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must request HTB hardware offload"; exit 1; }
-grep -Fq 'ets bands 8' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must validate ETS"; exit 1; }
+grep -Fq 'ets bands 8 strict 4' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must use eight ETS bands with four strict bands"; exit 1; }
+grep -Fq 'quanta 1514 1514 1514 1514' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS must configure exactly four WRR quanta"; exit 1; }
+grep -Fq 'priomap 4 5 6 7 3 2 1 0 4 5 6 7 3 2 1 0' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS priority map does not match the eight-band hardware layout"; exit 1; }
+grep -Fq 'local ets_handle = 20 + minor' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS qdisc handle must map to the same QDMA channel as its HTB leaf"; exit 1; }
+grep -Fq 'ets_handle % 4 == channel' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS/HTB channel-alignment assertion is missing"; exit 1; }
 grep -Fq 'skip_sw' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha MAC classifier must be hardware-only"; exit 1; }
 grep -Fq 'Airoha TC upload MAC offload is not verified' scripts/hqos-airoha-tc.lua || { echo "::error::Unsupported upload MAC direction must fail closed"; exit 1; }
 grep -Fq 'hardware_flowtable_offload() ~= false' scripts/patch-hqos-package.py || { echo "::error::CPU/IFB status must detect re-enabled hardware flow offload"; exit 1; }
