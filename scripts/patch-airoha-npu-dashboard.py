@@ -129,7 +129,7 @@ def patch(package):
     backend = once(
         backend,
         """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "${npu_wdt_irq_lines:-0}" "${offload_bound:-0}" """,
-        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$(json_escape "${npu_driver_fw_version:-Unknown}")" "$npu_hw_cores" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "${npu_wdt_irq_lines:-0}" "${offload_bound:-0}" """,
+        """\t\t"$(json_escape "${npu_ver:-Unknown}")" "$(json_escape "${npu_driver_fw_version:-Unknown}")" "${npu_hw_cores:-0}" "$npu_loaded" "$(json_escape "${npu_device:-}")" "${npu_clock:-0}" "${npu_wdt_irq_lines:-0}" "${offload_bound:-0}" """,
         "NPU sysfs identity JSON arguments"
     )
 
