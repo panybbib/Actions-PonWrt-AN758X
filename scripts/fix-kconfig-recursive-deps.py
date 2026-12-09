@@ -57,7 +57,8 @@ def main() -> int:
                 return True
         return False
 
-    if feed_is_enabled("video"):
+    video_enabled = feed_is_enabled("video")
+    if video_enabled:
         if not qt.is_file():
             raise SystemExit(f"video feed is enabled but required Qt5 Config.in is missing: {qt}")
 
@@ -132,7 +133,7 @@ def main() -> int:
         )
 
     # Verify only the exact cyclic dependency edges were removed.
-    if feed_is_enabled("video"):
+    if video_enabled:
         qt_text = qt.read_text(encoding="utf-8")
         drm_block = qt_text.split("config BUILD_qt5base-gui_DRM", 1)[1].split(
             "\nconfig ", 1
@@ -155,7 +156,10 @@ def main() -> int:
     if "FWKNOPD_GPG:" in fw_make_text:
         raise SystemExit("fwknop package Makefile still has conditional GPG package edges")
 
-    print("[OK] Kconfig recursion checks passed (qt5base DRM/OpenGL, fwknop GPG)")
+    if video_enabled:
+        print("[OK] Kconfig recursion checks passed (qt5base DRM/OpenGL, fwknop GPG)")
+    else:
+        print("[OK] Kconfig recursion checks passed (fwknop GPG; Qt5 skipped because video feed is disabled)")
     return 0
 
 
