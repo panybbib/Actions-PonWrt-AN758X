@@ -17,6 +17,7 @@ required_files=(
   "scripts/prepare-zerotier.sh" "scripts/fix-kconfig-recursive-deps.py" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-luci-app-pon-status.sh"
   "scripts/prepare-odhcpd-dynamic-pd-pool.sh" "scripts/check-odhcpd-pd-patch.py"
   "package/local/luci-app-pppoe-relay/Makefile"
+  "package/local/luci-app-pppoe-relay/po/zh_Hans/pppoe-relay.po"
   "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
