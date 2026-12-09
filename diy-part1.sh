@@ -285,227 +285,32 @@ readonly PPP_RELAY_FEED_LINE="src-link local $GITHUB_WORKSPACE/package/local"
 [ -f "$PPP_RELAY_LOCAL/Makefile" ] || die "Local luci-app-pppoe-relay source is missing"
 [ -f "$PWD/feeds/packages/net/rp-pppoe/Makefile" ] || die "rp-pppoe daemon package source is missing"
 grep -Fq 'files/pppoe-relay.init $(1)/etc/init.d/pppoe-relay' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay no longer owns the expected init script"
-grep -Fq 'define Package/rp-pppoe-common' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-common package definition is missing"
-grep -Eq '^[[:space:]]+DEPENDS:=ppp || die "rp-pppoe-common no longer declares its ppp dependency"
-grep -Fq 'define Package/rp-pppoe-relay' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay package definition is missing"
-grep -Eq '^[[:space:]]+DEPENDS:=\+rp-pppoe-common || die "rp-pppoe-relay no longer declares rp-pppoe-common dependency"
-[ -s "$PPP_RELAY_LOCAL/po/zh_Hans/pppoe-relay.po" ] || die "Local PPPoE Relay Simplified Chinese translation source is missing"
-readonly PPP_RELAY_INIT="$PWD/feeds/packages/net/rp-pppoe/files/pppoe-relay.init"
-[ -f "$PPP_RELAY_INIT" ] || die "rp-pppoe-relay init script is missing"
-python3 - "$PPP_RELAY_INIT" <<'PY'
+python3 - "$PWD/feeds/packages/net/rp-pppoe/Makefile" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 path = Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-old = '[ -z "${NEED_INTFS}" ] || return 1 # need at least 2 interfaces, one for server(s) and one for client(s)'
-new = '''if [ -n "${NEED_INTFS}" ]; then
-		logger -t pppoe-relay "Not started: unable to resolve required netifd interfaces (missing=${NEED_INTFS}; server=${server_interfaces}; client=${client_interfaces})"
-		return 1
-	fi'''
-marker = 'unable to resolve required netifd interfaces'
-if marker not in text:
-    if old not in text:
-        raise SystemExit("unexpected rp-pppoe-relay init script; missing interface validation anchor")
-    text = text.replace(old, new, 1)
-path.write_text(text, encoding="utf-8")
-if marker not in path.read_text(encoding="utf-8"):
-    raise SystemExit("failed to add PPPoE Relay interface-resolution diagnostic")
+source = path.read_text(encoding="utf-8")
+
+def package_block(name):
+    marker = f"define Package/{name}\n"
+    start = source.find(marker)
+    if start < 0:
+        raise SystemExit(f"missing package definition: {name}")
+    end = source.find("\ndefine Package/", start + len(marker))
+    return source[start:] if end < 0 else source[start:end]
+
+common = package_block("rp-pppoe-common")
+relay = package_block("rp-pppoe-relay")
+if not re.search(r"^\s*DEPENDS:=ppp\s*$", common, re.M):
+    raise SystemExit("rp-pppoe-common does not declare DEPENDS:=ppp")
+if not re.search(r"^\s*DEPENDS:=\+rp-pppoe-common\s*$", relay, re.M):
+    raise SystemExit("rp-pppoe-relay does not declare DEPENDS:=+rp-pppoe-common")
+if "files/pppoe-relay.init $(1)/etc/init.d/pppoe-relay" not in source:
+    raise SystemExit("rp-pppoe-relay no longer installs /etc/init.d/pppoe-relay")
+print("[OK] rp-pppoe-common -> ppp and rp-pppoe-relay -> rp-pppoe-common dependency edges verified")
 PY
-grep -Fq 'unable to resolve required netifd interfaces' "$PPP_RELAY_INIT" || die "PPPoE Relay interface diagnostic patch failed"
-if grep -qE '^src-link[[:space:]]+local[[:space:]]+' feeds.conf.default; then
-  grep -qxF "$PPP_RELAY_FEED_LINE" feeds.conf.default || die "A different local feed path is already configured"
-else
-  printf '%s\n' "$PPP_RELAY_FEED_LINE" >> feeds.conf.default
-fi
-./scripts/feeds update local
-# Do not use "scripts/feeds install" here: its preferred-feed lookup can fall
-# back to the upstream luci source package when the local index does not expose
-# this package as a distinct source. Link the repository-owned package directly.
-rm -rf "$PWD/package/feeds/luci/luci-app-pppoe-relay"
-mkdir -p "$PWD/package/feeds/local"
-rm -f "$PWD/package/feeds/local/luci-app-pppoe-relay"
-ln -s "$PPP_RELAY_LOCAL" "$PWD/package/feeds/local/luci-app-pppoe-relay"
-[ -L "$PWD/package/feeds/local/luci-app-pppoe-relay" ] || die "Local PPPoE Relay package symlink is missing"
-[ -f "$PWD/package/feeds/local/luci-app-pppoe-relay/Makefile" ] || die "Local PPPoE Relay package Makefile is not reachable"
-[ "$(readlink -f "$PWD/package/feeds/local/luci-app-pppoe-relay")" = "$(readlink -f "$PPP_RELAY_LOCAL")" ] || die "Local PPPoE Relay feed link does not resolve to the repository-owned source"
-[ ! -e "$PWD/package/feeds/luci/luci-app-pppoe-relay" ] || die "Upstream LuCI PPPoE Relay package is still active alongside the local override"
-[ ! -e "$PWD/package/feeds/local/luci-app-pppoe-relay/root/etc/init.d/pppoe-relay" ] || die "Local LuCI package still contains the conflicting init script"
-echo "[OK] Local PPPoE Relay package linked directly; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
-
-bash "$GITHUB_WORKSPACE/scripts/prepare-zerotier.sh"
-python3 "$GITHUB_WORKSPACE/scripts/patch-luci-base-zh.py" "$PWD/feeds/luci"
-
-rm -f tmp/.packageinfo tmp/.targetinfo
-rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
-rm -f tmp/.config-package.in tmp/.config-target.in
-make -s prepare-tmpinfo OPENWRT_BUILD=
-[ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
-  luci-app-pon-status \
-  "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
-  luci-i18n-airoha-npu-zh-cn \
-  luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
-  luci-compat rp-pppoe-common rp-pppoe-relay ppp \
-  openssh-sftp-server; do
-  grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
-done
-# The local LuCI package must be the sole indexed provider, and every declared
-# runtime dependency must exist in the package metadata generated from active feeds.
-relay_count="$(grep -Fxc "Package: luci-app-pppoe-relay" tmp/.packageinfo || true)"
-[ "$relay_count" -eq 1 ] || die "Expected exactly one luci-app-pppoe-relay package record, found $relay_count"
-for p in luci-compat rp-pppoe-common rp-pppoe-relay ppp; do
-  grep -qx "Package: $p" tmp/.packageinfo || die "PPPoE Relay runtime dependency is missing from package index: $p"
-done
-echo "[OK] Local PPPoE Relay override and complete runtime dependency chain are indexed."
-echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
- "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-common no longer declares its ppp dependency"
-grep -Fq 'define Package/rp-pppoe-relay' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay package definition is missing"
-grep -Fq 'DEPENDS:=+rp-pppoe-common' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay no longer declares rp-pppoe-common dependency"
-[ -s "$PPP_RELAY_LOCAL/po/zh_Hans/pppoe-relay.po" ] || die "Local PPPoE Relay Simplified Chinese translation source is missing"
-readonly PPP_RELAY_INIT="$PWD/feeds/packages/net/rp-pppoe/files/pppoe-relay.init"
-[ -f "$PPP_RELAY_INIT" ] || die "rp-pppoe-relay init script is missing"
-python3 - "$PPP_RELAY_INIT" <<'PY'
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-old = '[ -z "${NEED_INTFS}" ] || return 1 # need at least 2 interfaces, one for server(s) and one for client(s)'
-new = '''if [ -n "${NEED_INTFS}" ]; then
-		logger -t pppoe-relay "Not started: unable to resolve required netifd interfaces (missing=${NEED_INTFS}; server=${server_interfaces}; client=${client_interfaces})"
-		return 1
-	fi'''
-marker = 'unable to resolve required netifd interfaces'
-if marker not in text:
-    if old not in text:
-        raise SystemExit("unexpected rp-pppoe-relay init script; missing interface validation anchor")
-    text = text.replace(old, new, 1)
-path.write_text(text, encoding="utf-8")
-if marker not in path.read_text(encoding="utf-8"):
-    raise SystemExit("failed to add PPPoE Relay interface-resolution diagnostic")
-PY
-grep -Fq 'unable to resolve required netifd interfaces' "$PPP_RELAY_INIT" || die "PPPoE Relay interface diagnostic patch failed"
-if grep -qE '^src-link[[:space:]]+local[[:space:]]+' feeds.conf.default; then
-  grep -qxF "$PPP_RELAY_FEED_LINE" feeds.conf.default || die "A different local feed path is already configured"
-else
-  printf '%s\n' "$PPP_RELAY_FEED_LINE" >> feeds.conf.default
-fi
-./scripts/feeds update local
-# Do not use "scripts/feeds install" here: its preferred-feed lookup can fall
-# back to the upstream luci source package when the local index does not expose
-# this package as a distinct source. Link the repository-owned package directly.
-rm -rf "$PWD/package/feeds/luci/luci-app-pppoe-relay"
-mkdir -p "$PWD/package/feeds/local"
-rm -f "$PWD/package/feeds/local/luci-app-pppoe-relay"
-ln -s "$PPP_RELAY_LOCAL" "$PWD/package/feeds/local/luci-app-pppoe-relay"
-[ -L "$PWD/package/feeds/local/luci-app-pppoe-relay" ] || die "Local PPPoE Relay package symlink is missing"
-[ -f "$PWD/package/feeds/local/luci-app-pppoe-relay/Makefile" ] || die "Local PPPoE Relay package Makefile is not reachable"
-[ "$(readlink -f "$PWD/package/feeds/local/luci-app-pppoe-relay")" = "$(readlink -f "$PPP_RELAY_LOCAL")" ] || die "Local PPPoE Relay feed link does not resolve to the repository-owned source"
-[ ! -e "$PWD/package/feeds/luci/luci-app-pppoe-relay" ] || die "Upstream LuCI PPPoE Relay package is still active alongside the local override"
-[ ! -e "$PWD/package/feeds/local/luci-app-pppoe-relay/root/etc/init.d/pppoe-relay" ] || die "Local LuCI package still contains the conflicting init script"
-echo "[OK] Local PPPoE Relay package linked directly; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
-
-bash "$GITHUB_WORKSPACE/scripts/prepare-zerotier.sh"
-python3 "$GITHUB_WORKSPACE/scripts/patch-luci-base-zh.py" "$PWD/feeds/luci"
-
-rm -f tmp/.packageinfo tmp/.targetinfo
-rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
-rm -f tmp/.config-package.in tmp/.config-target.in
-make -s prepare-tmpinfo OPENWRT_BUILD=
-[ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
-  luci-app-pon-status \
-  "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
-  luci-i18n-airoha-npu-zh-cn \
-  luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
-  luci-compat rp-pppoe-common rp-pppoe-relay ppp \
-  openssh-sftp-server; do
-  grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
-done
-# The local LuCI package must be the sole indexed provider, and every declared
-# runtime dependency must exist in the package metadata generated from active feeds.
-relay_count="$(grep -Fxc "Package: luci-app-pppoe-relay" tmp/.packageinfo || true)"
-[ "$relay_count" -eq 1 ] || die "Expected exactly one luci-app-pppoe-relay package record, found $relay_count"
-for p in luci-compat rp-pppoe-common rp-pppoe-relay ppp; do
-  grep -qx "Package: $p" tmp/.packageinfo || die "PPPoE Relay runtime dependency is missing from package index: $p"
-done
-echo "[OK] Local PPPoE Relay override and complete runtime dependency chain are indexed."
-echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
- "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay no longer declares rp-pppoe-common dependency"
-[ -s "$PPP_RELAY_LOCAL/po/zh_Hans/pppoe-relay.po" ] || die "Local PPPoE Relay Simplified Chinese translation source is missing"
-readonly PPP_RELAY_INIT="$PWD/feeds/packages/net/rp-pppoe/files/pppoe-relay.init"
-[ -f "$PPP_RELAY_INIT" ] || die "rp-pppoe-relay init script is missing"
-python3 - "$PPP_RELAY_INIT" <<'PY'
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-old = '[ -z "${NEED_INTFS}" ] || return 1 # need at least 2 interfaces, one for server(s) and one for client(s)'
-new = '''if [ -n "${NEED_INTFS}" ]; then
-		logger -t pppoe-relay "Not started: unable to resolve required netifd interfaces (missing=${NEED_INTFS}; server=${server_interfaces}; client=${client_interfaces})"
-		return 1
-	fi'''
-marker = 'unable to resolve required netifd interfaces'
-if marker not in text:
-    if old not in text:
-        raise SystemExit("unexpected rp-pppoe-relay init script; missing interface validation anchor")
-    text = text.replace(old, new, 1)
-path.write_text(text, encoding="utf-8")
-if marker not in path.read_text(encoding="utf-8"):
-    raise SystemExit("failed to add PPPoE Relay interface-resolution diagnostic")
-PY
-grep -Fq 'unable to resolve required netifd interfaces' "$PPP_RELAY_INIT" || die "PPPoE Relay interface diagnostic patch failed"
-if grep -qE '^src-link[[:space:]]+local[[:space:]]+' feeds.conf.default; then
-  grep -qxF "$PPP_RELAY_FEED_LINE" feeds.conf.default || die "A different local feed path is already configured"
-else
-  printf '%s\n' "$PPP_RELAY_FEED_LINE" >> feeds.conf.default
-fi
-./scripts/feeds update local
-# Do not use "scripts/feeds install" here: its preferred-feed lookup can fall
-# back to the upstream luci source package when the local index does not expose
-# this package as a distinct source. Link the repository-owned package directly.
-rm -rf "$PWD/package/feeds/luci/luci-app-pppoe-relay"
-mkdir -p "$PWD/package/feeds/local"
-rm -f "$PWD/package/feeds/local/luci-app-pppoe-relay"
-ln -s "$PPP_RELAY_LOCAL" "$PWD/package/feeds/local/luci-app-pppoe-relay"
-[ -L "$PWD/package/feeds/local/luci-app-pppoe-relay" ] || die "Local PPPoE Relay package symlink is missing"
-[ -f "$PWD/package/feeds/local/luci-app-pppoe-relay/Makefile" ] || die "Local PPPoE Relay package Makefile is not reachable"
-[ "$(readlink -f "$PWD/package/feeds/local/luci-app-pppoe-relay")" = "$(readlink -f "$PPP_RELAY_LOCAL")" ] || die "Local PPPoE Relay feed link does not resolve to the repository-owned source"
-[ ! -e "$PWD/package/feeds/luci/luci-app-pppoe-relay" ] || die "Upstream LuCI PPPoE Relay package is still active alongside the local override"
-[ ! -e "$PWD/package/feeds/local/luci-app-pppoe-relay/root/etc/init.d/pppoe-relay" ] || die "Local LuCI package still contains the conflicting init script"
-echo "[OK] Local PPPoE Relay package linked directly; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
-
-bash "$GITHUB_WORKSPACE/scripts/prepare-zerotier.sh"
-python3 "$GITHUB_WORKSPACE/scripts/patch-luci-base-zh.py" "$PWD/feeds/luci"
-
-rm -f tmp/.packageinfo tmp/.targetinfo
-rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
-rm -f tmp/.config-package.in tmp/.config-target.in
-make -s prepare-tmpinfo OPENWRT_BUILD=
-[ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
-  luci-app-pon-status \
-  "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
-  luci-i18n-airoha-npu-zh-cn \
-  luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
-  luci-compat rp-pppoe-common rp-pppoe-relay ppp \
-  openssh-sftp-server; do
-  grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
-done
-# The local LuCI package must be the sole indexed provider, and every declared
-# runtime dependency must exist in the package metadata generated from active feeds.
-relay_count="$(grep -Fxc "Package: luci-app-pppoe-relay" tmp/.packageinfo || true)"
-[ "$relay_count" -eq 1 ] || die "Expected exactly one luci-app-pppoe-relay package record, found $relay_count"
-for p in luci-compat rp-pppoe-common rp-pppoe-relay ppp; do
-  grep -qx "Package: $p" tmp/.packageinfo || die "PPPoE Relay runtime dependency is missing from package index: $p"
-done
-echo "[OK] Local PPPoE Relay override and complete runtime dependency chain are indexed."
-echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
- "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-common no longer declares its ppp dependency"
-grep -Fq 'define Package/rp-pppoe-relay' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay package definition is missing"
-grep -Fq 'DEPENDS:=+rp-pppoe-common' "$PWD/feeds/packages/net/rp-pppoe/Makefile" || die "rp-pppoe-relay no longer declares rp-pppoe-common dependency"
 [ -s "$PPP_RELAY_LOCAL/po/zh_Hans/pppoe-relay.po" ] || die "Local PPPoE Relay Simplified Chinese translation source is missing"
 readonly PPP_RELAY_INIT="$PWD/feeds/packages/net/rp-pppoe/files/pppoe-relay.init"
 [ -f "$PPP_RELAY_INIT" ] || die "rp-pppoe-relay init script is missing"
