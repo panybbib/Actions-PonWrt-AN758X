@@ -12,6 +12,9 @@ die() { echo "::error::$*" >&2; exit 1; }
 # Pin the generated APK distfeeds.list to the six supported Vsean feeds.
 python3 "$GITHUB_WORKSPACE/scripts/patch-distfeeds-list.py" --source "$PWD"
 
+# Patch only the pinned odhcpd revision used by this ImmortalWrt baseline.
+bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
+
 # Replace the stock LuCI AdGuard Home package with the pinned kenzok8 source.
 bash "$GITHUB_WORKSPACE/scripts/replace-luci-app-adguardhome.sh"
 
@@ -262,12 +265,17 @@ fi
 
 ./scripts/feeds update custom
 
-./scripts/feeds install -p custom "$PKG_NAME"
-./scripts/feeds install -p custom luci-app-pon-status
-./scripts/feeds install -p custom luci-app-hqos
+# Install the custom NPU UI and PON status packages.
+# UBNM is intentionally excluded from this firmware profile; do not stage or
+# require either its backend or LuCI frontend.
+./scripts/feeds install -f -p custom "$PKG_NAME"
+./scripts/feeds install -f -p custom luci-app-pon-status
+./scripts/feeds install -f -p custom luci-app-hqos
 
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
+
+# Fix two upstream Kconfig dependency loops before prepare-tmpinfo/defconfig.
 python3 "$GITHUB_WORKSPACE/scripts/fix-kconfig-recursive-deps.py" --source "$PWD"
 
 # Register the repository-owned PPPoE Relay LuCI package as a dedicated local feed.
