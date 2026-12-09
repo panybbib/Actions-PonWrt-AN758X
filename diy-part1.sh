@@ -275,6 +275,19 @@ fi
 ./scripts/feeds install -p custom rtp2httpd
 ./scripts/feeds install -p custom luci-app-rtp2httpd
 
+# Confirm that feed installation actually resolves each intentional core-package
+# override to the repository-owned custom source, despite non-fatal feed warnings.
+for pkg in "$PKG_NAME" luci-app-hqos luci-app-pon-status; do
+  source_dir="$PWD/package/custom/$pkg"
+  installed_path="$PWD/package/feeds/custom/$pkg"
+  [ -f "$source_dir/Makefile" ] || die "Custom source missing for $pkg"
+  [ -f "$installed_path/Makefile" ] || die "Custom feed package was not installed: $pkg"
+  [ "$(readlink -f "$installed_path")" = "$(readlink -f "$source_dir")" ] || die "$pkg did not resolve to the repository-owned custom source"
+done
+[ -f "$PWD/package/feeds/custom/rtp2httpd/Makefile" ] || die "rtp2httpd custom feed package was not installed"
+[ -f "$PWD/package/feeds/custom/luci-app-rtp2httpd/Makefile" ] || die "luci-app-rtp2httpd custom feed package was not installed"
+echo "[OK] NPU, HQoS and ONU status packages resolve to repository-owned custom sources"
+
 # Fix two upstream Kconfig dependency loops before prepare-tmpinfo/defconfig.
 python3 "$GITHUB_WORKSPACE/scripts/fix-kconfig-recursive-deps.py" --source "$PWD"
 
