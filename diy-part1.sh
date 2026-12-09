@@ -323,6 +323,8 @@ rm -f "$PWD/package/feeds/local/luci-app-pppoe-relay"
 ln -s "$PPP_RELAY_LOCAL" "$PWD/package/feeds/local/luci-app-pppoe-relay"
 [ -L "$PWD/package/feeds/local/luci-app-pppoe-relay" ] || die "Local PPPoE Relay package symlink is missing"
 [ -f "$PWD/package/feeds/local/luci-app-pppoe-relay/Makefile" ] || die "Local PPPoE Relay package Makefile is not reachable"
+[ "$(readlink -f "$PWD/package/feeds/local/luci-app-pppoe-relay")" = "$(readlink -f "$PPP_RELAY_LOCAL")" ] || die "Local PPPoE Relay feed link does not resolve to the repository-owned source"
+[ ! -e "$PWD/package/feeds/luci/luci-app-pppoe-relay" ] || die "Upstream LuCI PPPoE Relay package is still active alongside the local override"
 [ ! -e "$PWD/package/feeds/local/luci-app-pppoe-relay/root/etc/init.d/pppoe-relay" ] || die "Local LuCI package still contains the conflicting init script"
 echo "[OK] Local PPPoE Relay package linked directly; rp-pppoe-relay remains the sole owner of /etc/init.d/pppoe-relay"
 
@@ -339,7 +341,17 @@ for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pon
   "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
   luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
+  luci-compat rp-pppoe-common rp-pppoe-relay ppp \
   openssh-sftp-server; do
   grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
 done
+# The local LuCI package must be the sole indexed provider, and every declared
+# runtime dependency must exist in the package metadata generated from active feeds.
+relay_count="$(grep -c '^Package: luci-app-pppoe-relay
+ tmp/.packageinfo || true)"
+[ "$relay_count" -eq 1 ] || die "Expected exactly one luci-app-pppoe-relay package record, found $relay_count"
+for p in luci-compat rp-pppoe-common rp-pppoe-relay ppp; do
+  grep -qx "Package: $p" tmp/.packageinfo || die "PPPoE Relay runtime dependency is missing from package index: $p"
+done
+echo "[OK] Local PPPoE Relay override and complete runtime dependency chain are indexed."
 echo "[OK] $PKG_NAME package metadata available; proxy repositories not cloned."
