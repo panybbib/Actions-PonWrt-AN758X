@@ -157,7 +157,7 @@ def patch(package, mode):
 
     backend = once(
         backend,
-        '\tlocal npu_cores offload_bound offload_total\n',
+        '\tlocal npu_wdt_irq_lines offload_bound offload_total\n',
         '\t# Read the HQoS manager status without changing queue configuration.\n'
         '\tlocal hqos_status="{}"\n'
         '\tif command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then\n'
@@ -167,7 +167,7 @@ def patch(package, mode):
         '\t\t\thqos_status=$(printf "%s" "$hqos_raw" | tr -d "\\n")\n'
         '\t\tfi\n'
         '\tfi\n'
-        '\tlocal npu_cores offload_bound offload_total\n',
+        '\tlocal npu_wdt_irq_lines offload_bound offload_total\n',
         "HQoS runtime status reader"
     )
     backend = sub_once(
