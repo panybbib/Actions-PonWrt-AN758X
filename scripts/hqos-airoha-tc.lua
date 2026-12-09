@@ -110,7 +110,15 @@ function M.diagnostics()
   htb_offload = 'not-tested',
   ets_offload = 'not-tested',
   qdma_channels = 4,
+  qdma_default_channel_reserved = true,
   max_clients = 3,
+  ets = {
+   bands = 8,
+   strict_bands = 4,
+   wrr_bands = 4,
+   wrr_quanta = {1514, 1514, 1514, 1514},
+   priomap = {4, 5, 6, 7, 3, 2, 1, 0, 4, 5, 6, 7, 3, 2, 1, 0}
+  },
   upload_mac = {
    supported = false,
    reason = 'HTB is egress shaping; routed/NAT WAN egress no longer carries the LAN client source MAC'
@@ -303,11 +311,10 @@ function M.apply(clients, snapshot)
    -- priorities 0..7; repeat it for priorities 8..15 rather than relying
    -- on the generic ETS default (all unmapped priorities use the last band).
    --
-   -- HTB selects the QDMA channel from class minor % 4. The ETS callback
-   -- selects it from the qdisc handle major % 4, so keep both aligned.
+   -- HTB and ETS select the QDMA channel from the parent HTB class minor.
+   -- The Linux 6.18 Airoha ETS callback uses TC_H_MIN(opt->parent) % channels;
+   -- the ETS qdisc handle is only a unique Linux identifier, not a channel selector.
    local ets_handle = 20 + minor
-   assert(ets_handle % 4 == channel,
-    'Airoha ETS handle does not map to the HTB leaf QDMA channel')
    run('tc qdisc add dev ' .. quote(port) .. ' parent 7:' .. minor ..
     ' handle ' .. ets_handle .. ': ets bands 8 strict 4 ' ..
     'quanta 1514 1514 1514 1514 ' ..

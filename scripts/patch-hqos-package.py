@@ -337,7 +337,7 @@ def adapt_manager(package: Path) -> None:
     text = replace_once(text, old_limit, new_limit, "QDMA channel capacity fallback")
 
     marker = " s.enabled=cursor:get('hqos','global','enabled')=='1'"
-    diagnostic = " s.airoha_tc=backends['airoha-tc'].diagnostics()\n"
+    diagnostic = " s.airoha_tc=backends['airoha-tc'].status()\n"
     if diagnostic not in text:
         require(text.count(marker) == 1, "HQoS status insertion anchor mismatch")
         text = text.replace(marker, diagnostic + marker, 1)
@@ -536,12 +536,18 @@ def main() -> int:
     for token in ("ethtool -i", "airoha_eth", "htb default 1 offload",
                   "ets bands 8 strict 4", "quanta 1514 1514 1514 1514",
                   "priomap 4 5 6 7 3 2 1 0 4 5 6 7 3 2 1 0",
-                  "local ets_handle = 20 + minor", "ets_handle % 4 == channel",
+                  "local ets_handle = 20 + minor", "local channel = minor % 4",
+                  "qdma_default_channel_reserved = true", "wrr_quanta = {1514, 1514, 1514, 1514}",
+                  "priomap = {4, 5, 6, 7, 3, 2, 1, 0, 4, 5, 6, 7, 3, 2, 1, 0}",
                   "skbedit queue_mapping", "skip_sw", "in_hw",
                   "Airoha TC upload MAC offload is not verified",
                   "Airoha per-MAC hardware shaping is not validated",
                   "classification_verified = false", "tc -s -d filter show", "qdma_channels = 4"):
         require(token in airoha_tc, f"open-source Airoha TC validation contract missing: {token}")
+    require("ets_handle % 4 == channel" not in airoha_tc,
+            "ETS qdisc handle must not be treated as the QDMA channel selector")
+    require("qdisc handle major % 4" not in airoha_tc,
+            "obsolete ETS qdisc-handle channel mapping comment remains")
     require("an7581-bsp-ppe.0.auto" not in airoha_tc and "airoha-an7581-ppe" not in airoha_tc,
             "new Airoha TC backend must not reference the private BSP sysfs/module ABI")
 

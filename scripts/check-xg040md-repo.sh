@@ -79,11 +79,19 @@ grep -Fq 'htb default 1 offload' scripts/hqos-airoha-tc.lua || { echo "::error::
 grep -Fq 'ets bands 8 strict 4' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC backend must use eight ETS bands with four strict bands"; exit 1; }
 grep -Fq 'quanta 1514 1514 1514 1514' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS must configure exactly four WRR quanta"; exit 1; }
 grep -Fq 'priomap 4 5 6 7 3 2 1 0 4 5 6 7 3 2 1 0' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS priority map does not match the eight-band hardware layout"; exit 1; }
-grep -Fq 'local ets_handle = 20 + minor' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS qdisc handle must map to the same QDMA channel as its HTB leaf"; exit 1; }
-grep -Fq 'ets_handle % 4 == channel' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS/HTB channel-alignment assertion is missing"; exit 1; }
+grep -Fq 'local ets_handle = 20 + minor' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS qdisc handle must be a unique child-qdisc identifier"; exit 1; }
+grep -Fq 'local channel = minor % 4' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha QDMA channel must derive from the HTB class minor"; exit 1; }
+grep -Fq 'TC_H_MIN(opt->parent) % channels' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha ETS parent-class channel contract is missing"; exit 1; }
+! grep -Fq 'ets_handle % 4 == channel' scripts/hqos-airoha-tc.lua || { echo "::error::obsolete ETS qdisc-handle channel assertion remains"; exit 1; }
+grep -Fq 'qdma_default_channel_reserved = true' scripts/hqos-airoha-tc.lua || { echo "::error::default QDMA channel reservation is not exposed"; exit 1; }
 grep -Fq 'skip_sw' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha MAC classifier must be hardware-only"; exit 1; }
 grep -Fq 'Airoha TC upload MAC offload is not verified' scripts/hqos-airoha-tc.lua || { echo "::error::Unsupported upload MAC direction must fail closed"; exit 1; }
 grep -Fq 'hardware_flowtable_offload() ~= false' scripts/patch-hqos-package.py || { echo "::error::CPU/IFB status must detect re-enabled hardware flow offload"; exit 1; }
+grep -Fq "s.airoha_tc=backends['airoha-tc'].status()" scripts/patch-hqos-package.py || { echo "::error::HQoS manager must expose live read-only Airoha TC status"; exit 1; }
+grep -Fq 'ubus call hqos status' scripts/patch-airoha-npu-dashboard.py || { echo "::error::SoC status page must consume the HQoS runtime status"; exit 1; }
+grep -Fq '"hqos_status":%s' scripts/patch-airoha-npu-dashboard.py || { echo "::error::SoC status RPC JSON lacks the HQoS status object"; exit 1; }
+grep -Fq 'function renderQdmaStatus(status)' scripts/patch-airoha-npu-dashboard.py || { echo "::error::SoC status page QDMA renderer is missing"; exit 1; }
+grep -Fq 'QDMA Hardware QoS' scripts/patch-airoha-npu-dashboard.py || { echo "::error::SoC status page QDMA panel heading is missing"; exit 1; }
 [ "$IMMORTALWRT_REPO" = "https://github.com/immortalwrt/immortalwrt" ]
 [ "$IMMORTALWRT_BRANCH" = "master" ]
 [ "$IMMORTALWRT_COMMIT" = "73bc086a62f951d96e5d7404f04c4d73e141cad2" ]

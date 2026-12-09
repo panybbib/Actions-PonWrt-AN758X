@@ -155,6 +155,33 @@ def patch(package, mode):
         "NPU sysfs identity JSON arguments"
     )
 
+    backend = once(
+        backend,
+        '\tlocal npu_cores offload_bound offload_total\n',
+        '\t# Read the HQoS manager status without changing queue configuration.\n'
+        '\tlocal hqos_status="{}"\n'
+        '\tif command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then\n'
+        '\t\tlocal hqos_raw\n'
+        '\t\thqos_raw=$(ubus call hqos status "{}" 2>/dev/null)\n'
+        '\t\tif [ -n "$hqos_raw" ] && printf "%s\\n" "$hqos_raw" | jsonfilter -e "@.airoha_tc.backend" >/dev/null 2>&1; then\n'
+        '\t\t\thqos_status=$(printf "%s" "$hqos_raw" | tr -d "\\n")\n'
+        '\t\tfi\n'
+        '\tfi\n'
+        '\tlocal npu_cores offload_bound offload_total\n'
+        "HQoS runtime status reader"
+    )
+    backend = sub_once(
+        backend,
+        r'("cpu_temp":%d)\}',
+        r'\1,"hqos_status":%s}',
+        "HQoS status JSON field"
+    )
+    backend = once(
+        backend,
+        '"$(as_uint "${cpu_temp:-0}")"\n}\n\nget_ppe_entries()',
+        '"$(as_uint "${cpu_temp:-0}")" "$hqos_status"\n}\n\nget_ppe_entries()',
+        "HQoS status JSON argument"
+    )
     # Upstream v1.3.0 already removed direct /dev/mem file permissions from
     # the ACL. Keep the root-owned ubus methods but reject a regression here.
     acl = json.loads(acl_text)
@@ -262,6 +289,83 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
               "\n" + rate_helpers + "\n/* ── Frame Engine Diagram (NPU, PPE flows, PSE queues) ── */",
               "rate helper insertion")
     js = once(js, "function renderFeDiagram(fe, st) {", "function renderFeDiagram(fe, st, rates) {", "Frame Engine rate argument")
+
+    qdma_helpers = r'''
+function renderQdmaStatus(status) {
+	status = status && typeof status === 'object' ? status : {};
+	var hasCandidate = status.airoha_tc && typeof status.airoha_tc === 'object';
+	var d = hasCandidate ? status.airoha_tc : {};
+	var ets = d.ets && typeof d.ets === 'object' ? d.ets : {};
+	var upload = d.upload_mac && typeof d.upload_mac === 'object' ? d.upload_mac : {};
+	var download = d.download_mac && typeof d.download_mac === 'object' ? d.download_mac : {};
+	var quanta = Array.isArray(ets.wrr_quanta) ? ets.wrr_quanta.join(' ') : '1514 1514 1514 1514';
+	var priomap = Array.isArray(ets.priomap) ? ets.priomap.join(' ') : '4 5 6 7 3 2 1 0 4 5 6 7 3 2 1 0';
+	var backend = status.backend || _('Not reported');
+	if (backend === 'cpu') backend = 'CPU / IFB';
+	else if (backend === 'airoha-tc') backend = _('Airoha Linux HTB / ETS candidate');
+	var runtime = !hasCandidate ? _('Not reported') :
+		status.hardware_active ? _('Hardware QoS active') :
+		status.cpu_active ? _('CPU/IFB active') :
+		status.running ? _('Running') : _('Stopped');
+	var driver = !hasCandidate ? _('Not reported') :
+		d.driver_ok ? (d.driver || 'airoha_eth') : _('Not detected');
+	var htb = !hasCandidate || !d.installed ? _('Not tested') :
+		d.htb_offload_verified === true ? _('Driver accepted') : _('Not verified');
+	var etsStatus = !hasCandidate || !d.installed ? _('Not tested') :
+		d.ets_offload_verified === true ? _('Driver accepted') : _('Not verified');
+	var uploadStatus = !hasCandidate ? _('Not reported') :
+		upload.supported === true ? _('Verified') : _('Not verified');
+	var downloadStatus = !hasCandidate ? _('Not reported') :
+		download.classification_verified === true ? _('Verified') : _('Not verified');
+	var channels = Number(d.qdma_channels) || 4;
+	var reserved = d.qdma_default_channel_reserved === true ? _('Yes') : _('Not reported');
+	var maxClients = Number(d.max_clients) || 3;
+	var bands = Number(ets.bands) || 8;
+	var strictBands = Number(ets.strict_bands) || 4;
+	var wrrBands = Number(ets.wrr_bands) || 4;
+	function metric(label, value) {
+		return E('div', { 'class': 'airoha-npu-card' }, [
+			E('div', { 'class': 'airoha-npu-label' }, label),
+			E('div', { 'class': 'airoha-npu-text', 'style': 'font-size:12px;font-weight:600;margin-top:3px' }, value)
+		]);
+	}
+	return E('div', {}, [
+		E('div', { 'class': 'airoha-npu-grid' }, [
+			metric(_('Driver'), driver),
+			metric(_('Selected HQoS backend'), backend),
+			metric(_('QDMA channels'), String(channels)),
+			metric(_('Runtime status'), runtime),
+			metric(_('HTB hardware offload'), htb),
+			metric(_('ETS hardware offload'), etsStatus),
+			metric(_('Upload MAC classification'), uploadStatus),
+			metric(_('Download MAC classification'), downloadStatus)
+		]),
+		E('div', { 'class': 'airoha-npu-card', 'style': 'margin-top:8px' }, [
+			E('div', { 'class': 'airoha-npu-title', 'style': 'font-size:12px;margin-bottom:5px' }, _('ETS candidate parameter template')),
+			E('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px;margin-bottom:3px' },
+				_('Band layout: %d bands, %d strict, %d WRR').format(bands, strictBands, wrrBands)),
+			E('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px;margin-bottom:3px' },
+				_('WRR quanta: %s').format(quanta)),
+			E('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px;margin-bottom:3px;word-break:break-word' },
+				_('Priority map: %s').format(priomap)),
+			E('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px' },
+				_('QDMA capacity: %d channels; default reserved: %s; per-MAC limit: %d').format(channels, reserved, maxClients))
+		]),
+		E('p', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px;margin-top:6px' },
+			_('Candidate settings only; active hardware queues are reported separately.'))
+	]);
+}
+
+'''
+    js = once(js, "\n/* ── CPU Frequency ── */", "\n" + qdma_helpers + "\n/* ── CPU Frequency ── */", "QDMA status renderer")
+    js = once(
+        js,
+        "E('div',{'id':'airoha-npu-fe-container'}, renderFeDiagram(fe, st))\n\t\t\t]),\n\n\t\t\t// PPE Flow Table",
+        "E('div',{'id':'airoha-npu-fe-container'}, renderFeDiagram(fe, st))\n\t\t\t]),\n\n\t\t\t// Read-only QDMA/HTB/ETS capability and runtime state.\n\t\t\tE('div',{'class':'cbi-section'},[\n\t\t\t\tE('h3',{},_('QDMA Hardware QoS')),\n\t\t\t\tE('div',{'id':'airoha-npu-qdma-status'}, renderQdmaStatus(st.hqos_status || {}))\n\t\t\t]),\n\n\t\t\t// PPE Flow Table",
+        "QDMA status panel insertion"
+    )
+
+    js = once(js, "_('PPE init, WDMA rings, flow stats')", "_('PPE init, WDMA rings, optional flow stats')", "optional PPE flow stats label")
 
     # Distinguish historical PSE counters from drops observed during the latest poll.
     pse_helper = (
@@ -429,8 +533,19 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "poll counter sample"
     )
     poll = once(poll, "renderFeDiagram(fe, st)", "renderFeDiagram(fe, st, rates)", "poll rate-aware Frame Engine render")
+    poll = once(poll,
+        "var fc=document.getElementById('airoha-npu-fe-container'); if(fc){fc.innerHTML='';fc.appendChild(renderFeDiagram(fe, st, rates));}",
+        "var fc=document.getElementById('airoha-npu-fe-container'); if(fc){fc.innerHTML='';fc.appendChild(renderFeDiagram(fe, st, rates));}\n\t\t\t\tvar qd=document.getElementById('airoha-npu-qdma-status'); if(qd){qd.innerHTML='';qd.appendChild(renderQdmaStatus(st.hqos_status || {}));}",
+        "poll QDMA status refresh"
+    )
     js = js[:poll_start] + poll + js[poll_end:]
 
+    for token in ("ubus call hqos status", '"hqos_status":%s', 'local hqos_status="{}"'):
+        if token not in backend:
+            die("HQoS status RPC contract missing: " + token)
+    for token in ("function renderQdmaStatus(status)", "QDMA Hardware QoS", "renderQdmaStatus(st.hqos_status || {})", "airoha-npu-qdma-status"):
+        if token not in js:
+            die("QDMA status UI contract missing: " + token)
     if mode == "experimental":
         backend = once(
             backend,
@@ -478,6 +593,34 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
         "LAN1 (EN8811H 2.5G)": "LAN1（EN8811H 2.5G）",
         "Firmware / Clock / NPU Cores (driver-reported) / WDT IRQ lines": "固件 / 时钟 / NPU 核心数（驱动报告）/ 看门狗中断线",
         "%s | %s | %s cores | %d WDT IRQ lines": "%s | %s | %s 个核心 | %d 条看门狗中断线",
+        "QDMA Hardware QoS": "QDMA 硬件 QoS",
+        "Airoha Linux HTB / ETS candidate": "Airoha Linux HTB / ETS 候选",
+        "Driver": "驱动",
+        "Selected HQoS backend": "当前 HQoS 后端",
+        "QDMA channels": "QDMA 通道",
+        "Runtime status": "运行状态",
+        "HTB hardware offload": "HTB 硬件卸载",
+        "ETS hardware offload": "ETS 硬件卸载",
+        "Upload MAC classification": "上传方向 MAC 分类",
+        "Download MAC classification": "下载方向 MAC 分类",
+        "ETS candidate parameter template": "ETS 候选参数模板",
+        "Band layout: %d bands, %d strict, %d WRR": "队列结构：%d 个 band、%d 个严格优先级、%d 个 WRR",
+        "WRR quanta: %s": "WRR quanta：%s",
+        "Priority map: %s": "优先级映射：%s",
+        "QDMA capacity: %d channels; default reserved: %s; per-MAC limit: %d": "QDMA 容量：%d 通道；默认队列预留：%s；每 MAC 上限：%d",
+        "Yes": "是",
+        "Not reported": "未提供",
+        "Not detected": "未识别",
+        "Hardware QoS active": "硬件 QoS 运行中",
+        "CPU/IFB active": "CPU/IFB 软件整形运行中",
+        "Running": "运行中",
+        "Stopped": "未运行",
+        "Verified": "已验证",
+        "Driver accepted": "驱动已接受",
+        "PPE init, WDMA rings, optional flow stats": "PPE 初始化、WDMA 环、可选流统计",
+        "Not verified": "未验证",
+        "Not tested": "未测试",
+        "Candidate settings only; active hardware queues are reported separately": "仅为候选参数；硬件队列是否启用以运行时状态为准",
     }.items():
         if 'msgid "' + msgid + '"' not in po_text:
             po_text = po_text.rstrip() + '\n\nmsgid "' + msgid + '"\nmsgstr "' + msgstr + '"\n'
