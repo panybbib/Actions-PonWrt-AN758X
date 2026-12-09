@@ -275,8 +275,8 @@ fi
 # The workflow installs every standard feed before running diy-part1.sh.
 # Remove any pre-existing package-feed links so the pinned local copies below
 # become the only active providers for these two packages.
-find "$PWD/package/feeds" -mindepth 2 -maxdepth 2 -type l \
-  \\( -name rtp2httpd -o -name luci-app-rtp2httpd \\) -delete
+find "$PWD/package/feeds" -mindepth 2 -maxdepth 2 -type l -name rtp2httpd -delete
+find "$PWD/package/feeds" -mindepth 2 -maxdepth 2 -type l -name luci-app-rtp2httpd -delete
 ./scripts/feeds install -f -p custom rtp2httpd
 ./scripts/feeds install -f -p custom luci-app-rtp2httpd
 
