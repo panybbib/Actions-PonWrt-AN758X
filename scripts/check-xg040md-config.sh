@@ -63,7 +63,6 @@ CONFIG_PACKAGE_luci-compat=y
 CONFIG_PACKAGE_luci-app-smartdns=y
 CONFIG_PACKAGE_smartdns=y
 CONFIG_PACKAGE_luci-app-pppoe-relay=y
-CONFIG_PACKAGE_luci-compat=y
 CONFIG_PACKAGE_luci-i18n-pppoe-relay-zh-cn=y
 CONFIG_PACKAGE_rp-pppoe-common=y
 CONFIG_PACKAGE_rp-pppoe-relay=y
