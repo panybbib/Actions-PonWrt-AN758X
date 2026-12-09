@@ -280,6 +280,13 @@ jobs:
           fi
 
           # PON drivers and user space are independent feeds, pinned to immutable commits.
+          # This AN7581 router profile does not ship multimedia/video packages; omit the
+          # video feed to avoid indexing orphaned Qt6 subpackages from the rolling feed.
+          if [ "${PROFILE:-}" = "nokia_xg-040g-md-ubi" ]; then
+            sed -i '/^src-git video[[:space:]]/d' feeds.conf.default
+            ! grep -qE '^src-git[[:space:]]+video[[:space:]]' feeds.conf.default || { echo "::error::Video feed must be excluded for XG-040G-MD"; exit 1; }
+            echo "[OK] XG-040G-MD: excluded unused video feed and orphaned Qt6 package metadata"
+          fi
           sed -i '/^src-git pon_drivers /d; /^src-git pon_userspace /d' feeds.conf.default
           printf '%s\n' \
             "src-git pon_drivers $PON_DRIVERS_REPO" \
