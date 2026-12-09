@@ -272,21 +272,27 @@ fi
 ./scripts/feeds install -f -p custom luci-app-pon-status
 ./scripts/feeds install -f -p custom luci-app-hqos
 
-./scripts/feeds install -p custom rtp2httpd
-./scripts/feeds install -p custom luci-app-rtp2httpd
+# The workflow installs every standard feed before running diy-part1.sh.
+# Remove any pre-existing package-feed links so the pinned local copies below
+# become the only active providers for these two packages.
+find "$PWD/package/feeds" -mindepth 2 -maxdepth 2 -type l \
+  \\( -name rtp2httpd -o -name luci-app-rtp2httpd \\) -delete
+./scripts/feeds install -f -p custom rtp2httpd
+./scripts/feeds install -f -p custom luci-app-rtp2httpd
 
-# Confirm that feed installation actually resolves each intentional core-package
-# override to the repository-owned custom source, despite non-fatal feed warnings.
-for pkg in "$PKG_NAME" luci-app-hqos luci-app-pon-status; do
+# Confirm that every intentional custom-package override resolves to the
+# repository-owned source, not merely to a same-named package from another feed.
+for pkg in "$PKG_NAME" luci-app-hqos luci-app-pon-status rtp2httpd luci-app-rtp2httpd; do
   source_dir="$PWD/package/custom/$pkg"
   installed_path="$PWD/package/feeds/custom/$pkg"
   [ -f "$source_dir/Makefile" ] || die "Custom source missing for $pkg"
-  [ -f "$installed_path/Makefile" ] || die "Custom feed package was not installed: $pkg"
+  [ -L "$installed_path" ] || die "Custom feed package was not installed as a feed link: $pkg"
+  [ -f "$installed_path/Makefile" ] || die "Custom feed package Makefile is not reachable: $pkg"
   [ "$(readlink -f "$installed_path")" = "$(readlink -f "$source_dir")" ] || die "$pkg did not resolve to the repository-owned custom source"
+  other_provider="$(find "$PWD/package/feeds" -mindepth 2 -maxdepth 2 -type l -name "$pkg" ! -path "$installed_path" -print -quit)"
+  [ -z "$other_provider" ] || die "$pkg still has a competing feed provider: $other_provider"
 done
-[ -f "$PWD/package/feeds/custom/rtp2httpd/Makefile" ] || die "rtp2httpd custom feed package was not installed"
-[ -f "$PWD/package/feeds/custom/luci-app-rtp2httpd/Makefile" ] || die "luci-app-rtp2httpd custom feed package was not installed"
-echo "[OK] NPU, HQoS and ONU status packages resolve to repository-owned custom sources"
+echo "[OK] NPU, HQoS, ONU status and rtp2httpd packages resolve exclusively to repository-owned custom sources"
 
 # Fix two upstream Kconfig dependency loops before prepare-tmpinfo/defconfig.
 python3 "$GITHUB_WORKSPACE/scripts/fix-kconfig-recursive-deps.py" --source "$PWD"
