@@ -34,7 +34,8 @@ readonly ADD_SMARTDNS=false       # luci-app-smartdns
 # 新增插件只需加一行，不再到处复制粘贴 if
 # ---------------------------------------------------------
 readonly PKG_LIST=(
-  "luci-app-airoha-npu|${ADD_AIROHA_NPU}|https://github.com/luanmuc/luci-app-airoha-npu|main"
+  # Upstream has no v1.3.1 tag; pin the verified main HEAD for reproducible builds.
+  "luci-app-airoha-npu|${ADD_AIROHA_NPU}|https://github.com/luanmuc/luci-app-airoha-npu|main|b83f1f512cac695c8c74d2d31ec6549c611217ed"
   "openwrt-passwall-packages|${ADD_PASSWALL}|https://github.com/xiaorouji/openwrt-passwall-packages|main"
   "openwrt-passwall|${ADD_PASSWALL}|https://github.com/xiaorouji/openwrt-passwall|main"
   "luci-app-mosdns|${ADD_MOSDNS}|https://github.com/sbwml/luci-app-mosdns|v5"
@@ -120,7 +121,7 @@ group "克隆插件仓库（共 ${#PKG_LIST[@]} 项清单）"
 ENABLED_COUNT=0
 FAILED_PKGS=()
 for entry in "${PKG_LIST[@]}"; do
-  IFS='|' read -r name enabled url branch <<<"$entry"
+  IFS='|' read -r name enabled url branch commit_ref <<<"$entry"
   if [ "$enabled" != "true" ]; then
     log "  ⊘ $name 未启用"
     continue
@@ -129,6 +130,18 @@ for entry in "${PKG_LIST[@]}"; do
   if ! clone "$url" "$PKG_DIR/$name" "$branch"; then
     FAILED_PKGS+=("$name")
     echo "::error::克隆失败: $name ($url)"
+  elif [ -n "${commit_ref:-}" ]; then
+    # Pin the Airoha NPU plugin to the verified upstream 1.3.1 source commit.
+    current_commit="$(git -C "$PKG_DIR/$name" rev-parse HEAD)"
+    if [ "$current_commit" != "$commit_ref" ]; then
+      git -C "$PKG_DIR/$name" fetch --depth=1 origin "$commit_ref" || die "拉取 $name 固定提交失败: $commit_ref"
+      git -C "$PKG_DIR/$name" checkout --detach FETCH_HEAD || die "切换 $name 固定提交失败: $commit_ref"
+    fi
+    actual_commit="$(git -C "$PKG_DIR/$name" rev-parse HEAD)"
+    [ "$actual_commit" = "$commit_ref" ] || die "$name 提交校验失败：期望 $commit_ref，实际 $actual_commit"
+    package_version="$(sed -n 's/^PKG_VERSION:=//p' "$PKG_DIR/$name/Makefile" | head -1)"
+    [ "$package_version" = "1.3.1" ] || die "$name 版本校验失败：期望 1.3.1，实际 ${package_version:-未定义}"
+    log "  ✅ $name v$package_version @ ${actual_commit:0:12}"
   fi
 done
 
