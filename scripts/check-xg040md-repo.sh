@@ -16,6 +16,7 @@ required_files=(
   "scripts/patch-airoha-npu-dashboard.py" "scripts/patch-hqos-package.py" "scripts/hqos-airoha-tc.lua"
   "scripts/prepare-zerotier.sh" "scripts/fix-kconfig-recursive-deps.py" "scripts/prepare-rtp2httpd.sh" "scripts/prepare-luci-app-pon-status.sh"
   "scripts/prepare-odhcpd-dynamic-pd-pool.sh" "scripts/check-odhcpd-pd-patch.py"
+  "package/local/luci-app-pppoe-relay/Makefile"
   "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
   "patches/xg-040g-md/README.md"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
@@ -146,5 +147,19 @@ grep -Fq 'STATUS_MENU' scripts/prepare-luci-app-pon-status.sh || { echo "::error
 ! grep -Eq 'prepare-nft-qos|nft-qos|luci-app-nft-qos' diy-part1.sh || { echo "::error::Disabled nft-qos must not be staged, installed or indexed"; exit 1; }
 ! grep -Eqi 'prepare-unblockneteasemusic|UnblockNeteaseMusic|luci-app-unblockneteasemusic' diy-part1.sh || { echo "::error::UBNM must remain excluded from the default firmware"; exit 1; }
 ! grep -Fq 'NFT_QOS_' upstream.lock || { echo "::error::Retired nft-qos source pins must be removed"; exit 1; }
+
+PPP_RELAY_MAKEFILE="package/local/luci-app-pppoe-relay/Makefile"
+grep -Fxq 'LUCI_DEPENDS:=+luci-compat +rp-pppoe-common +rp-pppoe-relay' "$PPP_RELAY_MAKEFILE" || {
+  echo "::error::Local PPPoE Relay LuCI dependency declaration changed or is incomplete"
+  exit 1
+}
+grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' "$PPP_RELAY_MAKEFILE" || {
+  echo "::error::Local PPPoE Relay package must use the active LuCI build infrastructure"
+  exit 1
+}
+[ ! -e package/local/luci-app-pppoe-relay/root/etc/init.d/pppoe-relay ] || {
+  echo "::error::Local PPPoE Relay UI must not ship a duplicate init script"
+  exit 1
+}
 
 echo "[OK] ImmortalWrt base, PON feed pins, DTS overlay and EN7581 patch overlay checks passed."
