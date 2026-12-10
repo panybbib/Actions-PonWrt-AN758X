@@ -68,7 +68,7 @@ require_marker "$NFT_FLOW" '#include <net/skb_qos_priority.h>' 'netfilter flowta
 require_marker "$QOS_HEADER" 'static inline u32 skb_get_effective_qos_priority' 'shared effective skb priority interface'
 require_marker "$QOS_HEADER" 'ipv4_get_dsfield(iph)' 'shared IPv4 DS-field fallback'
 require_marker "$QOS_HEADER" 'ipv6_get_dsfield(ipv6h)' 'shared IPv6 DS-field fallback'
-require_marker "$NFT_FLOW" 'flow->priority_valid = true;' 'netfilter marks the captured priority valid'
+require_marker "$NFT_FLOW" 'flow->priority_valid = !!pkt->skb->priority;' 'netfilter marks only explicit skb priority as PPE-safe'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority = flow->priority;' 'flow priority copied into directional flow rules'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority_valid = flow->priority_valid;' 'flow priority validity copied into rules'
 require_marker "$FLOWTABLE" 'priority_valid;' 'flow object stores priority validity'
@@ -116,7 +116,7 @@ if "flow->priority = skb_get_effective_qos_priority(pkt->skb);" not in nft_flow:
     raise SystemExit("ERROR: nft flowtable does not capture priority from the first packet")
 eval_body = function_body(nft_flow, "static void nft_flow_offload_eval(")
 capture_pos = eval_body.find("flow->priority = skb_get_effective_qos_priority(pkt->skb);")
-valid_pos = eval_body.find("flow->priority_valid = true;")
+valid_pos = eval_body.find("flow->priority_valid = !!pkt->skb->priority;")
 queue_pos = eval_body.find("flow_offload_add(flowtable, flow);")
 if min(capture_pos, valid_pos, queue_pos) < 0 or not (capture_pos < valid_pos < queue_pos):
     raise SystemExit("ERROR: flow priority must be captured and marked valid before asynchronous offload is queued")
@@ -127,6 +127,8 @@ if "flow_rule->rule->priority_valid = flow->priority_valid;" not in flow_offload
 flow_alloc = function_body(flow_offload, "static int nf_flow_offload_alloc(")
 if "FLOW_OFFLOAD_DIR_ORIGINAL" not in flow_alloc or "FLOW_OFFLOAD_DIR_REPLY" not in flow_alloc:
     raise SystemExit("ERROR: flow priority is not exported for both original and reply directions")
+if "if (!rule->priority_valid)" not in ppe or "priority = rule->priority;" not in ppe:
+    raise SystemExit("ERROR: PPE must reject DS-field-only flows and consume explicit priority")
 if "if (rule->priority_valid)" not in ppe or "priority = rule->priority;" not in ppe:
     raise SystemExit("ERROR: PPE FOE builder does not consume propagated priority")
 if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in ppe:
