@@ -118,7 +118,7 @@ without clearing counters or changing hardware state.
 
 --- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-@@ -174,2 +174,95 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_foe_bind);
+@@ -174,2 +174,97 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_foe_bind);
 +static int airoha_qdma_debugfs_status_show(struct seq_file *m, void *private)
 +{
 +	struct airoha_qdma *qdma = m->private;
@@ -152,8 +152,8 @@ without clearing counters or changing hardware state.
 +	seq_printf(m, "lmgr_descriptor_count_live=%u\n",
 +		   FIELD_GET(HW_FWD_DESC_NUM_MASK, lmgr));
 +	seq_printf(m, "payload_cfg_live=0x%08x\n", payload_cfg);
-	seq_printf(m, "qos_channel_map=0x%lx\n",
-		   READ_ONCE(qdma->qos_channel_map[0]));
++	seq_printf(m, "qos_channel_map=0x%lx\n",
++		   READ_ONCE(qdma->qos_channel_map[0]));
 +
 +	/* Read-only readback of the active per-engine congestion profile. */
 +	seq_printf(m, "txq_cngst_cfg=0x%08x\n",
