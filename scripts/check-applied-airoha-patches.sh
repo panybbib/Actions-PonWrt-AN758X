@@ -113,6 +113,12 @@ for marker in ("if (skb->priority)", "skb_network_offset(skb)",
         raise SystemExit(f"ERROR: shared priority header lacks {marker}")
 if "flow->priority = skb_get_effective_qos_priority(pkt->skb);" not in nft_flow:
     raise SystemExit("ERROR: nft flowtable does not capture priority from the first packet")
+eval_body = function_body(nft_flow, "static void nft_flow_offload_eval(")
+capture_pos = eval_body.find("flow->priority = skb_get_effective_qos_priority(pkt->skb);")
+valid_pos = eval_body.find("flow->priority_valid = true;")
+queue_pos = eval_body.find("flow_offload_add(flowtable, flow);")
+if min(capture_pos, valid_pos, queue_pos) < 0 or not (capture_pos < valid_pos < queue_pos):
+    raise SystemExit("ERROR: flow priority must be captured and marked valid before asynchronous offload is queued")
 if "flow_rule->rule->priority = flow->priority;" not in flow_offload:
     raise SystemExit("ERROR: flow priority is not copied into directional flow rules")
 if "flow_rule->rule->priority_valid = flow->priority_valid;" not in flow_offload:
