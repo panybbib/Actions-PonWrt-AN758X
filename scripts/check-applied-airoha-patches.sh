@@ -76,6 +76,7 @@ require_marker "$FLOW_RULE" 'priority_valid;' 'flow rule stores priority validit
 require_marker "$PPE" 'FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK,' 'PPE PON channel remains T-CONT/LLID-derived'
 require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_IB2_NBQ, channel)' 'PPE PON NBQ remains bearer-derived'
 require_marker "$PPE" 'FIELD_GET(AIROHA_PON_QDMA_GEM_MASK, pon_tag)' 'PPE GEM metadata remains bearer-derived'
+require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)' 'PPE DSCP metadata remains separate from shared QID priority'
 require_marker "$ETH_FILE" 'nboq = channel;' 'CPU PON descriptor NBOQ remains bearer-derived'
 if grep -Fq 'airoha_ppe_debugfs_config_show' "$DEBUGFS"; then
   die "Temporary PPE register-dump debugfs node must not be present"
@@ -142,6 +143,7 @@ for marker in ("channel = FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK, pon_tag);",
 for marker in ("channel = FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK,",
                "FIELD_PREP(AIROHA_FOE_IB2_NBQ, channel)",
                "FIELD_GET(AIROHA_PON_QDMA_GEM_MASK, pon_tag)",
+               "FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)",
                "FIELD_PREP(AIROHA_FOE_QID, priority)"):
     if marker not in pon_ppe:
         raise SystemExit(f"ERROR: PPE PON bearer/QID contract missing {marker}")
