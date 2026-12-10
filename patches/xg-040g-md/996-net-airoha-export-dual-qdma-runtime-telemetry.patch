@@ -14,16 +14,14 @@ without clearing counters or changing hardware state.
 +	/* Monotonic software-observed counters; debugfs reads are non-destructive. */
 +	atomic64_t rx_desc_done;
 +	atomic64_t rx_drop_desc;
-+	atomic64_t rx_packets;
++	atomic64_t rx_data_packets;
 +	atomic64_t tx_packets;
 +	atomic64_t tx_dropped;
  };
-@@ -531,5 +538,15 @@ struct airoha_qdma {
+@@ -531,4 +538,13 @@ struct airoha_qdma {
  	struct airoha_queue q_tx[AIROHA_NUM_TX_RING];
  	struct airoha_queue q_rx[AIROHA_NUM_RX_RING];
  
- 	DECLARE_BITMAP(qos_channel_map, AIROHA_NUM_QOS_CHANNELS);
-+
 +	/* Runtime evidence collected by airoha_qdma_init_hfwd_queues(). */
 +	u64 hfwd_buf_bytes;
 +	u64 hfwd_desc_bytes;
@@ -34,13 +32,14 @@ without clearing counters or changing hardware state.
 +	bool lmgr_init_done;
 +	bool hw_initialized;
  };
-@@ -602,5 +619,6 @@ struct airoha_eth {
+@@ -602,5 +618,6 @@ struct airoha_eth {
  
  	struct airoha_ppe *ppe;
 +	struct dentry *qdma_debugfs_dir;
  	struct rhashtable flow_table;
  
  	struct reset_control_bulk_data rsts[AIROHA_MAX_NUM_RSTS];
+
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
 @@ -632,5 +632,6 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
@@ -52,42 +51,32 @@ without clearing counters or changing hardware state.
  		q->queued--;
 @@ -704,3 +705,4 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
 -		napi_gro_receive(&q->napi, q->skb);
-+		atomic64_inc(&q->rx_packets);
++		atomic64_inc(&q->rx_data_packets);
 +		napi_gro_receive(&q->napi, q->skb);
  		q->skb = NULL;
  		continue;
 @@ -712,1 +714,2 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
  free_frag:
 +		atomic64_inc(&q->rx_drop_desc);
-@@ -781,6 +784,9 @@ static int airoha_qdma_init_rx_queue(struct airoha_queue *q,
- 
- 	q->buf_size = PAGE_SIZE / 2;
+@@ -781,1 +784,4 @@ static int airoha_qdma_init_rx_queue(struct airoha_queue *q,
  	q->qdma = qdma;
 +	atomic64_set(&q->rx_desc_done, 0);
 +	atomic64_set(&q->rx_drop_desc, 0);
-+	atomic64_set(&q->rx_packets, 0);
- 
- 	q->entry = devm_kzalloc(eth->dev, ndesc * sizeof(*q->entry),
- 				GFP_KERNEL);
-@@ -1010,4 +1018,6 @@ static int airoha_qdma_init_tx_queue(struct airoha_queue *q,
++	atomic64_set(&q->rx_data_packets, 0);
+@@ -939,1 +945,5 @@ static int airoha_qdma_tx_napi_poll(struct napi_struct *napi, int budget)
++			if (desc_ctrl & QDMA_DESC_DROP_MASK)
++				atomic64_inc(&q->tx_dropped);
++			else
++				atomic64_inc(&q->tx_packets);
+ 			netdev_tx_completed_queue(txq, 1, skb->len);
+@@ -1010,4 +1020,6 @@ static int airoha_qdma_init_tx_queue(struct airoha_queue *q,
  	spin_lock_init(&q->lock);
  	q->qdma = qdma;
 +	atomic64_set(&q->tx_packets, 0);
 +	atomic64_set(&q->tx_dropped, 0);
  	q->free_thr = 1 + MAX_SKB_FRAGS;
  	INIT_LIST_HEAD(&q->tx_list);
-@@ -939,5 +949,10 @@ static int airoha_qdma_tx_napi_poll(struct napi_struct *napi, int budget)
- 		if (!(desc_ctrl & QDMA_DESC_DONE_MASK) &&
- 		    !(desc_ctrl & QDMA_DESC_DROP_MASK))
- 			goto unlock;
- 
-+		if (desc_ctrl & QDMA_DESC_DROP_MASK)
-+			atomic64_inc(&q->tx_dropped);
-+		else
-+			atomic64_inc(&q->tx_packets);
-+
- 		e = &q->entry[index];
-@@ -1147,6 +1162,8 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+@@ -1147,6 +1159,8 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
  	int size, index, num_desc = HW_DSCP_NUM;
  	struct airoha_eth *eth = qdma->eth;
  	int id = qdma - &eth->qdma[0];
@@ -96,7 +85,7 @@ without clearing counters or changing hardware state.
  	dma_addr_t dma_addr;
  	const char *name;
 +	int err;
-@@ -1180,20 +1197,27 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+@@ -1180,20 +1194,27 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
  
  		dma_addr = rmem->base;
  		/* Compute the number of hw descriptors according to the
@@ -124,7 +113,7 @@ without clearing counters or changing hardware state.
 +	qdma->hfwd_desc_bytes = size;
  
  	airoha_qdma_wr(qdma, REG_FWD_DSCP_BASE, dma_addr);
-@@ -1210,5 +1234,12 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+@@ -1210,5 +1231,12 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
 -	return read_poll_timeout(airoha_qdma_rr, status,
 +	err = read_poll_timeout(airoha_qdma_rr, status,
  				 !(status & LMGR_INIT_START), USEC_PER_MSEC,
@@ -138,7 +127,7 @@ without clearing counters or changing hardware state.
 +
 +	return qdma->lmgr_init_done ? 0 : -ETIMEDOUT;
  }
-@@ -1465,6 +1496,10 @@ static int airoha_qdma_init(struct platform_device *pdev,
+@@ -1465,6 +1493,10 @@ static int airoha_qdma_init(struct platform_device *pdev,
  	err = airoha_qdma_init_hfwd_queues(qdma);
  	if (err)
  		return err;
@@ -150,9 +139,10 @@ without clearing counters or changing hardware state.
 +
 +	return err;
  }
+
 --- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-@@ -174,6 +174,103 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_foe_bind);
+@@ -174,2 +174,107 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_foe_bind);
  
 +static int airoha_qdma_debugfs_status_show(struct seq_file *m, void *private)
 +{
@@ -160,9 +150,17 @@ without clearing counters or changing hardware state.
 +	struct airoha_eth *eth = qdma->eth;
 +	unsigned int id = qdma - &eth->qdma[0];
 +	u32 lmgr, payload_cfg;
++	unsigned long qos_channel_map = 0;
++	int i;
 +
 +	lmgr = airoha_qdma_rr(qdma, REG_LMGR_INIT_CFG);
 +	payload_cfg = airoha_qdma_rr(qdma, REG_HW_FWD_DSCP_CFG);
++	for (i = 0; i < ARRAY_SIZE(eth->ports); i++) {
++		struct airoha_gdm_port *port = READ_ONCE(eth->ports[i]);
++
++		if (port && port->qdma == qdma)
++			qos_channel_map |= READ_ONCE(port->qos_sq_bmap[0]);
++	}
 +
 +	seq_printf(m, "engine=qdma%u\n", id);
 +	seq_printf(m, "hw_initialized=%d\n",
@@ -188,7 +186,7 @@ without clearing counters or changing hardware state.
 +		   FIELD_GET(HW_FWD_DESC_NUM_MASK, lmgr));
 +	seq_printf(m, "payload_cfg_live=0x%08x\n", payload_cfg);
 +	seq_printf(m, "qos_channel_map=0x%lx\n",
-+		   READ_ONCE(qdma->qos_channel_map[0]));
++		   qos_channel_map);
 +
 +	/* Read-only readback of the active per-engine congestion profile. */
 +	seq_printf(m, "txq_cngst_cfg=0x%08x\n",
@@ -215,7 +213,7 @@ without clearing counters or changing hardware state.
 +	struct airoha_qdma *qdma = m->private;
 +	int i;
 +
-+	seq_puts(m, "# direction ring desc queued head tail packets drop_desc desc_done\n");
++	seq_puts(m, "# direction ring desc queued head tail data_packets drop_desc desc_done\n");
 +	for (i = 0; i < ARRAY_SIZE(qdma->q_tx); i++) {
 +		struct airoha_queue *q = &qdma->q_tx[i];
 +
@@ -237,7 +235,7 @@ without clearing counters or changing hardware state.
 +			   READ_ONCE(q->ndesc), READ_ONCE(q->queued),
 +			   (unsigned int)READ_ONCE(q->head),
 +			   (unsigned int)READ_ONCE(q->tail),
-+			   (long long)atomic64_read(&q->rx_packets),
++			   (long long)atomic64_read(&q->rx_data_packets),
 +			   (long long)atomic64_read(&q->rx_drop_desc),
 +			   (long long)atomic64_read(&q->rx_desc_done));
 +	}
@@ -246,17 +244,13 @@ without clearing counters or changing hardware state.
 +}
 +DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
 +
- int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
- {
 +	struct airoha_eth *eth = ppe->eth;
 +	struct dentry *qdma_dir;
 +	char name[8];
 +	int i;
 +
- 	ppe->debugfs_dir = debugfs_create_dir("ppe", NULL);
- 	debugfs_create_file("entries", 0444, ppe->debugfs_dir, ppe,
- 			    &airoha_ppe_debugfs_foe_all_fops);
-@@ -184,1 +279,17 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
+ 	int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
+@@ -184,1 +289,17 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
 -	return 0;
 +	eth->qdma_debugfs_dir = debugfs_create_dir("qdma", NULL);
 +	if (!IS_ERR_OR_NULL(eth->qdma_debugfs_dir)) {
@@ -275,12 +269,11 @@ without clearing counters or changing hardware state.
 +	}
 +
 +	return 0;
+
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -1584,5 +1584,6 @@ void airoha_ppe_deinit(struct airoha_eth *eth)
- 
- 	rhashtable_destroy(&eth->ppe->l2_flows);
+@@ -1584,2 +1584,3 @@ void airoha_ppe_deinit(struct airoha_eth *eth)
  	rhashtable_destroy(&eth->flow_table);
 +	debugfs_remove_recursive(eth->qdma_debugfs_dir);
  	debugfs_remove(eth->ppe->debugfs_dir);
- 
+
