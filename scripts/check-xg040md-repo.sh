@@ -30,6 +30,9 @@ required_files=(
   "patches/xg-040g-md/951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
   "patches/xg-040g-md/951-02-net-airoha-preserve-bridge-ttl.patch"
   "patches/xg-040g-md/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
+  "patches/xg-040g-md/996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
+  "patches/xg-040g-md/997-netfilter-carry-skb-priority-through-flowtable.patch"
+  "patches/xg-040g-md/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "patches/xg-040g-md/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch"
   "patches/zerotier/0006-add-support-for-miniupnpc-2.2.8.patch"
 )
@@ -50,6 +53,9 @@ pon_patches=(
   "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
   "951-02-net-airoha-preserve-bridge-ttl.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
+  "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
+  "997-netfilter-carry-skb-priority-through-flowtable.patch"
+  "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
 )
 for f in "${required_files[@]}"; do
   [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }
