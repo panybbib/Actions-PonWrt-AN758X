@@ -118,7 +118,7 @@ without clearing counters or changing hardware state.
 
 --- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-@@ -174,2 +174,97 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_foe_bind);
+@@ -174,2 +174,96 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_foe_bind);
 +static int airoha_qdma_debugfs_status_show(struct seq_file *m, void *private)
 +{
 +	struct airoha_qdma *qdma = m->private;
@@ -128,8 +128,6 @@ without clearing counters or changing hardware state.
 +
 +	lmgr = airoha_qdma_rr(qdma, REG_LMGR_INIT_CFG);
 +	payload_cfg = airoha_qdma_rr(qdma, REG_HW_FWD_DSCP_CFG);
-+
-+	}
 +
 +	seq_printf(m, "engine=qdma%u\n", id);
 +	seq_printf(m, "reserved_memory=%d\n",
@@ -178,6 +176,7 @@ without clearing counters or changing hardware state.
 +static int airoha_qdma_debugfs_rings_show(struct seq_file *m, void *private)
 +{
 +	struct airoha_qdma *qdma = m->private;
++	unsigned int i;
 +
 +	seq_puts(m, "# direction ring desc queued head tail data_packets drop_desc desc_done\n");
 +	for (i = 0; i < ARRAY_SIZE(qdma->q_tx); i++) {
