@@ -78,7 +78,9 @@ grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" |
 # The official ImmortalWrt base carries generic AN7581 drivers. Vendor only
 # the reviewed XG-040G-MD PON / PPE deltas from the pinned PON reference snapshot.
 readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
-# Reject malformed local unified diffs before copying them into the kernel patch series.\npython3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" "$AIROHA_LOCAL_PATCH_DIR"\nreadonly AIROHA_PON_PATCHES=(
+# Reject malformed local unified diffs before copying them into the kernel patch series.
+python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" "$AIROHA_LOCAL_PATCH_DIR"
+readonly AIROHA_PON_PATCHES=(
   "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
   "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"
   "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch"
