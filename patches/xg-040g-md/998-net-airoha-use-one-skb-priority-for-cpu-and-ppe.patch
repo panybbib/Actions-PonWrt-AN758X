@@ -31,7 +31,7 @@ the PON T-CONT/LLID channel, NBQ and GEM metadata remain unchanged.
  	return queue < dev->num_tx_queues ? queue : 0;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -1197,6 +1338,10 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+@@ -1197,6 +1338,11 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
  	}
  
 +	/* DS-field fallback is packet-local; only explicit priority is stable. */
