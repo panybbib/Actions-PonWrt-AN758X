@@ -30,8 +30,13 @@ def validate(path: Path) -> int:
     last_old_end: int | None = None
     current_file: str | None = None
     while i < len(lines):
-        if lines[i].startswith("--- a/"):
-            current_file = lines[i][6:]
+        if lines[i].startswith("--- "):
+            current_file = lines[i][4:]
+            last_old_end = None
+            i += 1
+            continue
+        if lines[i].startswith("diff --git "):
+            current_file = lines[i].split(" b/", 1)[-1]
             last_old_end = None
             i += 1
             continue
