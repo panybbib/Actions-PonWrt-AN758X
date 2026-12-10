@@ -6,8 +6,9 @@ fall back to the IPv4/IPv6 DS-field mapping used by the existing PPE QoS
 path. Both values are reduced to the hardware's eight queues per channel.
 
 For PPE offload, consume the priority propagated by netfilter patch 997.
-Only AIROHA_FOE_QID is changed: QDMA engine selection, the PON T-CONT/LLID
-channel, NBQ and GEM metadata remain owned by their existing paths.
+Keep the flow's DS field as a separate FOE DSCP metadata input; only the
+AIROHA_FOE_QID is driven by the effective skb priority. QDMA engine selection,
+the PON T-CONT/LLID channel, NBQ and GEM metadata remain unchanged.
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
@@ -37,6 +38,6 @@ channel, NBQ and GEM metadata remain owned by their existing paths.
 +		priority = rule->priority;
 +
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
- 					   &data, l4proto, priority,
+ 					   &data, l4proto, dsfield, priority,
  					   &egress_dev);
  
