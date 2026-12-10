@@ -1,0 +1,200 @@
+name: Diagnose AN7581 kernel patch application
+
+on:
+  push:
+    branches: [feature/an7581-dual-qdma-mac-hqos]
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Repository ref to diagnose (normally the selected Actions branch)"
+        required: false
+        default: ""
+        type: string
+      clean_target:
+        description: "Run make target/linux/clean before preparing the kernel"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: an7581-patch-diagnostic-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    name: Clean target and apply pinned Airoha patches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Shanghai
+      BUILD_ROOT: ${{ runner.temp }}/an7581-diagnostic
+      SOURCE_DIR: ${{ runner.temp }}/an7581-diagnostic/openwrt
+    steps:
+      - name: Checkout customization repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.source_ref != '' && inputs.source_ref || github.ref }}
+          fetch-depth: 1
+
+      - name: Install build prerequisites
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev python3 python3-dev \
+            python3-setuptools rsync swig unzip zlib1g-dev file wget curl \
+            time perl tar xz-utils zstd
+          df -h
+
+      - name: Clone exact ImmortalWrt source pin
+        id: source
+        run: |
+          set -Eeuo pipefail
+          source "$GITHUB_WORKSPACE/upstream.lock"
+          [[ "$IMMORTALWRT_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          mkdir -p "$BUILD_ROOT"
+          git init "$SOURCE_DIR"
+          git -C "$SOURCE_DIR" remote add origin "$IMMORTALWRT_REPO"
+          git -C "$SOURCE_DIR" fetch --depth=1 origin "$IMMORTALWRT_COMMIT"
+          git -C "$SOURCE_DIR" checkout --detach FETCH_HEAD
+          test "$(git -C "$SOURCE_DIR" rev-parse HEAD)" = "$IMMORTALWRT_COMMIT"
+          ln -s "$SOURCE_DIR" "$GITHUB_WORKSPACE/openwrt"
+          {
+            echo "immortalwrt_repo=$IMMORTALWRT_REPO"
+            echo "immortalwrt_commit=$IMMORTALWRT_COMMIT"
+            echo "customization_ref=$GITHUB_REF"
+            echo "customization_sha=$GITHUB_SHA"
+          } >> "$GITHUB_OUTPUT"
+          git -C "$SOURCE_DIR" log -1 --format='%H %s'
+
+      - name: Update and install pinned feeds
+        working-directory: ${{ env.SOURCE_DIR }}
+        run: |
+          set -Eeuo pipefail
+          source "$GITHUB_WORKSPACE/upstream.lock"
+          sed -i '/^src-git video[[:space:]]/d; /^src-git pon_drivers /d; /^src-git pon_userspace /d' feeds.conf.default
+          printf '%s\n' \
+            "src-git pon_drivers $PON_DRIVERS_REPO" \
+            "src-git pon_userspace $PON_USERSPACE_REPO" >> feeds.conf.default
+          ./scripts/feeds update -a
+
+          for feed in pon_drivers pon_userspace; do
+            case "$feed" in
+              pon_drivers) repo="$PON_DRIVERS_REPO"; commit="$PON_DRIVERS_COMMIT" ;;
+              pon_userspace) repo="$PON_USERSPACE_REPO"; commit="$PON_USERSPACE_COMMIT" ;;
+            esac
+            git -C "feeds/$feed" fetch --depth=1 "$repo" "$commit"
+            git -C "feeds/$feed" checkout --detach FETCH_HEAD
+            test "$(git -C "feeds/$feed" rev-parse HEAD)" = "$commit"
+          done
+
+          rm -rf feeds/luci/applications/luci-app-unblockneteasemusic
+          ./scripts/feeds install -a
+
+      - name: Stage repository patches and customizations
+        working-directory: ${{ env.SOURCE_DIR }}
+        run: |
+          set -Eeuo pipefail
+          chmod +x "$GITHUB_WORKSPACE/diy-part1.sh"
+          GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash "$GITHUB_WORKSPACE/diy-part1.sh"
+
+      - name: Load Nokia XG-040G-MD configuration
+        working-directory: ${{ env.SOURCE_DIR }}
+        run: |
+          set -Eeuo pipefail
+          test -s "$GITHUB_WORKSPACE/configs/nokia_xg-040g-md-ubi.config"
+          if [ -s configs/an7581.config ]; then
+            cp configs/an7581.config .config
+          else
+            : > .config
+          fi
+          cat "$GITHUB_WORKSPACE/configs/nokia_xg-040g-md-ubi.config" >> .config
+          sed -i '/CONFIG_TARGET_DEVICE_/d; /^CONFIG_TARGET_MULTI_PROFILE=/d' .config
+          {
+            echo 'CONFIG_TARGET_MULTI_PROFILE=y'
+            echo 'CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_nokia_xg-040g-md-ubi=y'
+            echo 'CONFIG_TARGET_DEVICE_PACKAGES_airoha_an7581_DEVICE_nokia_xg-040g-md-ubi=""'
+          } >> .config
+          make defconfig
+          grep -E '^(CONFIG_TARGET_.*airoha|CONFIG_TARGET_DEVICE_.*nokia_xg-040g-md-ubi)' .config || true
+
+      - name: Clean previous target kernel build products
+        if: inputs.clean_target
+        working-directory: ${{ env.SOURCE_DIR }}
+        run: |
+          set -Eeuo pipefail
+          make target/linux/clean V=s 2>&1 | tee "$RUNNER_TEMP/target-linux-clean.log"
+          echo "[OK] target/linux/clean completed before patch preparation."
+
+      - name: Prepare Linux 6.18 and capture patch application result
+        id: prepare
+        working-directory: ${{ env.SOURCE_DIR }}
+        run: |
+          set -Eeuo pipefail
+          set -o pipefail
+          make target/linux/prepare V=s 2>&1 | tee "$RUNNER_TEMP/target-linux-prepare.log"
+
+      - name: Collect patch rejects and source context
+        if: always()
+        working-directory: ${{ env.SOURCE_DIR }}
+        run: |
+          set +e
+          OUT="$RUNNER_TEMP/an7581-diagnostic-report"
+          mkdir -p "$OUT"
+          cp "$RUNNER_TEMP/target-linux-clean.log" "$OUT/" 2>/dev/null
+          cp "$RUNNER_TEMP/target-linux-prepare.log" "$OUT/" 2>/dev/null
+          {
+            echo "Customization ref: $GITHUB_REF"
+            echo "Customization SHA: $GITHUB_SHA"
+            echo "ImmortalWrt source: $(git rev-parse HEAD 2>/dev/null)"
+            echo
+            echo "=== Reject/original files ==="
+            find build_dir -type f \( -name '*.rej' -o -name '*.orig' \) -print 2>/dev/null
+            echo
+            echo "=== Patch application failures/fuzz ==="
+            grep -nEi 'FAILED|fuzz|Patch failed|\.rej' "$RUNNER_TEMP/target-linux-prepare.log" 2>/dev/null
+          } > "$OUT/summary.txt"
+
+          find build_dir -type f -name '*.rej' -print0 2>/dev/null |
+          while IFS= read -r -d '' file; do
+            rel="${file#build_dir/}"
+            mkdir -p "$OUT/rejects/$(dirname "$rel")"
+            cp "$file" "$OUT/rejects/$rel"
+            case "$file" in
+              */drivers/net/ethernet/airoha/airoha_eth.h.rej)
+                src="${file%.rej}"
+                {
+                  echo "=== Reject file: $file ==="
+                  cat "$file"
+                  echo
+                  echo "=== Actual source: $src ==="
+                  grep -n -B 35 -A 80 'struct airoha_qdma {' "$src"
+                  echo
+                  echo "=== qos_channel_map occurrences ==="
+                  grep -n -B 12 -A 18 'qos_channel_map' "$src"
+                } >> "$OUT/summary.txt"
+                ;;
+            esac
+          done
+
+          find build_dir -type f \\( -name '*.rej' -o -name '*.orig' \\) 2>/dev/null | head -200 > "$OUT/reject-file-list.txt"
+          grep -n -B 8 -A 18 'qos_channel_map' \
+            target/linux/airoha/patches-6.18/996-net-airoha-export-dual-qdma-runtime-telemetry.patch \
+            > "$OUT/996-qos-channel-map-patch-context.txt" 2>/dev/null
+          find target/linux/airoha/patches-6.18 -maxdepth 1 -type f -name '*.patch' -printf '%f\n' 2>/dev/null \
+            | sort > "$OUT/airoha-patch-series.txt"
+          df -h > "$OUT/disk-space.txt"
+          exit 0
+
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: an7581-kernel-patch-diagnostic-${{ github.run_id }}
+          path: ${{ runner.temp }}/an7581-diagnostic-report/
+          if-no-files-found: warn
+          retention-days: 14
