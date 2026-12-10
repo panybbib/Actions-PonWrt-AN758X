@@ -23,7 +23,7 @@ the offload entry. Drivers which do not use this metadata are unaffected.
  };
 --- a/include/net/flow_offload.h
 +++ b/include/net/flow_offload.h
-@@ -439,5 +439,6 @@ struct flow_rule {
+@@ -439,4 +439,6 @@ struct flow_rule {
  	struct flow_match	match;
  	bool			is_bridge;
 +	u32			priority;
