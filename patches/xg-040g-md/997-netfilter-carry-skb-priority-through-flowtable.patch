@@ -32,12 +32,14 @@ the offload entry. Drivers which do not use this metadata are unaffected.
  };
 --- /dev/null
 +++ b/include/net/skb_qos_priority.h
-@@ -0,0 +1,53 @@
+@@ -0,2 +1,55 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * Shared packet priority policy for the Airoha CPU and flowtable PPE paths.
 + * A non-zero skb->priority is explicit. Zero falls back to IPv4/IPv6 DS-field
-+ * precedence, matching the routing TOS-to-priority mapping.
++ * precedence, matching the routing TOS-to-priority mapping. Hardware
+ * flowtable offload captures this value when a flow is created, so traffic
+ * classifiers must keep it stable for the flow lifetime and both directions.
 + */
 +#ifndef _NET_SKB_QOS_PRIORITY_H
 +#define _NET_SKB_QOS_PRIORITY_H
