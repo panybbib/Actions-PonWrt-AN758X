@@ -325,11 +325,11 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
  	struct flow_action_entry *act;
+-	u8 dsfield = 0, l4proto = 0;
++	u8 dsfield = 0, l4proto = 0, priority = 0;
  	struct airoha_foe_entry hwe;
  	int err, i, offload_type;
  	u16 addr_type = 0;
--	u8 dsfield = 0, l4proto = 0;
-+	u8 dsfield = 0, l4proto = 0, priority = 0;
 @@ -1199,9 +1340,15 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
  		return -EINVAL;
  
