@@ -69,8 +69,9 @@ def validate(path: Path) -> int:
         # boundaries, mail footer, and the no-newline marker.
         if i < len(lines):
             nxt = lines[i]
-            if (nxt.startswith(" ") or nxt.startswith("+") or
-                    (nxt.startswith("-") and not nxt.startswith("--- "))):
+            if (nxt.startswith(" ") or
+                    (nxt.startswith("+") and not nxt.startswith("+++ ")) or
+                    (nxt.startswith("-") and not nxt.startswith("--- ")):
                 if not nxt.startswith("-- "):
                     fail(path, i + 1, "hunk contains additional body lines beyond its declared counts")
 
