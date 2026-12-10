@@ -60,7 +60,7 @@ require_marker "$DEBUGFS" 'airoha_qdma_debugfs_rings_show' 'read-only per-ring c
 require_marker "$DEBUGFS" 'debugfs_create_dir("qdma", NULL)' 'dual-QDMA debugfs root'
 require_marker "$ETH_FILE" 'skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES' 'CPU QDMA queue uses the shared inline priority policy'
 require_marker "$ETH_FILE" '#include <net/skb_qos_priority.h>' 'CPU driver includes the shared priority header'
-require_marker "$PPE" 'if (rule->priority_valid)' 'PPE consumes netfilter flow priority'
+require_marker "$PPE" 'if (!rule->priority_valid)' 'PPE rejects DS-field-only flows without stable explicit priority'
 require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_QID, priority)' 'PPE maps shared priority to FOE QID'
 require_marker "$PPE" 'priority = priority % AIROHA_NUM_QOS_QUEUES;' 'PPE bounds the QID to eight hardware queues'
 require_marker "$NFT_FLOW" 'skb_get_effective_qos_priority(pkt->skb)' 'netfilter flowtable uses the shared inline priority policy'
@@ -129,8 +129,6 @@ if "FLOW_OFFLOAD_DIR_ORIGINAL" not in flow_alloc or "FLOW_OFFLOAD_DIR_REPLY" not
     raise SystemExit("ERROR: flow priority is not exported for both original and reply directions")
 if "if (!rule->priority_valid)" not in ppe or "priority = rule->priority;" not in ppe:
     raise SystemExit("ERROR: PPE must reject DS-field-only flows and consume explicit priority")
-if "if (rule->priority_valid)" not in ppe or "priority = rule->priority;" not in ppe:
-    raise SystemExit("ERROR: PPE FOE builder does not consume propagated priority")
 if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in ppe:
     raise SystemExit("ERROR: FOE QID is not derived from propagated priority")
 if "priority = priority % AIROHA_NUM_QOS_QUEUES;" not in ppe:
