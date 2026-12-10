@@ -1,0 +1,118 @@
+Subject: [PATCH] netfilter: carry effective skb priority through flowtable offload
+
+Carry the packet's effective QoS priority with the conntrack flow into both
+directional flow rules. An explicitly assigned skb->priority takes
+precedence; when it is zero, derive the same legacy precedence from the
+IPv4/IPv6 DS field. The Airoha CPU and PPE paths consume this one value.
+
+The flow-level value is captured before asynchronous hardware-offload work
+is queued, so both directions see a stable priority for the lifetime of
+the offload entry. Drivers which do not use this metadata are unaffected.
+
+--- a/include/net/netfilter/nf_flow_table.h
++++ b/include/net/netfilter/nf_flow_table.h
+@@ -181,7 +181,9 @@ struct flow_offload {
+ 	struct flow_offload_tuple_rhash		tuplehash[FLOW_OFFLOAD_DIR_MAX];
+ 	struct nf_conn				*ct;
+ 	unsigned long				flags;
+ 	u16					type;
+ 	u32					timeout;
++	u32					priority;
++	bool					priority_valid;
+ 	struct rcu_head				rcu_head;
+ };
+--- a/include/net/flow_offload.h
++++ b/include/net/flow_offload.h
+@@ -439,5 +439,6 @@ struct flow_rule {
+ 	struct flow_match	match;
+ 	bool			is_bridge;
++	u32			priority;
++	bool			priority_valid;
+ 	struct flow_action	action;
+ };
+--- /dev/null
++++ b/include/net/skb_qos_priority.h
+@@ -0,0 +1,53 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Shared packet priority policy for the Airoha CPU and flowtable PPE paths.
++ * A non-zero skb->priority is explicit. Zero falls back to IPv4/IPv6 DS-field
++ * precedence, matching the routing TOS-to-priority mapping.
++ */
++#ifndef _NET_SKB_QOS_PRIORITY_H
++#define _NET_SKB_QOS_PRIORITY_H
++
++#include <linux/ip.h>
++#include <linux/ipv6.h>
++#include <linux/skbuff.h>
++#include <net/dsfield.h>
++#include <net/route.h>
++
++static inline u32 skb_get_effective_qos_priority(const struct sk_buff *skb)
++{
++	struct iphdr iph_buf, *iph;
++	struct ipv6hdr ipv6h_buf, *ipv6h;
++	const u8 *version;
++	u8 version_buf;
++	int offset;
++
++	if (skb->priority)
++		return skb->priority;
++
++	offset = skb_network_offset(skb);
++	if (offset < 0)
++		return 0;
++
++	version = skb_header_pointer(skb, offset, sizeof(version_buf),
++				     &version_buf);
++	if (!version)
++		return 0;
++
++	switch (*version >> 4) {
++	case 4:
++		iph = skb_header_pointer(skb, offset, sizeof(iph_buf), &iph_buf);
++		if (!iph)
++			return 0;
++		return rt_tos2priority(ipv4_get_dsfield(iph));
++	case 6:
++		ipv6h = skb_header_pointer(skb, offset, sizeof(ipv6h_buf),
++					   &ipv6h_buf);
++		if (!ipv6h)
++			return 0;
++		return rt_tos2priority(ipv6_get_dsfield(ipv6h));
++	default:
++		return 0;
++	}
++}
++
++#endif /* _NET_SKB_QOS_PRIORITY_H */
+--- a/net/netfilter/nft_flow_offload.c
++++ b/net/netfilter/nft_flow_offload.c
+@@ -9,6 +9,7 @@
+ #include <linux/netfilter/nf_conntrack_common.h>
+ #include <linux/netfilter/nf_tables.h>
+ #include <net/ip.h>
++#include <net/skb_qos_priority.h>
+ #include <net/flow.h>
+ #include <net/netfilter/nf_tables.h>
+ #include <net/netfilter/nf_tables_core.h>
+@@ -363,6 +364,8 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
+ 	flow = flow_offload_alloc(ct);
+ 	if (!flow)
+ 		goto err_flow_alloc;
++	flow->priority = skb_get_effective_qos_priority(pkt->skb);
++	flow->priority_valid = true;
+ 
+ 	flow_offload_route_init(flow, &route);
+ 	if (tcph)
+--- a/net/netfilter/nf_flow_table_offload.c
++++ b/net/netfilter/nf_flow_table_offload.c
+@@ -751,6 +751,8 @@ nf_flow_offload_rule_alloc(struct net *net,
+ 	flow_rule->rule->match.dissector = &flow_rule->match.dissector;
+ 	flow_rule->rule->match.mask = &flow_rule->match.mask;
+ 	flow_rule->rule->match.key = &flow_rule->match.key;
++	flow_rule->rule->priority = flow->priority;
++	flow_rule->rule->priority_valid = flow->priority_valid;
+ 
+ 	tuple = &flow->tuplehash[dir].tuple;
+ 

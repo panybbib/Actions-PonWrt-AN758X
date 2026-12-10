@@ -29,7 +29,9 @@ These are non-destructive reads; the individual register fields and ring indices
 
 Canonical identity is bridge domain + VLAN ID + MAC. IP, DHCP lease, ARP/ND neighbour, bridge FDB and conntrack are mutable bindings to this identity, not identity keys alone.
 
-LAN egress selects QDMA0; PON/WAN egress selects QDMA1. Queue selection is 0..7 within a channel already selected by the driver/port/bearer. CPU classification must set skb priority or queue mapping before ndo_select_queue while preserving DSA port and PON bearer metadata.
+LAN egress selects QDMA0; PON/WAN egress selects QDMA1. Queue selection is 0..7 within a channel already selected by the driver/port/bearer. Patch `997` adds the single inline interface `skb_get_effective_qos_priority()` in `include/net/skb_qos_priority.h`. Patch `998` calls it from the CPU queue selector; the nft flowtable hook also calls it and copies the result into both directional flow rules before asynchronous PPE programming. Nonzero `skb->priority` wins; zero falls back to IPv4/IPv6 DS-field precedence via `rt_tos2priority()`. The value is reduced modulo eight only when choosing the QID.
+
+The zero value is treated as “no explicit skb priority”, not as an override. To explicitly select hardware queue 0 while carrying a nonzero DS field, a classifier can use a nonzero priority value divisible by eight (for example, `skb->priority=8`). Per-client classification should set priority before the flowtable hook and use the same client class in both directions; the current bidirectional flow object carries one symmetric priority, not separate upload/download priorities.
 
 Channel allocation must be serialized and reconciled with the driver's per-QDMA bitmap. Do not allocate channels independently per GDM netdev.
 
@@ -37,7 +39,9 @@ Channel allocation must be serialized and reconciled with the driver's per-QDMA 
 
 CPU and PPE forwarding must consume the same classifier result. For routed/NAT upload, recover original client identity from conntrack original-direction tuple plus ingress neighbour/FDB/VLAN binding; never classify using post-NAT WAN source MAC.
 
-FOE create/replace/remove must obey flow_offload_mutex and flow-table lifetime rules. On MAC/VLAN/FDB changes, invalidate only affected FOEs. Ambiguous identities remain in software.
+Patch `997` stores the value returned by the common `skb_get_effective_qos_priority()` helper in `struct flow_offload` when nft creates the flow and copies it into both `flow_rule` directions. Patch `998` consumes `rule->priority` when building the FOE QID. The PON path continues to derive QDMA channel and NBQ from the T-CONT/LLID mapping and GEM from the PON tag; only the eight-entry QID is supplied by the shared priority. The CPU PON descriptor path likewise keeps its PON channel/NBOQ/GEM selection and uses the priority only for `QUEUE_MASK`.
+
+FOE create/replace/remove must obey flow_offload_mutex and flow-table lifetime rules. On MAC/VLAN/FDB changes, invalidate only affected FOEs. Ambiguous identities remain in software. The symmetric flow priority is suitable for a per-client class applied consistently in both directions; asymmetric per-direction policies must remain in software until the flow object and FOE installer support distinct priorities per direction.
 
 Preserve QDMA engine selection, DSA port metadata, PON T-CONT/LLID/GEM and NBQ fields, and existing DS-field priority when no client policy applies.
 
@@ -47,9 +51,12 @@ Preserve QDMA engine selection, DSA port metadata, PON T-CONT/LLID/GEM and NBQ f
 2. Simultaneous LAN and PON load: QDMA0/QDMA1 counters advance independently.
 3. Saturate TX/RX rings; drop counters increment monotonically and reads do not clear them.
 4. Two GDM netdevs sharing QDMA0 request the same channel: second allocation returns -EBUSY; same channel number on QDMA1 succeeds.
-5. Identical client flow through CPU and PPE paths gets identical channel/QID.
-6. NAT upload/download recover original client identity; unknown identity refuses PPE offload.
-7. PON bearer remapping invalidates affected FOEs without corrupting bearer metadata.
-8. Reboot, FDB move, VLAN change and DHCP renewal remove stale classifier/FOE state.
+5. Set skb priority values 1..7 and confirm CPU queue index and both PPE FOE directions use the same QID; test priority 0 with IPv4 and IPv6 DS-field fallback.
+6. Test PPPoE encapsulation: the CPU path still locates the inner network header and selects the same queue as the pre-encapsulation flowtable hook.
+7. For GPON, confirm FOE QDMA channel/NBQ remain the configured T-CONT and GEM remains the configured GEM Port-ID while QID follows skb priority; repeat with EPON LLID channel mapping.
+8. Confirm PON service/P-bit configurations that cannot resolve to one stable bearer still reject PPE offload.
+9. NAT upload/download recover original client identity; unknown identity refuses PPE offload.
+10. PON bearer remapping invalidates affected FOEs without corrupting bearer metadata.
+11. Reboot, FDB move, VLAN change and DHCP renewal remove stale classifier/FOE state.
 
 No per-MAC hardware QoS capability is active until these tests pass on XG-040G-MD.

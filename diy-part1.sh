@@ -100,6 +100,17 @@ for name in "${AIROHA_PON_PATCHES[@]}"; do
   fi
 done
 
+# The PON/PPE overlay is based on upstream patch 191's priority-parameter API.
+readonly AIROHA_QOS_BASE_PATCH="$AIROHA_PATCH_DIR/191-v7.2-net-airoha-add-preliminary-support-to-configure-tx-h.patch"
+[ -s "$AIROHA_QOS_BASE_PATCH" ] || die "Required upstream Airoha FOE QID patch 191 is missing"
+grep -Fq 'int l4proto, u8 priority' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 priority API changed"
+grep -Fq 'AIROHA_FOE_QID' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 FOE QID field missing"
+grep -Fq 'priority = priority % AIROHA_NUM_QOS_QUEUES;' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 no longer bounds FOE QID to eight queues"
+grep -Fq 'int l4proto, u8 priority,' "$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch" || die "PON PPE patch 925 is not rebased onto the upstream priority API"
+! grep -Fq 'dsfield' "$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch" || die "PON PPE patch 925 still carries the obsolete dsfield argument"
+grep -Fq 'u8 pse_port, channel;' "$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch" || die "PON PPE patch 925 local queue declaration does not match patch 191"
+echo "[OK] PON PPE patch 925 is rebased onto the pinned upstream FOE priority API."
+
 # Official ImmortalWrt already supplies the reviewed RX ring-size and LRO patches.
 readonly AIROHA_LRO_PATCH="$AIROHA_PATCH_DIR/194-v7.2-net-airoha-add-LRO-offload-support.patch"
 [ -f "$AIROHA_LRO_PATCH" ] || die "Required upstream Airoha LRO patch 194 is missing"
@@ -173,6 +184,8 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "951-02-net-airoha-preserve-bridge-ttl.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
   "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
+  "997-netfilter-carry-skb-priority-through-flowtable.patch"
+  "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -200,6 +213,12 @@ grep -Fq 'dma_rmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell
 grep -Fq 'airoha_qdma_debugfs_status_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Dual-QDMA status debugfs implementation missing"
 grep -Fq 'airoha_qdma_debugfs_rings_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Per-ring QDMA telemetry implementation missing"
 grep -Fq 'atomic64_inc(&q->rx_drop_desc);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX descriptor drop accounting hook missing"
+grep -Fq 'skb_get_effective_qos_priority(pkt->skb)' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flowtable shared skb priority call missing"
+grep -Fq 'include/net/skb_qos_priority.h' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Shared skb priority inline header missing"
+grep -Fq 'priority_valid' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flowtable priority validity marker missing"
+grep -Fq 'skb_get_effective_qos_priority(skb)' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU path does not use the shared skb priority interface"
+grep -Fq '#include <net/skb_qos_priority.h>' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU driver does not include the shared skb priority header"
+grep -Fq 'rule->priority_valid' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "PPE flow priority consumption missing"
 echo "[OK] Added selected AN7581 phylink, QDMA SRAM, NPU metadata, bridge TTL and mailbox ordering fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.

@@ -200,8 +200,8 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  					struct airoha_foe_entry *hwe,
  					struct net_device *netdev, int type,
  					struct airoha_flow_data *data,
--					int l4proto, u8 dsfield)
-+					int l4proto, u8 dsfield,
+-					int l4proto, u8 priority)
++					int l4proto, u8 priority,
 +					struct airoha_gdm_dev **egress_dev)
  {
  	u32 qdata = FIELD_PREP(AIROHA_FOE_SHAPER_ID, 0x7f), ports_pad, val;
@@ -220,7 +220,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  			struct airoha_gdm_dev *dev = netdev_priv(netdev);
  			struct airoha_gdm_port *port;
 +			int err;
- 			u8 pse_port, channel, priority;
+ 			u8 pse_port, channel;
  
  			if (!airoha_is_valid_gdm_dev(eth, dev))
  				return -EINVAL;
@@ -228,7 +228,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  			port = dev->port;
  			if (dsa_port >= 0 || airoha_is_lan_gdm_dev(dev))
-@@ -395,8 +479,17 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -395,7 +479,16 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
  			 * channel according to the DSA user port index, rely
  			 * on port id otherwise.
  			 */
@@ -245,7 +245,6 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +				channel = dsa_port >= 0 ? dsa_port : port->id;
 +				channel %= AIROHA_NUM_QOS_CHANNELS;
 +			}
- 			priority = rt_tos2priority(dsfield);
  			priority = priority % AIROHA_NUM_QOS_QUEUES;
  			qdata |= FIELD_PREP(AIROHA_FOE_CHANNEL, channel) |
 @@ -413,6 +506,9 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
@@ -328,9 +327,9 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  		return -EINVAL;
  
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
--					   &data, l4proto, dsfield);
+-					   &data, l4proto, priority);
 -	if (err)
-+					   &data, l4proto, dsfield,
++					   &data, l4proto, priority,
 +					   &egress_dev);
 +	if (err) {
 +		if (err == -EOPNOTSUPP && egress_dev &&
@@ -342,7 +341,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	if (flow_rule_match_key(rule, FLOW_DISSECTOR_KEY_PORTS)) {
  		struct flow_match_ports ports;
-@@ -1271,7 +1418,9 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+@@ -1271,8 +1418,10 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
  	if (!e)
  		return -ENOMEM;
  
@@ -352,3 +351,4 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	memcpy(&e->data, &hwe, sizeof(e->data));
  
  	err = airoha_ppe_foe_flow_commit_entry(eth->ppe, e);
+ 

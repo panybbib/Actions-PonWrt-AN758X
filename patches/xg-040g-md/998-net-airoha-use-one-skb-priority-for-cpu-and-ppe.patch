@@ -1,0 +1,42 @@
+Subject: [PATCH] net: airoha: use one skb priority for CPU and PPE QDMA queues
+
+Use the same effective skb priority for CPU-transmitted packets and PPE
+flowtable entries. Explicit skb->priority takes precedence; if it is zero,
+fall back to the IPv4/IPv6 DS-field mapping used by the existing PPE QoS
+path. Both values are reduced to the hardware's eight queues per channel.
+
+For PPE offload, consume the priority propagated by netfilter patch 997.
+Only AIROHA_FOE_QID is changed: QDMA engine selection, the PON T-CONT/LLID
+channel, NBQ and GEM metadata remain owned by their existing paths.
+
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -9,6 +9,7 @@
+ #include <linux/tcp.h>
+ #include <linux/u64_stats_sync.h>
+ #include <net/dst_metadata.h>
++#include <net/skb_qos_priority.h>
+ #include <net/page_pool/helpers.h>
+ #include <net/pkt_cls.h>
+ #include <uapi/linux/ppp_defs.h>
+@@ -1940,7 +1941,7 @@ static u16 airoha_dev_select_queue(struct net_device *dev, struct sk_buff *skb,
+ 	 */
+ 	channel = netdev_uses_dsa(dev) ? skb_get_queue_mapping(skb) : port->id;
+ 	channel = channel % AIROHA_NUM_QOS_CHANNELS;
+-	queue = skb->priority % AIROHA_NUM_QOS_QUEUES;
++	queue = skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES;
+ 	queue = channel * AIROHA_NUM_QOS_QUEUES + queue;
+ 
+ 	return queue < dev->num_tx_queues ? queue : 0;
+--- a/drivers/net/ethernet/airoha/airoha_ppe.c
++++ b/drivers/net/ethernet/airoha/airoha_ppe.c
+@@ -1197,6 +1197,9 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+ 	}
+ 
++	if (rule->priority_valid)
++		priority = rule->priority;
++
+ 	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
+ 					   &data, l4proto, priority,
+ 					   &egress_dev);
+ 

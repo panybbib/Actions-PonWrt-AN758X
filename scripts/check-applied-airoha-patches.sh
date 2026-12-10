@@ -18,9 +18,12 @@ REGS="$DRIVER_DIR/airoha_regs.h"
 OFFLOAD="$KERNEL_DIR/include/linux/soc/airoha/airoha_offload.h"
 PON_API="$KERNEL_DIR/include/linux/airoha-eth.h"
 FLOW_RULE="$KERNEL_DIR/include/net/flow_offload.h"
+FLOWTABLE="$KERNEL_DIR/include/net/netfilter/nf_flow_table.h"
+NFT_FLOW="$KERNEL_DIR/net/netfilter/nft_flow_offload.c"
+QOS_HEADER="$KERNEL_DIR/include/net/skb_qos_priority.h"
 FLOW_OFFLOAD="$KERNEL_DIR/net/netfilter/nf_flow_table_offload.c"
 FLOW_IP="$KERNEL_DIR/net/netfilter/nf_flow_table_ip.c"
-for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOW_OFFLOAD" "$FLOW_IP"; do
+for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP"; do
   [ -s "$file" ] || die "Expected patched kernel source file is missing: $file"
 done
 require_marker "$ETH_FILE" 'phylink_disconnect_phy(dev->phylink);' 'official 310-10 phylink teardown'
@@ -55,14 +58,88 @@ require_marker "$ETH_FILE" 'qdma->hw_initialized = true;' 'QDMA hardware initial
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_status_show' 'read-only dual-QDMA status export'
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_rings_show' 'read-only per-ring counters export'
 require_marker "$DEBUGFS" 'debugfs_create_dir("qdma", NULL)' 'dual-QDMA debugfs root'
+require_marker "$ETH_FILE" 'skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES' 'CPU QDMA queue uses the shared inline priority policy'
+require_marker "$ETH_FILE" '#include <net/skb_qos_priority.h>' 'CPU driver includes the shared priority header'
+require_marker "$PPE" 'if (rule->priority_valid)' 'PPE consumes netfilter flow priority'
+require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_QID, priority)' 'PPE maps shared priority to FOE QID'
+require_marker "$PPE" 'priority = priority % AIROHA_NUM_QOS_QUEUES;' 'PPE bounds the QID to eight hardware queues'
+require_marker "$NFT_FLOW" 'skb_get_effective_qos_priority(pkt->skb)' 'netfilter flowtable uses the shared inline priority policy'
+require_marker "$NFT_FLOW" '#include <net/skb_qos_priority.h>' 'netfilter flowtable includes the shared priority header'
+require_marker "$QOS_HEADER" 'static inline u32 skb_get_effective_qos_priority' 'shared effective skb priority interface'
+require_marker "$QOS_HEADER" 'ipv4_get_dsfield(iph)' 'shared IPv4 DS-field fallback'
+require_marker "$QOS_HEADER" 'ipv6_get_dsfield(ipv6h)' 'shared IPv6 DS-field fallback'
+require_marker "$NFT_FLOW" 'flow->priority_valid = true;' 'netfilter marks the captured priority valid'
+require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority = flow->priority;' 'flow priority copied into directional flow rules'
+require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority_valid = flow->priority_valid;' 'flow priority validity copied into rules'
+require_marker "$FLOWTABLE" 'priority_valid;' 'flow object stores priority validity'
+require_marker "$FLOW_RULE" 'priority_valid;' 'flow rule stores priority validity'
+require_marker "$PPE" 'FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK,' 'PPE PON channel remains T-CONT/LLID-derived'
+require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_IB2_NBQ, channel)' 'PPE PON NBQ remains bearer-derived'
+require_marker "$PPE" 'FIELD_GET(AIROHA_PON_QDMA_GEM_MASK, pon_tag)' 'PPE GEM metadata remains bearer-derived'
+require_marker "$ETH_FILE" 'nboq = channel;' 'CPU PON descriptor NBOQ remains bearer-derived'
 if grep -Fq 'airoha_ppe_debugfs_config_show' "$DEBUGFS"; then
   die "Temporary PPE register-dump debugfs node must not be present"
 fi
-python3 - "$NPU" "$FLOW_IP" <<'PY'
+python3 - "$NPU" "$FLOW_IP" "$ETH_FILE" "$NFT_FLOW" "$PPE" "$FLOW_OFFLOAD" "$QOS_HEADER" <<'PY'
 from pathlib import Path
 import sys
 npu = Path(sys.argv[1]).read_text(encoding="utf-8")
 flow_ip = Path(sys.argv[2]).read_text(encoding="utf-8")
+eth = Path(sys.argv[3]).read_text(encoding="utf-8")
+nft_flow = Path(sys.argv[4]).read_text(encoding="utf-8")
+ppe = Path(sys.argv[5]).read_text(encoding="utf-8")
+flow_offload = Path(sys.argv[6]).read_text(encoding="utf-8")
+qos_header = Path(sys.argv[7]).read_text(encoding="utf-8")
+
+def function_body(source, signature):
+    start = source.find(signature)
+    if start < 0:
+        raise SystemExit(f"ERROR: missing function {signature}")
+    end = source.find("\n}\n", start)
+    if end < 0:
+        raise SystemExit(f"ERROR: cannot delimit {signature}")
+    return source[start:end + 2]
+
+if "#include <net/skb_qos_priority.h>" not in eth or "#include <net/skb_qos_priority.h>" not in nft_flow:
+    raise SystemExit("ERROR: CPU and flowtable do not include the same shared priority header")
+if "skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES" not in eth:
+    raise SystemExit("ERROR: CPU ndo_select_queue does not use the shared QID policy")
+if "skb_get_effective_qos_priority(pkt->skb)" not in nft_flow:
+    raise SystemExit("ERROR: nft flowtable does not use the shared priority policy")
+for marker in ("if (skb->priority)", "skb_network_offset(skb)",
+               "ipv4_get_dsfield(iph)", "ipv6_get_dsfield(ipv6h)",
+               "rt_tos2priority"):
+    if marker not in qos_header:
+        raise SystemExit(f"ERROR: shared priority header lacks {marker}")
+if "flow->priority = skb_get_effective_qos_priority(pkt->skb);" not in nft_flow:
+    raise SystemExit("ERROR: nft flowtable does not capture priority from the first packet")
+if "flow_rule->rule->priority = flow->priority;" not in flow_offload:
+    raise SystemExit("ERROR: flow priority is not copied into directional flow rules")
+if "flow_rule->rule->priority_valid = flow->priority_valid;" not in flow_offload:
+    raise SystemExit("ERROR: flow priority validity is not copied into directional flow rules")
+flow_alloc = function_body(flow_offload, "static int nf_flow_offload_alloc(")
+if "FLOW_OFFLOAD_DIR_ORIGINAL" not in flow_alloc or "FLOW_OFFLOAD_DIR_REPLY" not in flow_alloc:
+    raise SystemExit("ERROR: flow priority is not exported for both original and reply directions")
+if "if (rule->priority_valid)" not in ppe or "priority = rule->priority;" not in ppe:
+    raise SystemExit("ERROR: PPE FOE builder does not consume propagated priority")
+if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in ppe:
+    raise SystemExit("ERROR: FOE QID is not derived from propagated priority")
+if "priority = priority % AIROHA_NUM_QOS_QUEUES;" not in ppe:
+    raise SystemExit("ERROR: PPE priority is not bounded to the eight hardware queues")
+pon_cpu = function_body(eth, "static netdev_tx_t airoha_dev_xmit_common(")
+pon_ppe = function_body(ppe, "static int airoha_ppe_foe_entry_prepare(")
+for marker in ("channel = FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK, pon_tag);",
+               "nboq = channel;", "FIELD_PREP(QDMA_ETH_TXMSG_QUEUE_MASK",
+               "qid % AIROHA_NUM_QOS_QUEUES"):
+    if marker not in pon_cpu:
+        raise SystemExit(f"ERROR: CPU PON bearer/QID contract missing {marker}")
+for marker in ("channel = FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK,",
+               "FIELD_PREP(AIROHA_FOE_IB2_NBQ, channel)",
+               "FIELD_GET(AIROHA_PON_QDMA_GEM_MASK, pon_tag)",
+               "FIELD_PREP(AIROHA_FOE_QID, priority)"):
+    if marker not in pon_ppe:
+        raise SystemExit(f"ERROR: PPE PON bearer/QID contract missing {marker}")
+print("[OK] CPU/PPE priority extractors match; PON bearer channel/NBQ/GEM remain independent of QID")
 start = npu.find("static int __airoha_npu_send_msg(")
 if start < 0:
     raise SystemExit("ERROR: upstream 924 mailbox helper is not present")
