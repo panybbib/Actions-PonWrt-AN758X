@@ -100,16 +100,23 @@ for name in "${AIROHA_PON_PATCHES[@]}"; do
   fi
 done
 
-# The PON/PPE overlay is based on upstream patch 191's priority-parameter API.
+# The pinned series applies 191 first and 915-02 afterward. Patch 925 must
+# retain 915-02's DSCP metadata input while carrying the shared skb priority
+# as a separate argument for the FOE QID.
 readonly AIROHA_QOS_BASE_PATCH="$AIROHA_PATCH_DIR/191-v7.2-net-airoha-add-preliminary-support-to-configure-tx-h.patch"
+readonly AIROHA_QOS_DSCP_PATCH="$AIROHA_PATCH_DIR/915-02-net-airoha-Set-hw-QoS-parameter-according-to-the-pac.patch"
+readonly AIROHA_PON_PPE_PATCH="$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch"
 [ -s "$AIROHA_QOS_BASE_PATCH" ] || die "Required upstream Airoha FOE QID patch 191 is missing"
+[ -s "$AIROHA_QOS_DSCP_PATCH" ] || die "Required upstream Airoha DS-field patch 915-02 is missing"
 grep -Fq 'int l4proto, u8 priority' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 priority API changed"
 grep -Fq 'AIROHA_FOE_QID' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 FOE QID field missing"
 grep -Fq 'priority = priority % AIROHA_NUM_QOS_QUEUES;' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 no longer bounds FOE QID to eight queues"
-grep -Fq 'int l4proto, u8 priority,' "$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch" || die "PON PPE patch 925 is not rebased onto the upstream priority API"
-! grep -Fq 'dsfield' "$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch" || die "PON PPE patch 925 still carries the obsolete dsfield argument"
-grep -Fq 'u8 pse_port, channel;' "$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch" || die "PON PPE patch 925 local queue declaration does not match patch 191"
-echo "[OK] PON PPE patch 925 is rebased onto the pinned upstream FOE priority API."
+grep -Fq 'int l4proto, u8 dsfield)' "$AIROHA_QOS_DSCP_PATCH" || die "Upstream Airoha patch 915-02 no longer carries the DS-field argument"
+grep -Fq 'FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)' "$AIROHA_QOS_DSCP_PATCH" || die "Upstream Airoha patch 915-02 DSCP metadata field is missing"
+grep -Fq 'int l4proto, u8 dsfield, u8 priority,' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 does not keep DS field and shared priority separate"
+grep -Fq 'u8 pse_port, channel;' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 local queue declaration still shadows the shared priority"
+grep -Fq '&data, l4proto, dsfield, priority,' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 does not pass both DS field and shared priority"
+echo "[OK] PON PPE patch 925 is rebased on the pinned 191 + 915-02 QoS API sequence."
 
 # Official ImmortalWrt already supplies the reviewed RX ring-size and LRO patches.
 readonly AIROHA_LRO_PATCH="$AIROHA_PATCH_DIR/194-v7.2-net-airoha-add-LRO-offload-support.patch"
