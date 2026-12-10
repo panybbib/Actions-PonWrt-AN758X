@@ -27,16 +27,33 @@ def validate(path: Path) -> int:
 
     hunks = 0
     i = 0
+    last_old_end: int | None = None
+    current_file: str | None = None
     while i < len(lines):
+        if lines[i].startswith("--- a/"):
+            current_file = lines[i][6:]
+            last_old_end = None
+            i += 1
+            continue
+
         match = HUNK_RE.match(lines[i])
         if not match:
             i += 1
             continue
 
         hunks += 1
+        old_start = int(match.group(1))
         old_left = int(match.group(2) or "1")
         new_left = int(match.group(4) or "1")
         header_line = i + 1
+        if last_old_end is not None and old_start < last_old_end:
+            fail(
+                path,
+                header_line,
+                f"out-of-order/overlapping hunk in {current_file or 'patch'}: "
+                f"starts at old line {old_start} before previous hunk ends at {last_old_end}",
+            )
+        last_old_end = old_start + old_left
         i += 1
 
         while old_left or new_left:
