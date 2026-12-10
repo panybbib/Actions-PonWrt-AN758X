@@ -103,7 +103,7 @@ the offload entry. Drivers which do not use this metadata are unaffected.
  	if (!flow)
  		goto err_flow_alloc;
 +	flow->priority = skb_get_effective_qos_priority(pkt->skb);
-+	flow->priority_valid = true;
++	flow->priority_valid = !!pkt->skb->priority;
  
  	flow_offload_route_init(flow, &route);
  	if (tcph)
