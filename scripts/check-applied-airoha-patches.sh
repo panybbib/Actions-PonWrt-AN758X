@@ -54,7 +54,7 @@ require_marker "$FLOW_IP" 'if (flow_table->type->family != NFPROTO_BRIDGE)' 'bri
 require_marker "$DEBUGFS" 'airoha_ppe_debugfs_bind_rate_show' 'PPE bind-rate debugfs control'
 require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_desc_done);' 'per-ring RX descriptor completion counter'
 require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_drop_desc);' 'per-ring RX descriptor drop counter'
-require_marker "$ETH_FILE" 'qdma->hw_initialized = true;' 'QDMA hardware initialization completion state'
+require_marker "$ETH_FILE" 'qdma->lmgr_init_done = !(qdma->lmgr_init_cfg & LMGR_INIT_START);' 'QDMA LMGR initialization completion state'
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_status_show' 'read-only dual-QDMA status export'
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_rings_show' 'read-only per-ring counters export'
 require_marker "$DEBUGFS" 'debugfs_create_dir("qdma", NULL)' 'dual-QDMA debugfs root'
