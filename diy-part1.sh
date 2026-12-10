@@ -172,6 +172,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
   "951-02-net-airoha-preserve-bridge-ttl.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
+  "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -196,6 +197,9 @@ grep -Fq 'NFPROTO_BRIDGE' "$AIROHA_PATCH_DIR/951-01-netfilter-preserve-bridge-fa
 grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/951-02-net-airoha-preserve-bridge-ttl.patch" || die "PPE bridge TTL guard missing"
 grep -Fq 'dma_wmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA write barrier missing"
 grep -Fq 'dma_rmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA read barrier missing"
+grep -Fq 'airoha_qdma_debugfs_status_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Dual-QDMA status debugfs implementation missing"
+grep -Fq 'airoha_qdma_debugfs_rings_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Per-ring QDMA telemetry implementation missing"
+grep -Fq 'atomic64_inc(&q->rx_drop_desc);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX descriptor drop accounting hook missing"
 echo "[OK] Added selected AN7581 phylink, QDMA SRAM, NPU metadata, bridge TTL and mailbox ordering fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.

@@ -49,6 +49,12 @@ require_marker "$FLOW_RULE" 'is_bridge;' 'bridge provenance in flow_rule'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->is_bridge = true;' 'bridge flow-rule provenance assignment'
 require_marker "$FLOW_IP" 'if (flow_table->type->family != NFPROTO_BRIDGE)' 'bridge software hop-limit guard'
 require_marker "$DEBUGFS" 'airoha_ppe_debugfs_bind_rate_show' 'PPE bind-rate debugfs control'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_desc_done);' 'per-ring RX descriptor completion counter'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_drop_desc);' 'per-ring RX descriptor drop counter'
+require_marker "$ETH_FILE" 'qdma->hw_initialized = true;' 'QDMA hardware initialization completion state'
+require_marker "$DEBUGFS" 'airoha_qdma_debugfs_status_show' 'read-only dual-QDMA status export'
+require_marker "$DEBUGFS" 'airoha_qdma_debugfs_rings_show' 'read-only per-ring counters export'
+require_marker "$DEBUGFS" 'debugfs_create_dir("qdma", NULL)' 'dual-QDMA debugfs root'
 if grep -Fq 'airoha_ppe_debugfs_config_show' "$DEBUGFS"; then
   die "Temporary PPE register-dump debugfs node must not be present"
 fi

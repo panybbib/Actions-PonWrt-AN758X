@@ -34,6 +34,7 @@ The pinned official ImmortalWrt `310-10-net-airoha-add-phylink-support.patch` al
 - `947` LAN and WAN: initialize separate AN7581 QDMA0/QDMA1 SRAM congestion profiles, only when the corresponding 16K descriptor-pool mode is detected. If the mode differs, the helpers leave the registers unchanged.
 - `951-01` and `951-02`: preserve IPv4 TTL / IPv6 hop-limit for bridge fastpath flows in software and PPE, while routed flows retain normal TTL decrement semantics.
 - `995`: orders mailbox payload and control writes before the NPU doorbell and uses DMA read/write barriers around the coherent response handoff.
+- `996`: adds read-only `/sys/kernel/debug/qdma/qdma0|qdma1/{status,rings}` telemetry. Status reports the driver-observed forwarding-buffer allocation, LMGR initialization and live congestion-register readback. Ring counters report TX completions/DROP descriptors and RX completed descriptors, packets, and driver-observed descriptor drops at the RX discard path; `rx_drop_desc` is not a silicon-global overflow counter.
 
 The two QDMA congestion patches are guarded by SoC, QDMA instance and descriptor-pool mode; their SDK-derived thresholds still require throughput/drop-counter validation on the Nokia board. The 941 sysfs attributes are read-only. No wireless device, WED datapath or MT7916 firmware is enabled by this sync.
 

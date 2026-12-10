@@ -12,18 +12,18 @@ Target: Nokia XG-040G-MD / AN7581. The AN7581DT package suffix still needs physi
 
 ## Stage A: read-only telemetry
 
-The dashboard reports both engines separately. DTS-derived capacity is shown separately from runtime state. Until the kernel exports telemetry, initialization is unknown and per-ring counters are unavailable.
+The dashboard should show both engines separately and keep DTS-derived capacity separate from runtime state. Patch `996` adds the kernel telemetry source; actual register values and counter behaviour still require a successful firmware build and on-device validation.
 
 Required read-only debugfs contract:
 
-- /sys/kernel/debug/airoha/qdma/qdma0/status
-- /sys/kernel/debug/airoha/qdma/qdma1/status
+- /sys/kernel/debug/qdma/qdma0/status
+- /sys/kernel/debug/qdma/qdma1/status
 
-Each engine status should report reserved-memory discovery, payload size, forwarding-buffer count, descriptor allocation and initialization result, LMGR init completion, congestion threshold readback, and channel allocation bitmap.
+Patch `996` implements the read-only `/sys/kernel/debug/qdma/qdma0|qdma1/status` and `rings` nodes. Status reports driver-observed forwarding-buffer allocation, payload size, descriptor count/table allocation, LMGR initialization state/readback, live congestion thresholds, and the per-engine QoS channel bitmap. The `rings` node reports active TX/RX ring descriptor depth, queue occupancy, indices and monotonic counters. `rx_desc_done` counts RX descriptors consumed by NAPI; `rx_drop_desc` counts descriptor-level discard events at the driver's `free_frag` path. It is not a silicon-wide hardware overflow counter.
 
-Per-ring telemetry should expose 32 TX and 32 RX slots per engine, descriptor count, queued count, cumulative TX descriptor DROP observations, and RX overflow/error counters. Counters must increment at actual descriptor completion/error sites and be monotonic across reads. Do not infer hardware overflow from generic netdev rx_dropped.
+Per-ring telemetry is implemented as software-observed event accounting: TX completion descriptors are split by the hardware DROP bit; RX descriptor completion and driver discard events are counted at the actual NAPI paths. These counters are monotonic and reads do not clear them. The driver does not yet expose a verified silicon-global RX overflow counter, so do not label `rx_drop_desc` as hardware FIFO overflow.
 
-Register snapshots must be serialized with driver updates and must not clear write-one-to-clear status as a side effect.
+These are non-destructive reads; the individual register fields and ring indices are sampled sequentially, not as one atomic hardware snapshot. The implementation deliberately avoids status registers with read-clear or write-one-to-clear semantics.
 
 ## Stage B: unified classifier and CPU path
 
