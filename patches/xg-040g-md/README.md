@@ -9,7 +9,7 @@ The following patches are vendored from the pinned [pbs05/ponwrt](https://github
 - `202-28`: separates the Nokia XG-040G-MD active-high GPIO38 TX_DISABLE line from the global PON pin group so the EN7572 frontend can own it.
 - `608`: adds the AN7581/AN7583 PON PCS line modes and receiver lifecycle.
 - `922`: adds the AN7581 PON GDM2 data path, GEM/T-CONT/LLID classification, OMCI/OAM control netdevs and shared-QDMA APIs consumed by the PON driver feed.
-- `925`: carries GEM and T-CONT/LLID metadata into PPE flow entries; flows whose P-bit cannot be determined safely remain in software. Its `airoha_ppe_foe_entry_prepare()` signature is rebased onto the pinned upstream `191` priority argument, so the common priority value can reach the FOE QID without replacing the PON bearer fields.
+- `925`: carries GEM and T-CONT/LLID metadata into PPE flow entries; flows whose P-bit cannot be determined safely remain in software. It layers over the pinned `191` + `915-02` QoS sequence: `dsfield` remains a separate FOE DSCP metadata input, while the shared skb priority is passed independently to `AIROHA_FOE_QID` without replacing PON bearer fields.
 - `926`: bounds the Airoha NPU mailbox wait and reports timeouts.
 - `927`: selects the correct NBQ for PPE egress on external SerDes ports, including GDM4.
 
