@@ -134,7 +134,7 @@ without clearing counters or changing hardware state.
 +	seq_printf(m, "engine=qdma%u\n", id);
 +	seq_printf(m, "reserved_memory=%d\n",
 +		   READ_ONCE(qdma->hfwd_reserved_mem));
-+	seq_printf(m, "forward_buffer_bytes=%llu\n",
++	seq_printf(m, "forward_buffer_usable_bytes=%llu\n",
 +		   (unsigned long long)READ_ONCE(qdma->hfwd_buf_bytes));
 +	seq_printf(m, "forward_payload_bytes=%u\n",
 +		   READ_ONCE(qdma->hfwd_payload_bytes));
