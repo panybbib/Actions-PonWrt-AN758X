@@ -30,8 +30,8 @@ jobs:
     timeout-minutes: 120
     env:
       TZ: Asia/Shanghai
-      BUILD_ROOT: ${{ runner.temp }}/an7581-diagnostic
-      SOURCE_DIR: ${{ runner.temp }}/an7581-diagnostic/openwrt
+      BUILD_ROOT: ${{ github.workspace }}/.an7581-diagnostic
+      SOURCE_DIR: ${{ github.workspace }}/.an7581-diagnostic/openwrt
     steps:
       - name: Checkout customization repository
         uses: actions/checkout@v5
