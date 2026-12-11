@@ -9,7 +9,7 @@ The following patches are vendored from the pinned [pbs05/ponwrt](https://github
 - `202-28`: separates the Nokia XG-040G-MD active-high GPIO38 TX_DISABLE line from the global PON pin group so the EN7572 frontend can own it.
 - `608`: adds the AN7581/AN7583 PON PCS line modes and receiver lifecycle.
 - `922`: adds the AN7581 PON GDM2 data path, GEM/T-CONT/LLID classification, OMCI/OAM control netdevs and shared-QDMA APIs consumed by the PON driver feed.
-- `925`: carries GEM and T-CONT/LLID metadata into PPE flow entries; flows whose P-bit cannot be determined safely remain in software.
+- `925`: carries GEM and T-CONT/LLID metadata into PPE flow entries; flows whose P-bit cannot be determined safely remain in software. It layers over the pinned `191` + `915-02` QoS sequence: `dsfield` remains a separate FOE DSCP metadata input, while the shared skb priority is passed independently to `AIROHA_FOE_QID` without replacing PON bearer fields.
 - `926`: bounds the Airoha NPU mailbox wait and reports timeouts.
 - `927`: selects the correct NBQ for PPE egress on external SerDes ports, including GDM4.
 
@@ -34,6 +34,9 @@ The pinned official ImmortalWrt `310-10-net-airoha-add-phylink-support.patch` al
 - `947` LAN and WAN: initialize separate AN7581 QDMA0/QDMA1 SRAM congestion profiles, only when the corresponding 16K descriptor-pool mode is detected. If the mode differs, the helpers leave the registers unchanged.
 - `951-01` and `951-02`: preserve IPv4 TTL / IPv6 hop-limit for bridge fastpath flows in software and PPE, while routed flows retain normal TTL decrement semantics.
 - `995`: orders mailbox payload and control writes before the NPU doorbell and uses DMA read/write barriers around the coherent response handoff.
+- `997`: adds the single inline priority policy in `include/net/skb_qos_priority.h` and carries its result with each netfilter flowtable entry into both directional `flow_rule` objects before asynchronous offload work. A nonzero `skb->priority` wins; zero falls back to IPv4/IPv6 DS-field precedence. Since PPE captures the first packet's value for the flow, the classification must be stable in both directions; flows whose DS field changes during their lifetime should remain on the software path.
+- `998`: makes the Airoha CPU queue selector and PPE FOE builder call/use that same inline priority policy. It feeds the captured value to `AIROHA_FOE_QID` only; QDMA engine selection, PON T-CONT/LLID channel, NBQ and GEM metadata remain unchanged.
+- `996`: adds read-only `/sys/kernel/debug/qdma/qdma0|qdma1/{status,rings}` telemetry. Status reports the driver-observed forwarding-buffer allocation, LMGR initialization and live congestion-register readback. Ring counters report TX completions/DROP descriptors and RX completed descriptors, packets, and driver-observed descriptor drops at the RX discard path; `rx_drop_desc` is not a silicon-global overflow counter.
 
 The two QDMA congestion patches are guarded by SoC, QDMA instance and descriptor-pool mode; their SDK-derived thresholds still require throughput/drop-counter validation on the Nokia board. The 941 sysfs attributes are read-only. No wireless device, WED datapath or MT7916 firmware is enabled by this sync.
 

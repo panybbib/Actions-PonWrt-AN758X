@@ -109,8 +109,17 @@ function M.diagnostics()
   driver = 'not-detected',
   htb_offload = 'not-tested',
   ets_offload = 'not-tested',
-  qdma_channels = 4,
+  qdma_engines = 2,
+  qdma_channels_per_engine = 4,
+  qdma_queues_per_channel = 8,
   qdma_default_channel_reserved = true,
+  -- DTS reservations are capacity metadata, not proof of runtime initialization.
+  qdma_memory = {
+   qdma0 = { role = 'lan', reserved_bytes = 33554432, payload_bytes = 2048, expected_forward_buffers = 16384 },
+   qdma1 = { role = 'wan', reserved_bytes = 16777216, payload_bytes = 1024, expected_forward_buffers = 16384 }
+  },
+  qdma_telemetry = { source = 'not-exported', runtime_initialization = 'unknown', per_ring_counters = 'unavailable' },
+  mac_classifier = { schema_version = 1, active = false, source = 'not-implemented', cpu_path = 'not-implemented', ppe_foe_path = 'not-implemented' },
   max_clients = 3,
   ets = {
    bands = 8,

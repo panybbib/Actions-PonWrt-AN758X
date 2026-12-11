@@ -7,9 +7,9 @@ ndo_start_xmit, so its FOE needs the same metadata or an offloaded upstream
 flow reaches GDM2 without a valid PON bearer selection.
 
 Resolve the configured VLAN/P-bit mapping while the TC flow is installed
-and write its GEM and T-CONT/LLID into the FOE. Keep flows that require a
-dynamic P-bit decision in software because nf_flow_table does not expose
-that PCP in the VLAN push action.
+and write its GEM and T-CONT/LLID into the FOE. Carry the DS field separately
+from the effective skb priority: the former remains available for FOE DSCP
+metadata, while the latter selects the shared CPU/PPE QDMA queue.
 
 PON mappings can change when OMCI reconfigures a service or the link
 returns to O5. Serialize mapping replacement with TC callbacks and remove
@@ -201,7 +201,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  					struct net_device *netdev, int type,
  					struct airoha_flow_data *data,
 -					int l4proto, u8 dsfield)
-+					int l4proto, u8 dsfield,
++					int l4proto, u8 dsfield, u8 priority,
 +					struct airoha_gdm_dev **egress_dev)
  {
  	u32 qdata = FIELD_PREP(AIROHA_FOE_SHAPER_ID, 0x7f), ports_pad, val;
@@ -220,7 +220,8 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  			struct airoha_gdm_dev *dev = netdev_priv(netdev);
  			struct airoha_gdm_port *port;
 +			int err;
- 			u8 pse_port, channel, priority;
+-			u8 pse_port, channel, priority;
++			u8 pse_port, channel;
  
  			if (!airoha_is_valid_gdm_dev(eth, dev))
  				return -EINVAL;
@@ -228,7 +229,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  			port = dev->port;
  			if (dsa_port >= 0 || airoha_is_lan_gdm_dev(dev))
-@@ -395,8 +479,17 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -395,8 +479,16 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
  			 * channel according to the DSA user port index, rely
  			 * on port id otherwise.
  			 */
@@ -245,7 +246,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +				channel = dsa_port >= 0 ? dsa_port : port->id;
 +				channel %= AIROHA_NUM_QOS_CHANNELS;
 +			}
- 			priority = rt_tos2priority(dsfield);
+-			priority = rt_tos2priority(dsfield);
  			priority = priority % AIROHA_NUM_QOS_QUEUES;
  			qdata |= FIELD_PREP(AIROHA_FOE_CHANNEL, channel) |
 @@ -413,6 +506,9 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
@@ -316,7 +317,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  static int
  airoha_ppe_foe_commit_subflow_entry(struct airoha_ppe *ppe,
  				    struct airoha_flow_table_entry *e,
-@@ -1091,6 +1231,7 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+@@ -1091,10 +1231,11 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
  {
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
  	struct airoha_flow_table_entry *e;
@@ -324,13 +325,18 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
  	struct flow_action_entry *act;
+-	u8 dsfield = 0, l4proto = 0;
++	u8 dsfield = 0, l4proto = 0, priority = 0;
+ 	struct airoha_foe_entry hwe;
+ 	int err, i, offload_type;
+ 	u16 addr_type = 0;
 @@ -1199,9 +1340,15 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
  		return -EINVAL;
  
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
 -					   &data, l4proto, dsfield);
 -	if (err)
-+					   &data, l4proto, dsfield,
++					   &data, l4proto, dsfield, priority,
 +					   &egress_dev);
 +	if (err) {
 +		if (err == -EOPNOTSUPP && egress_dev &&

@@ -78,6 +78,8 @@ grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" |
 # The official ImmortalWrt base carries generic AN7581 drivers. Vendor only
 # the reviewed XG-040G-MD PON / PPE deltas from the pinned PON reference snapshot.
 readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
+# Reject malformed local unified diffs before copying them into the kernel patch series.
+python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" "$AIROHA_LOCAL_PATCH_DIR"
 readonly AIROHA_PON_PATCHES=(
   "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
   "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"
@@ -99,6 +101,24 @@ for name in "${AIROHA_PON_PATCHES[@]}"; do
     cp "$source_patch" "$target_patch"
   fi
 done
+
+# The pinned series applies 191 first and 915-02 afterward. Patch 925 must
+# retain 915-02's DSCP metadata input while carrying the shared skb priority
+# as a separate argument for the FOE QID.
+readonly AIROHA_QOS_BASE_PATCH="$AIROHA_PATCH_DIR/191-v7.2-net-airoha-add-preliminary-support-to-configure-tx-h.patch"
+readonly AIROHA_QOS_DSCP_PATCH="$AIROHA_PATCH_DIR/915-02-net-airoha-Set-hw-QoS-parameter-according-to-the-pac.patch"
+readonly AIROHA_PON_PPE_PATCH="$AIROHA_PATCH_DIR/925-net-airoha-add-PON-PPE-offload-metadata.patch"
+[ -s "$AIROHA_QOS_BASE_PATCH" ] || die "Required upstream Airoha FOE QID patch 191 is missing"
+[ -s "$AIROHA_QOS_DSCP_PATCH" ] || die "Required upstream Airoha DS-field patch 915-02 is missing"
+grep -Fq 'int l4proto, u8 priority' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 priority API changed"
+grep -Fq 'AIROHA_FOE_QID' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 FOE QID field missing"
+grep -Fq 'priority = priority % AIROHA_NUM_QOS_QUEUES;' "$AIROHA_QOS_BASE_PATCH" || die "Upstream Airoha patch 191 no longer bounds FOE QID to eight queues"
+grep -Fq 'int l4proto, u8 dsfield)' "$AIROHA_QOS_DSCP_PATCH" || die "Upstream Airoha patch 915-02 no longer carries the DS-field argument"
+grep -Fq 'FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)' "$AIROHA_QOS_DSCP_PATCH" || die "Upstream Airoha patch 915-02 DSCP metadata field is missing"
+grep -Fq 'int l4proto, u8 dsfield, u8 priority,' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 does not keep DS field and shared priority separate"
+grep -Fq 'u8 pse_port, channel;' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 local queue declaration still shadows the shared priority"
+grep -Fq '&data, l4proto, dsfield, priority,' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 does not pass both DS field and shared priority"
+echo "[OK] PON PPE patch 925 is rebased on the pinned 191 + 915-02 QoS API sequence."
 
 # Official ImmortalWrt already supplies the reviewed RX ring-size and LRO patches.
 readonly AIROHA_LRO_PATCH="$AIROHA_PATCH_DIR/194-v7.2-net-airoha-add-LRO-offload-support.patch"
@@ -172,6 +192,9 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
   "951-02-net-airoha-preserve-bridge-ttl.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
+  "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
+  "997-netfilter-carry-skb-priority-through-flowtable.patch"
+  "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -196,6 +219,15 @@ grep -Fq 'NFPROTO_BRIDGE' "$AIROHA_PATCH_DIR/951-01-netfilter-preserve-bridge-fa
 grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/951-02-net-airoha-preserve-bridge-ttl.patch" || die "PPE bridge TTL guard missing"
 grep -Fq 'dma_wmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA write barrier missing"
 grep -Fq 'dma_rmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA read barrier missing"
+grep -Fq 'airoha_qdma_debugfs_status_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Dual-QDMA status debugfs implementation missing"
+grep -Fq 'airoha_qdma_debugfs_rings_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Per-ring QDMA telemetry implementation missing"
+grep -Fq 'atomic64_inc(&q->rx_drop_desc);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX descriptor drop accounting hook missing"
+grep -Fq 'skb_get_effective_qos_priority(pkt->skb)' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flowtable shared skb priority call missing"
+grep -Fq 'include/net/skb_qos_priority.h' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Shared skb priority inline header missing"
+grep -Fq 'priority_valid' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flowtable priority validity marker missing"
+grep -Fq 'skb_get_effective_qos_priority(skb)' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU path does not use the shared skb priority interface"
+grep -Fq '#include <net/skb_qos_priority.h>' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU driver does not include the shared skb priority header"
+grep -Fq 'rule->priority_valid' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "PPE flow priority consumption missing"
 echo "[OK] Added selected AN7581 phylink, QDMA SRAM, NPU metadata, bridge TTL and mailbox ordering fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.
