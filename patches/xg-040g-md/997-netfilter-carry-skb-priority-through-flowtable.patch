@@ -32,7 +32,7 @@ the offload entry. Drivers which do not use this metadata are unaffected.
  };
 --- /dev/null
 +++ b/include/net/skb_qos_priority.h
-@@ -0,2 +1,55 @@
+@@ -0,0 +1,55 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + * Shared packet priority policy for the Airoha CPU and flowtable PPE paths.
