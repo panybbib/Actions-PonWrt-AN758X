@@ -103,13 +103,15 @@ def function_body(source, signature):
 
 if "#include <net/skb_qos_priority.h>" not in eth or "#include <net/skb_qos_priority.h>" not in nft_flow:
     raise SystemExit("ERROR: CPU and flowtable do not include the same shared priority header")
-if "skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES" not in eth:
+cpu_select = function_body(eth, "static u16 airoha_dev_select_queue(")
+if "skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES" not in cpu_select:
     raise SystemExit("ERROR: CPU ndo_select_queue does not use the shared QID policy")
 if "skb_get_effective_qos_priority(pkt->skb)" not in nft_flow:
     raise SystemExit("ERROR: nft flowtable does not use the shared priority policy")
 for marker in ("if (skb->priority)", "skb_network_offset(skb)",
                "ipv4_get_dsfield(iph)", "ipv6_get_dsfield(ipv6h)",
-               "rt_tos2priority"):
+               "rt_tos2priority", "#include <net/ip.h>",
+               "#include <net/ipv6.h>"):
     if marker not in qos_header:
         raise SystemExit(f"ERROR: shared priority header lacks {marker}")
 if "flow->priority = skb_get_effective_qos_priority(pkt->skb);" not in nft_flow:
@@ -131,10 +133,22 @@ if "if (!rule->priority_valid)" not in ppe or "priority = rule->priority;" not i
     raise SystemExit("ERROR: PPE must reject DS-field-only flows and consume explicit priority")
 if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in ppe:
     raise SystemExit("ERROR: FOE QID is not derived from propagated priority")
-if "priority = priority % AIROHA_NUM_QOS_QUEUES;" not in ppe:
-    raise SystemExit("ERROR: PPE priority is not bounded to the eight hardware queues")
-pon_cpu = function_body(eth, "static netdev_tx_t airoha_dev_xmit_common(")
+ppe_replace = function_body(ppe, "static int airoha_ppe_flow_offload_replace(")
 pon_ppe = function_body(ppe, "static int airoha_ppe_foe_entry_prepare(")
+guard_pos = ppe_replace.find("if (!rule->priority_valid)")
+priority_pos = ppe_replace.find("priority = rule->priority;")
+prepare_pos = ppe_replace.find("err = airoha_ppe_foe_entry_prepare(")
+if min(guard_pos, priority_pos, prepare_pos) < 0 or not (guard_pos < priority_pos < prepare_pos):
+    raise SystemExit("ERROR: PPE must validate and copy flow priority before building the FOE entry")
+if "priority = priority % AIROHA_NUM_QOS_QUEUES;" not in pon_ppe:
+    raise SystemExit("ERROR: PPE priority is not bounded to the eight hardware queues")
+if "rt_tos2priority(dsfield)" in pon_ppe:
+    raise SystemExit("ERROR: PPE must not recompute QID priority from packet-local DS-field")
+if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in pon_ppe:
+    raise SystemExit("ERROR: PPE FOE QID is not derived from the propagated priority")
+if "FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)" not in pon_ppe:
+    raise SystemExit("ERROR: PPE DSCP metadata is not kept separate from QID priority")
+pon_cpu = function_body(eth, "static netdev_tx_t airoha_dev_xmit_common(")
 for marker in ("channel = FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK, pon_tag);",
                "nboq = channel;", "FIELD_PREP(QDMA_ETH_TXMSG_QUEUE_MASK",
                "qid % AIROHA_NUM_QOS_QUEUES"):

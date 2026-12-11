@@ -11,13 +11,18 @@ the offload entry. Drivers which do not use this metadata are unaffected.
 
 --- a/include/net/netfilter/nf_flow_table.h
 +++ b/include/net/netfilter/nf_flow_table.h
-@@ -185,1 +185,3 @@ struct flow_offload {
+@@ -179,6 +179,8 @@ struct flow_offload {
+ 	struct flow_offload_tuple_rhash		tuplehash[FLOW_OFFLOAD_DIR_MAX];
+ 	struct nf_conn				*ct;
+ 	unsigned long				flags;
+ 	u16					type;
  	u32					timeout;
 +	u32					priority;
 +	bool					priority_valid;
+ 	struct rcu_head				rcu_head;
 --- a/include/net/flow_offload.h
 +++ b/include/net/flow_offload.h
-@@ -439,4 +439,6 @@ struct flow_rule {
+@@ -440,4 +440,6 @@ struct flow_rule {
  	struct flow_match	match;
  	bool			is_bridge;
 +	u32			priority;
@@ -38,10 +43,10 @@ the offload entry. Drivers which do not use this metadata are unaffected.
 +#ifndef _NET_SKB_QOS_PRIORITY_H
 +#define _NET_SKB_QOS_PRIORITY_H
 +
-+#include <linux/ip.h>
-+#include <linux/ipv6.h>
 +#include <linux/skbuff.h>
 +#include <net/dsfield.h>
++#include <net/ip.h>
++#include <net/ipv6.h>
 +#include <net/route.h>
 +
 +static inline u32 skb_get_effective_qos_priority(const struct sk_buff *skb)
@@ -84,18 +89,14 @@ the offload entry. Drivers which do not use this metadata are unaffected.
 +#endif /* _NET_SKB_QOS_PRIORITY_H */
 --- a/net/netfilter/nft_flow_offload.c
 +++ b/net/netfilter/nft_flow_offload.c
-@@ -9,6 +9,7 @@
- #include <linux/netfilter/nf_conntrack_common.h>
- #include <linux/netfilter/nf_tables.h>
+@@ -17,3 +17,4 @@
  #include <net/ip.h>
 +#include <net/skb_qos_priority.h>
  #include <net/flow.h>
  #include <net/netfilter/nf_tables.h>
- #include <net/netfilter/nf_tables_core.h>
-@@ -363,6 +364,8 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
- 	flow = flow_offload_alloc(ct);
- 	if (!flow)
- 		goto err_flow_alloc;
+@@ -150,5 +150,7 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
+ 	nft_flow_set_dscp(pkt, flow, dir);
+ 	nft_flow_set_dscp(pkt, flow, !dir);
 +	flow->priority = skb_get_effective_qos_priority(pkt->skb);
 +	flow->priority_valid = !!pkt->skb->priority;
  
@@ -103,12 +104,10 @@ the offload entry. Drivers which do not use this metadata are unaffected.
  	if (tcph)
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
-@@ -751,6 +751,8 @@ nf_flow_offload_rule_alloc(struct net *net,
+@@ -751,3 +751,5 @@ nf_flow_offload_rule_alloc(struct net *net,
  	flow_rule->rule->match.dissector = &flow_rule->match.dissector;
  	flow_rule->rule->match.mask = &flow_rule->match.mask;
  	flow_rule->rule->match.key = &flow_rule->match.key;
 +	flow_rule->rule->priority = flow->priority;
 +	flow_rule->rule->priority_valid = flow->priority_valid;
- 
- 	tuple = &flow->tuplehash[dir].tuple;
- 
+

@@ -580,7 +580,13 @@ jobs:
           set -Eeuo pipefail
           cd "$BUILD_ROOT/openwrt"
           echo "===== Apply complete Linux 6.18 kernel patch series ====="
-          make target/linux/prepare -j1 V=s
+          PATCH_LOG="$RUNNER_TEMP/an7581-kernel-patch-apply.log"
+          if ! make target/linux/prepare -j1 V=s 2>&1 | tee "$PATCH_LOG"; then
+            echo "::error::Linux 6.18 kernel patch preparation failed"
+            exit 1
+          fi
+          echo "===== Require exact 997/998 QoS patch application (fuzz=0) ====="
+          python3 "$GITHUB_WORKSPACE/scripts/check-kernel-patch-application-log.py" "$PATCH_LOG"
           echo "===== Verify postconditions in the prepared kernel source ====="
           bash "$GITHUB_WORKSPACE/scripts/check-applied-airoha-patches.sh" "$BUILD_ROOT/openwrt"
 
