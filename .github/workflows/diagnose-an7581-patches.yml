@@ -182,6 +182,22 @@ jobs:
           done
 
           find build_dir -type f \( -name '*.rej' -o -name '*.orig' \) 2>/dev/null | head -200 > "$OUT/reject-file-list.txt"
+          # Preserve pristine pre-patch source snapshots for every touched file.
+          mkdir -p "$OUT/source-snapshots"
+          find build_dir -type f -name '*.orig' -print0 2>/dev/null |
+          while IFS= read -r -d '' file; do
+            cp --parents "$file" "$OUT/source-snapshots/"
+          done
+
+          # Include the exact flow-offload structure and any pre-existing shared header.
+          find build_dir -type f \( -name 'nf_flow_table.h.orig' -o -name 'skb_qos_priority.h.orig' \) -print0 2>/dev/null |
+          while IFS= read -r -d '' file; do
+            {
+              echo "=== Pristine source snapshot: $file ==="
+              cat "$file"
+            } >> "$OUT/summary.txt"
+          done
+
           grep -n -B 8 -A 18 'qos_channel_map' \
             target/linux/airoha/patches-6.18/996-net-airoha-export-dual-qdma-runtime-telemetry.patch \
             > "$OUT/996-qos-channel-map-patch-context.txt" 2>/dev/null
