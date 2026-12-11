@@ -16,10 +16,7 @@ without clearing counters or changing hardware state.
 +	atomic64_t rx_data_packets;
 +	atomic64_t tx_packets;
 +	atomic64_t tx_dropped;
-@@ -531,5 +538,14 @@ struct airoha_qdma {
- 	struct airoha_queue q_tx[AIROHA_NUM_TX_RING];
- 	struct airoha_queue q_rx[AIROHA_NUM_RX_RING];
- 
+@@ -531,1 +538,10 @@ struct airoha_qdma {
  	DECLARE_BITMAP(qos_channel_map, AIROHA_NUM_QOS_CHANNELS);
 +
 +	/* Runtime evidence collected by airoha_qdma_init_hfwd_queues(). */
@@ -30,7 +27,6 @@ without clearing counters or changing hardware state.
 +	u32 lmgr_init_cfg;
 +	bool hfwd_reserved_mem;
 +	bool lmgr_init_done;
- };
 @@ -602,5 +618,6 @@ struct airoha_eth {
  
  	struct airoha_ppe *ppe;
