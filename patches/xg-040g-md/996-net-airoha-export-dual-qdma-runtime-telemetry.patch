@@ -9,6 +9,13 @@ without clearing counters or changing hardware state.
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
 @@ -183,1 +183,8 @@
  struct airoha_queue {
++
++	/* Monotonic software-observed counters; debugfs reads are non-destructive. */
++	atomic64_t rx_desc_done;
++	atomic64_t rx_drop_desc;
++	atomic64_t rx_data_packets;
++	atomic64_t tx_packets;
++	atomic64_t tx_dropped;
 
 @@ -523,1 +523,10 @@
  struct airoha_qdma {
