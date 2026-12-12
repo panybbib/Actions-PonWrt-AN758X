@@ -392,7 +392,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	/* Serialize netdev_tx_completed_queue() calls per TX queue during
 --- a/drivers/net/ethernet/airoha/airoha_regs.h
 +++ b/drivers/net/ethernet/airoha/airoha_regs.h
-@@ -902,7 +902,13 @@
+@@ -902,6 +902,13 @@
  #define QDMA_ETH_TXMSG_ACNT_G0_MASK	GENMASK(5, 0)	/* 0x3f do not count */
  
  /* RX MSG0 */
