@@ -7,7 +7,7 @@ without clearing counters or changing hardware state.
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.h
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
-@@ -183,5 +183,12 @@ struct airoha_queue {
+@@ -183,5 +183,11 @@ struct airoha_queue {
  struct airoha_queue {
  	struct airoha_qdma *qdma;
  
