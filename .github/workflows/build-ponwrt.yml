@@ -115,6 +115,11 @@ permissions:
   contents: write
   actions: write
 
+# Keep only the newest patch-preflight/build attempt for this branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
