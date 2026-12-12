@@ -290,7 +290,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +	} else {
 +		netif_tx_start_all_queues(netdev);
 +	}
-@@ -2234,1 +2416,24 @@ static int airoha_dev_open(struct net_device *netdev)
+@@ -2234,3 +2416,26 @@ static int airoha_dev_open(struct net_device *netdev)
  		airoha_dev_lro_enable(dev);
 +	if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
 +		/* Start the PON line after QDMA and NAPI are ready. */
@@ -317,7 +317,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +
  	return 0;
  }
-@@ -2249,1 +2460,6 @@ static int airoha_dev_stop(struct net_device *netdev)
+@@ -2249,3 +2460,8 @@ static int airoha_dev_stop(struct net_device *netdev)
  	netif_tx_disable(netdev);
 +	netif_carrier_off(netdev);
 +	if (test_bit(AIROHA_DEV_F_PON, &dev->flags) && dev->pon_link_ops) {
