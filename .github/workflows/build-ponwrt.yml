@@ -652,7 +652,7 @@ jobs:
               rel="${file#"$KERNEL_DIR"/}"
               mkdir -p "$OUT/rejects/$(dirname "$rel")"
               cp "$file" "$OUT/rejects/$rel"
-            done < <(find "$KERNEL_DIR" -type f \\( -name '*.rej' -o -name '*.orig' \\) -print0)
+            done < <(find "$KERNEL_DIR" -type f \( -name '*.rej' -o -name '*.orig' \) -print0)
             printf 'Kernel source: %s\\n' "$KERNEL_DIR" > "$OUT/SOURCE.txt"
           else
             echo "::warning::Prepared Linux 6.18.60 source tree is unavailable"
