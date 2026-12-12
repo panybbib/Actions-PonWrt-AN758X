@@ -205,7 +205,7 @@ without clearing counters or changing hardware state.
 +	char name[8];
 +	unsigned int i;
 +
-@@ -184,1 +277,17 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
+@@ -184,1 +279,17 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
 -	return 0;
 +	eth->qdma_debugfs_dir = debugfs_create_dir("qdma", NULL);
 +	if (!IS_ERR_OR_NULL(eth->qdma_debugfs_dir)) {
