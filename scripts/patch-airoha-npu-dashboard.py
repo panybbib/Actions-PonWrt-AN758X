@@ -450,14 +450,18 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
     po_text = po_source_path.read_text(encoding="utf-8")
     if '"Language: zh_Hans\\n"' not in po_text:
         die("Airoha NPU PO header must declare zh_Hans")
-    po_text, po_count = re.subn(
-        r'(?m)^msgid "Airoha SoC Status"\nmsgstr ".*"$',
-        'msgid "Airoha SoC Status"\nmsgstr "主控芯片状态"',
-        po_text,
-        count=1
-    )
-    if po_count != 1:
-        die("could not update Airoha SoC Status translation")
+    # Upstream v1.3.1 release 2 renamed the dashboard heading gettext
+    # key from "Airoha SoC Status" to "SoC Status". Accept either catalog
+    # shape and normalize the translated label without requiring both keys.
+    if 'msgid "Airoha SoC Status"' in po_text:
+        po_text, legacy_po_count = re.subn(
+            r'(?m)^msgid "Airoha SoC Status"\nmsgstr ".*"$',
+            'msgid "Airoha SoC Status"\nmsgstr "主控芯片状态"',
+            po_text,
+            count=1
+        )
+        if legacy_po_count != 1:
+            die("could not update legacy Airoha SoC Status translation")
     if 'msgid "SoC Status"' in po_text:
         po_text, menu_po_count = re.subn(
             r'(?m)^msgid "SoC Status"\nmsgstr ".*"$',
