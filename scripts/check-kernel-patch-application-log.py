@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Require the rebased AN7581 patch series to apply without rejects or fuzz."""
+"""Verify complete AN7581 patch application without rejects or fuzz.
+
+GNU patch --verbose reports successful hunks only when they need an offset;
+exact-context hunks are intentionally silent. Therefore hunk coverage is
+validated against the staged unified-diff files, while the successful
+prepare target, logged target files, and absence of rejects/fuzz prove apply.
+"""
 from pathlib import Path
 import re
 import sys
@@ -69,14 +75,27 @@ EXPECTED_NEW_FILES = {
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print(f"usage: {sys.argv[0]} PATCH_APPLICATION_LOG", file=sys.stderr)
+    if len(sys.argv) != 4:
+        print(
+            f"usage: {sys.argv[0]} PATCH_APPLICATION_LOG PATCH_DIR KERNEL_DIR",
+            file=sys.stderr,
+        )
         return 2
 
     log_path = Path(sys.argv[1])
+    patch_dir = Path(sys.argv[2])
+    kernel_dir = Path(sys.argv[3])
     if not log_path.is_file():
         print(f"::error::Patch application log not found: {log_path}", file=sys.stderr)
         return 2
+    if not patch_dir.is_dir():
+        print(f"::error::Staged patch directory not found: {patch_dir}", file=sys.stderr)
+        return 2
+    if not kernel_dir.is_dir():
+        print(f"::error::Prepared kernel source directory not found: {kernel_dir}", file=sys.stderr)
+        return 2
+
+    log_text = log_path.read_text(encoding="utf-8", errors="replace")
 
     seen = set()
     patched_files = {name: set() for name in EXPECTED_FILES}
@@ -84,9 +103,10 @@ def main() -> int:
     failures = []
     active = None
 
-    for line_number, line in enumerate(
-        log_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
-    ):
+    if not re.search(r"^time: target/linux/prepare(?:#|\\s)", log_text, re.M):
+        failures.append("target/linux/prepare completion marker is missing from the apply log")
+
+    for line_number, line in enumerate(log_text.splitlines(), 1):
         if line.startswith("Applying "):
             active = next((name for name in EXPECTED_FILES if name in line), None)
             if active:
@@ -130,11 +150,24 @@ def main() -> int:
             failures.append(f"{name}: new file was not created in the apply log ({new_file})")
 
     for name, expected_count in EXPECTED_HUNKS.items():
-        if name in seen and logged_hunks[name] != expected_count:
+        patch_path = patch_dir / name
+        if not patch_path.is_file():
+            failures.append(f"{name}: staged patch file is missing: {patch_path}")
+            continue
+        patch_text = patch_path.read_text(encoding="utf-8", errors="replace")
+        declared_count = len(re.findall(r"^@@ ", patch_text, re.M))
+        if declared_count != expected_count:
             failures.append(
-                f"{name}: expected {expected_count} successful hunks, "
-                f"observed {logged_hunks[name]} (verbose patch output required)"
+                f"{name}: expected {expected_count} unified-diff hunks in staged patch, "
+                f"found {declared_count}"
             )
+
+    reject_files = sorted(kernel_dir.rglob("*.rej"))
+    if reject_files:
+        failures.append(
+            "reject files remain in the prepared kernel tree: "
+            + ", ".join(str(path.relative_to(kernel_dir)) for path in reject_files)
+        )
 
     if failures:
         for failure in failures:
@@ -144,10 +177,12 @@ def main() -> int:
     for name in EXPECTED_FILES:
         print(
             f"[OK] {name}: {len(patched_files[name])} target file(s) observed; "
-            f"{logged_hunks[name]} non-quiet hunks logged; no fuzz/rejects"
+            f"{EXPECTED_HUNKS.get(name, 0)} declared unified-diff hunk(s) verified; "
+            f"{logged_hunks[name]} offset confirmations logged"
         )
     for name, new_file in EXPECTED_NEW_FILES.items():
         print(f"[OK] {name}: created {new_file}")
+    print("[OK] target/linux/prepare completed; no Hunk FAILED, fuzz application, or .rej files")
     return 0
 
 
