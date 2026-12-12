@@ -45,7 +45,6 @@ without clearing counters or changing hardware state.
  	struct rhashtable flow_table;
  
  	struct reset_control_bulk_data rsts[AIROHA_MAX_NUM_RSTS];
- 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
 @@ -632,5 +632,6 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
