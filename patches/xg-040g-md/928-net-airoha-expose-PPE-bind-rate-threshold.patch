@@ -15,7 +15,7 @@ to reprogram PPE_BIND_RATE on every PPE instance.
  
 +#include "airoha_regs.h"
  #include "airoha_eth.h"
-@@ -175,0 +176,66 @@
+@@ -176,5 +176,73 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
 +static int airoha_ppe_debugfs_bind_rate_show(struct seq_file *m, void *private)
 +{
 +	struct airoha_ppe *ppe = m->private;
@@ -81,9 +81,6 @@ to reprogram PPE_BIND_RATE on every PPE instance.
 +	.release = single_release,
 +	.write = airoha_ppe_debugfs_bind_rate_write,
 +};
-+
- int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
-@@ -176,5 +242,7 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
  int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
  {
  	ppe->debugfs_dir = debugfs_create_dir("ppe", NULL);
