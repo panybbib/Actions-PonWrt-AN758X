@@ -78,7 +78,7 @@ without clearing counters or changing hardware state.
 +	atomic64_set(&q->tx_dropped, 0);
  	q->free_thr = 1 + MAX_SKB_FRAGS;
  	INIT_LIST_HEAD(&q->tx_list);
-@@ -1165,4 +1165,4 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+@@ -1165,4 +1176,4 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
  {
 -	int size, index, num_desc = HW_DSCP_NUM;
 +	int size, index, num_desc = HW_DSCP_NUM, ret;
@@ -92,7 +92,7 @@ without clearing counters or changing hardware state.
 +	qdma->hfwd_desc_bytes = (u64)num_desc *
 +				 sizeof(struct airoha_qdma_fwd_desc);
  	/* QDMA0: 2KB. QDMA1: 1KB */
-@@ -1239,4 +1239,8 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+@@ -1239,4 +1256,8 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
 -	return read_poll_timeout(airoha_qdma_rr, status,
 -				 !(status & LMGR_INIT_START), USEC_PER_MSEC,
 -				 30 * USEC_PER_MSEC, true, qdma,
