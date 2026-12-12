@@ -1,5 +1,11 @@
 #!/bin/sh
 [ "$ACTION" = add ] || [ "$ACTION" = bind ] || exit 0
+if [ "$DEVICENAME" = "pon0" ]; then
+	# Match the AN7581 PON reference: disable GRO on the PON netdev to avoid
+	# oversized aggregated PPPoE IPv6 packets on the software flowtable path.
+	command -v ethtool >/dev/null 2>&1 && ethtool -K pon0 gro off 2>/dev/null || true
+	exit 0
+fi
 [ "$DEVICENAME" = "br-lan" ] || exit 0
 [ -w /sys/class/net/br-lan/bridge/group_fwd_mask ] || exit 0
 echo 0x4000 > /sys/class/net/br-lan/bridge/group_fwd_mask 2>/dev/null || true
