@@ -177,6 +177,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
   "999-02-net-airoha-disable-an7581-lan-fast-path.patch"
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
+  "999-mt7530-trap-frames-to-conduit.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -205,6 +206,7 @@ grep -Fq 'REG_PPE_MTU(i, index)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-
 grep -Fq 'REG_UPDMEM_DATA(i)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE UPDMEM update patch missing"
 grep -Fq 'AIROHA_FOE_STATE_BIND' "$AIROHA_PATCH_DIR/935-net-airoha-reset-cached-state-before-rebinding-flow.patch" || die "PPE flow rebind state repair missing"
 grep -Fq 'ID_EN7581' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 EN7581 conduit trap patch missing"
+grep -Fq 'ID_AN7583' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 AN7583 conduit trap patch missing"
 grep -Fq 'airoha_ppe_get_lan_smac_id' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "Dynamic IPv6 LAN SMAC lookup missing"
 grep -Fq 'airoha_ppe_init_upd_mem' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 UPDMEM refresh missing"
 grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch does not preserve bridge flow semantics"
