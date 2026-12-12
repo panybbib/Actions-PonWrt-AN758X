@@ -20,7 +20,7 @@ and TC behavior unless the bridge flowtable explicitly marks the rule.
  
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
-@@ -801,1 +801,3 @@
+@@ -801,3 +801,5 @@
 +	flow_rule->rule->is_bridge = true;
 +
  	if (nf_flow_rule_route_common(net, flow, dir, flow_rule) < 0)
