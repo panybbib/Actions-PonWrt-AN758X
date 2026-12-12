@@ -103,7 +103,7 @@ def main() -> int:
     failures = []
     active = None
 
-    if not re.search(r"^time: target/linux/prepare(?:#|\\s)", log_text, re.M):
+    if not re.search(r"^time: target/linux/prepare(?:#|\s)", log_text, re.M):
         failures.append("target/linux/prepare completion marker is missing from the apply log")
 
     for line_number, line in enumerate(log_text.splitlines(), 1):
