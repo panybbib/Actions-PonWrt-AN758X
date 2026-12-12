@@ -59,6 +59,7 @@ EXPECTED_HUNKS = {
     "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 14,
     "996-z-net-airoha-count-rx-drop-descriptors.patch": 1,
     "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
+    "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
 }
 
 EXPECTED_NEW_FILES = {
