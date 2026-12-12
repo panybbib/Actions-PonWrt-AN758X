@@ -100,6 +100,8 @@ jobs:
           python3 scripts/patch-pon-dts.py --source "$TMP/immortalwrt"
           python3 scripts/patch-pon-dts.py --source "$TMP/immortalwrt"
           DTS="$TMP/immortalwrt/target/linux/airoha/dts"
+          grep -Fq 'thermal-sensors = <&thermal>;' "$DTS/an7581.dtsi"
+          ! grep -Fq 'thermal-sensors = <&thermal 0>;' "$DTS/an7581.dtsi"
           grep -Fq 'linux,usable-memory-range' "$DTS/an758x-nokia_xg-040g-common.dtsi"
           grep -Fq 'pon_calibration: calibration@2' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
           grep -Fq 'pon_serial: pon-serial@1a' "$DTS/an758x-nokia_xg-040g-ubi-parts.dtsi"
