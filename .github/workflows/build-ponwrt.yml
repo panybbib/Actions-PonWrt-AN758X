@@ -587,13 +587,36 @@ jobs:
           cd "$BUILD_ROOT/openwrt"
           echo "===== Apply complete Linux 6.18 kernel patch series ====="
           PATCH_LOG="$RUNNER_TEMP/an7581-kernel-patch-apply.log"
+
+          # Make patch application observable: GNU patch is normally quiet for
+          # exact-context hunks, which hid missing PON sections in Run #284.
+          # Force zero fuzz only for the three dependent PON/PPE patches.
+          cat > "$RUNNER_TEMP/patch-verbose" <<'PATCH_WRAPPER'
+          #!/bin/sh
+          set -u
+          patch_input="$(mktemp)"
+          cat > "$patch_input"
+          status=0
+          if grep -Fq 'Subject: [PATCH] net: airoha: add AN7581 PON data and control paths' "$patch_input" ||
+             grep -Fq 'Subject: [PATCH] net: airoha: complete AN7581 PON GDM control and TX path' "$patch_input" ||
+             grep -Fq 'Subject: [PATCH] net: airoha: add PON metadata to PPE flows' "$patch_input"; then
+            patch --fuzz=0 --verbose "$@" < "$patch_input" || status=$?
+          else
+            patch --verbose "$@" < "$patch_input" || status=$?
+          fi
+          rm -f "$patch_input"
+          exit "$status"
+          PATCH_WRAPPER
+          chmod +x "$RUNNER_TEMP/patch-verbose"
+          export PATCH="$RUNNER_TEMP/patch-verbose"
+
           if ! make target/linux/prepare -j1 V=s 2>&1 | tee "$PATCH_LOG"; then
             echo "::error::Linux 6.18 kernel patch preparation failed"
             exit 1
           fi
-          echo "===== Require exact rebased AN7581 patch sequence (fuzz=0) ====="
+          echo "===== Require complete PON patch hunk coverage (fuzz=0) ====="
           python3 "$GITHUB_WORKSPACE/scripts/check-kernel-patch-application-log.py" "$PATCH_LOG"
-          echo "===== Verify postconditions in the prepared kernel source ====="
+          echo "===== Verify PON API and PPE postconditions in the prepared source ====="
           bash "$GITHUB_WORKSPACE/scripts/check-applied-airoha-patches.sh" "$BUILD_ROOT/openwrt"
 
       # Capture the fully patched source even when the strict preflight fails.
@@ -602,33 +625,54 @@ jobs:
         if: always() && env.BUILD_SCOPE != 'toolchain-only'
         run: |
           set -Eeuo pipefail
+          OUT="$RUNNER_TEMP/an7581-prepared-kernel"
+          mkdir -p "$OUT/patches" "$OUT/rejects"
           KERNEL_DIR=""
           if [ -d "$BUILD_ROOT/openwrt/build_dir" ]; then
-            KERNEL_DIR="$(find "$BUILD_ROOT/openwrt/build_dir" -type d -name 'linux-6.18.60' -print -quit || true)"
+            find "$BUILD_ROOT/openwrt/build_dir" -type d -name 'linux-6.18.60' -print > "$OUT/KERNEL_CANDIDATES.txt"
+            KERNEL_DIR="$(head -n 1 "$OUT/KERNEL_CANDIDATES.txt" || true)"
           fi
-          if [ -z "$KERNEL_DIR" ]; then
+          if [ -n "$KERNEL_DIR" ]; then
+            for file in \
+              drivers/net/ethernet/airoha/airoha_eth.c \
+              drivers/net/ethernet/airoha/airoha_eth.h \
+              drivers/net/ethernet/airoha/airoha_regs.h \
+              drivers/net/ethernet/airoha/airoha_ppe.c \
+              drivers/net/ethernet/airoha/airoha_ppe_debugfs.c \
+              include/linux/airoha-eth.h \
+              include/net/netfilter/nf_flow_table.h \
+              include/net/flow_offload.h \
+              net/netfilter/nft_flow_offload.c \
+              net/netfilter/nf_flow_table_offload.c; do
+              [ -f "$KERNEL_DIR/$file" ] || continue
+              mkdir -p "$OUT/$(dirname "$file")"
+              cp "$KERNEL_DIR/$file" "$OUT/$file"
+            done
+            while IFS= read -r -d '' file; do
+              rel="${file#"$KERNEL_DIR"/}"
+              mkdir -p "$OUT/rejects/$(dirname "$rel")"
+              cp "$file" "$OUT/rejects/$rel"
+            done < <(find "$KERNEL_DIR" -type f \\( -name '*.rej' -o -name '*.orig' \\) -print0)
+            printf 'Kernel source: %s\\n' "$KERNEL_DIR" > "$OUT/SOURCE.txt"
+          else
             echo "::warning::Prepared Linux 6.18.60 source tree is unavailable"
-            exit 0
+            printf 'Kernel source: unavailable\\n' > "$OUT/SOURCE.txt"
           fi
-          OUT="$RUNNER_TEMP/an7581-prepared-kernel"
-          mkdir -p "$OUT"
-          for file in \
-            drivers/net/ethernet/airoha/airoha_eth.c \
-            drivers/net/ethernet/airoha/airoha_eth.h \
-            drivers/net/ethernet/airoha/airoha_ppe.c \
-            drivers/net/ethernet/airoha/airoha_ppe_debugfs.c \
-            include/net/netfilter/nf_flow_table.h \
-            include/net/flow_offload.h \
-            net/netfilter/nft_flow_offload.c \
-            net/netfilter/nf_flow_table_offload.c; do
-            mkdir -p "$OUT/$(dirname "$file")"
-            cp "$KERNEL_DIR/$file" "$OUT/$file"
+
+          PATCH_DIR="$BUILD_ROOT/openwrt/target/linux/airoha/patches-6.18"
+          for name in \
+            922-net-airoha-add-AN7581-PON-data-and-control-paths.patch \
+            923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch \
+            925-net-airoha-add-PON-PPE-offload-metadata.patch; do
+            [ -s "$PATCH_DIR/$name" ] && cp "$PATCH_DIR/$name" "$OUT/patches/"
           done
+          if [ -d "$OUT/patches" ]; then
+            (cd "$OUT/patches" && sha256sum *.patch > SHA256SUMS)
+          fi
           if [ -f "$RUNNER_TEMP/an7581-kernel-patch-apply.log" ]; then
             cp "$RUNNER_TEMP/an7581-kernel-patch-apply.log" "$OUT/"
           fi
-          printf 'Kernel source: %s\n' "$KERNEL_DIR" > "$OUT/SOURCE.txt"
-          echo "Captured patched kernel source for exact-context review."
+          echo "Captured kernel sources, staged PON patches, rejects and patch hashes."
 
       - name: Upload prepared AN7581 kernel diagnostic sources
         if: always() && env.BUILD_SCOPE != 'toolchain-only'
