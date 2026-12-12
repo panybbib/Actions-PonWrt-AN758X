@@ -78,6 +78,12 @@ without clearing counters or changing hardware state.
 +	atomic64_set(&q->tx_dropped, 0);
  	q->free_thr = 1 + MAX_SKB_FRAGS;
  	INIT_LIST_HEAD(&q->tx_list);
+@@ -1165,4 +1165,4 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+ {
+-	int size, index, num_desc = HW_DSCP_NUM;
++	int size, index, num_desc = HW_DSCP_NUM, ret;
+ 	struct airoha_eth *eth = qdma->eth;
+ 
 @@ -1210,1 +1221,7 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
 +	qdma->hfwd_reserved_mem = index >= 0;
 +	qdma->hfwd_buf_bytes = (u64)num_desc * buf_size;
@@ -86,6 +92,19 @@ without clearing counters or changing hardware state.
 +	qdma->hfwd_desc_bytes = (u64)num_desc *
 +				 sizeof(struct airoha_qdma_fwd_desc);
  	/* QDMA0: 2KB. QDMA1: 1KB */
+@@ -1239,4 +1239,8 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+-	return read_poll_timeout(airoha_qdma_rr, status,
+-				 !(status & LMGR_INIT_START), USEC_PER_MSEC,
+-				 30 * USEC_PER_MSEC, true, qdma,
+-				 REG_LMGR_INIT_CFG);
++	ret = read_poll_timeout(airoha_qdma_rr, status,
++				!(status & LMGR_INIT_START), USEC_PER_MSEC,
++				30 * USEC_PER_MSEC, true, qdma,
++				REG_LMGR_INIT_CFG);
++	qdma->lmgr_init_cfg = airoha_qdma_rr(qdma, REG_LMGR_INIT_CFG);
++	qdma->lmgr_init_done = !ret &&
++				!(qdma->lmgr_init_cfg & LMGR_INIT_START);
++	return ret;
 --- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 @@ -174,2 +174,97 @@ DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_foe_bind);
