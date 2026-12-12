@@ -212,6 +212,7 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
       # source and must replace the stock telemetry patch / add its ordered
       # follow-up. A cmp-only policy would silently keep the stale upstream 996.
       install -m 0644 "$source_patch" "$target_patch"
+      cmp -s "$source_patch" "$target_patch" || die "Failed to stage exact repository QDMA telemetry patch: $name"
       echo "[OK] Installed repository-rebased QDMA telemetry patch: $name"
       ;;
     *)
@@ -223,6 +224,14 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
       ;;
   esac
 done
+# Validate the exact staged telemetry patches too; validating only the source
+# overlay would miss a failed or stale copy in the build tree.
+python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" \
+  "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" \
+  "$AIROHA_PATCH_DIR/996-z-net-airoha-count-rx-drop-descriptors.patch"
+# The kernel patch series uses lexical filename order: 996-net before 996-z,
+# so the RX-drop follow-up sees the PON-aware, telemetry-instrumented function.
+[[ "996-net-airoha-export-dual-qdma-runtime-telemetry.patch" < "996-z-net-airoha-count-rx-drop-descriptors.patch" ]] || die "QDMA telemetry patch order is invalid"
 # 941-02 decodes metadata fields defined by the earlier IPv6 PPPoE patch 931.
 grep -Fq 'AIROHA_FOE_MAC_SMAC_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 SMAC selector decoder missing"
 grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 PPPoE SID decoder missing"
