@@ -90,7 +90,7 @@ fallback for CPU-transmitted packets.
  	ret = flow_offload_add(flowtable, flow);
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
-@@ -687,5 +687,7 @@ nf_flow_rule_route_common(struct net *net, const struct flow_offload *flow,
+@@ -687,6 +687,8 @@ nf_flow_rule_route_common(struct net *net, const struct flow_offload *flow,
  	int i;
  
 +	flow_rule->rule->priority = flow->priority;
