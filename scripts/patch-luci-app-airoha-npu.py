@@ -5,6 +5,7 @@ The NPU core count and firmware version come from the bound driver's sysfs
 attributes. Watchdog IRQ registrations are not used as a proxy for core count.
 """
 from pathlib import Path
+import re
 import sys
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
@@ -79,6 +80,23 @@ po = po.replace(old_label_msgid, new_label_msgid, 1)
 po = po.replace(old_label_msgstr, new_label_msgstr, 1)
 po = po.replace(old_value_msgid, new_value_msgid, 1)
 po = po.replace(old_value_msgstr, new_value_msgstr, 1)
+
+# Upstream v1.3.1 release 2 uses "SoC Status" as the menu gettext key.
+# Keep the project wording consistent with the XG-040G-MD profile.
+if 'msgid "SoC Status"' in po:
+    po, menu_title_count = re.subn(
+        r'(?m)^msgid "SoC Status"\\nmsgstr ".*"js_path.write_text(js, encoding="utf-8")
+po_path.write_text(po, encoding="utf-8")
+print("Patched luci-app-airoha-npu: dynamic driver-reported NPU cores and firmware; unavailable core count displays N/A.")
+,
+        'msgid "SoC Status"\\nmsgstr "主控芯片状态"',
+        po,
+        count=1
+    )
+    if menu_title_count != 1:
+        raise SystemExit("ERROR: could not normalize SoC Status Chinese translation")
+else:
+    raise SystemExit("ERROR: upstream SoC Status translation key is missing")
 
 backend_path.write_text(backend, encoding="utf-8")
 js_path.write_text(js, encoding="utf-8")
