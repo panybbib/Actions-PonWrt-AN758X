@@ -19,7 +19,7 @@ fallback for CPU-transmitted packets.
 +	bool					priority_valid;
 --- a/include/net/flow_offload.h
 +++ b/include/net/flow_offload.h
-@@ -442,1 +442,3 @@ struct flow_rule {
+@@ -442,2 +442,4 @@ struct flow_rule {
  	bool			is_bridge;
 +	u32			priority;
 +	bool			priority_valid;
@@ -84,16 +84,18 @@ fallback for CPU-transmitted packets.
 +#endif /* _NET_SKB_QOS_PRIORITY_H */
 --- a/net/netfilter/nft_flow_offload.c
 +++ b/net/netfilter/nft_flow_offload.c
-@@ -136,1 +136,2 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
+@@ -136,2 +136,3 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
  	flow->priority = nft_flow_offload_priority(pkt);
 +	flow->priority_valid = !!flow->priority;
  	ret = flow_offload_add(flowtable, flow);
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
-@@ -687,1 +687,3 @@ nf_flow_rule_route_common(struct net *net, const struct flow_offload *flow,
+@@ -687,5 +687,7 @@ nf_flow_rule_route_common(struct net *net, const struct flow_offload *flow,
  	int i;
+ 
 +	flow_rule->rule->priority = flow->priority;
 +	flow_rule->rule->priority_valid = flow->priority_valid;
++
+ 	if (flow_offload_decap_tunnel(flow, dir, flow_rule) < 0 ||
  	    flow_offload_encap_tunnel(flow, dir, flow_rule) < 0)
  		return -1;
-
