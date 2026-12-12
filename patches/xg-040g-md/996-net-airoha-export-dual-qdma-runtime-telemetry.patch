@@ -21,7 +21,9 @@ without clearing counters or changing hardware state.
  	struct airoha_queue_entry *entry;
  	struct airoha_qdma_desc *desc;
 
-@@ -531,1 +538,10 @@
+@@ -606,6 +612,15 @@
+ };
+ 
  struct airoha_qdma {
 +
 +	/* Runtime evidence collected by airoha_qdma_init_hfwd_queues(). */
@@ -32,16 +34,18 @@ without clearing counters or changing hardware state.
 +	u32 lmgr_init_cfg;
 +	bool hfwd_reserved_mem;
 +	bool lmgr_init_done;
-@@ -602,5 +618,6 @@ struct airoha_eth {
+ 	struct airoha_eth *eth;
+ 	void __iomem *regs;
+ 
+@@ -758,6 +773,7 @@
+ 	struct airoha_npu __rcu *npu;
  
  	struct airoha_ppe *ppe;
 +	struct dentry *qdma_debugfs_dir;
  	struct rhashtable flow_table;
  
  	struct reset_control_bulk_data rsts[AIROHA_MAX_NUM_RSTS];
-
-
-
+ 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
 @@ -632,5 +632,6 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
