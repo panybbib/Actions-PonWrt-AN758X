@@ -165,6 +165,8 @@ echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 # port->lock for MIB stats. The old 310-11/310-12 contexts are already
 # consumed by 310-10, so those duplicate patches must not be staged.
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
+  "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
+  "935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
   "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "947-net-airoha-initialize-lan-sram-congestion.patch"
@@ -196,7 +198,11 @@ grep -Fq 'NFPROTO_BRIDGE' "$AIROHA_PATCH_DIR/951-01-netfilter-preserve-bridge-fa
 grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/951-02-net-airoha-preserve-bridge-ttl.patch" || die "PPE bridge TTL guard missing"
 grep -Fq 'dma_wmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA write barrier missing"
 grep -Fq 'dma_rmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA read barrier missing"
-echo "[OK] Added selected AN7581 phylink, QDMA SRAM, NPU metadata, bridge TTL and mailbox ordering fixes."
+grep -Fq 'REG_PPE_MTU(i, index)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE MTU update patch missing"
+grep -Fq 'REG_UPDMEM_DATA(i)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE UPDMEM update patch missing"
+grep -Fq 'AIROHA_FOE_STATE_BIND' "$AIROHA_PATCH_DIR/935-net-airoha-reset-cached-state-before-rebinding-flow.patch" || die "PPE flow rebind state repair missing"
+grep -Fq 'ID_EN7581' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 EN7581 conduit trap patch missing"
+echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.
 # Linux 6.18 already has the SkyHigh device driver; this patch only improves
@@ -334,7 +340,10 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
+for p in luci-app-ramfree luci-i18n-ramfree-zh-cn; do
+  grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
+done
+for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv luci-app-ramfree luci-i18n-ramfree-zh-cn \
   luci-app-pon-status \
   "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
   luci-i18n-airoha-npu-zh-cn \

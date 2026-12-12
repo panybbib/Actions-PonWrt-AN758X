@@ -1,0 +1,28 @@
+From: Tao Gong <gongtao0607@gmail.com>
+Subject: [PATCH] net: dsa: mt7530: trap frames to conduit in MFC on EN7581 and AN7583
+
+On EN7581, frames trapped by the switch (BPDUs and link-local frames such
+as LLDP) only reach the CPU when MT7530_CPU_EN and MT7530_CPU_PORT are
+also set in MT753X_MFC.
+
+Add EN7581 and AN7583 to mt753x_conduit_state_change() so the MFC CPU-port
+bits are programmed as well. This allows trapped LLDP frames from MT7530
+user ports to reach lldpd.
+
+Source: wuziwei/ponwrt-AN7581 commit
+f3c09fa03243b697a74cc2e2acf0b4dbd53ece65.
+
+Signed-off-by: Tao Gong <gongtao0607@gmail.com>
+---
+--- a/drivers/net/dsa/mt7530.c
++++ b/drivers/net/dsa/mt7530.c
+@@ -3274,6 +3274,7 @@
+ 	 * forwarded to the numerically smallest CPU port whose conduit
+ 	 * interface is up.
+ 	 */
+-	if (priv->id != ID_MT7530 && priv->id != ID_MT7621 &&
+-	    priv->id != ID_EN7528)
++	if (priv->id != ID_MT7530 && priv->id != ID_MT7621 &&
++	    priv->id != ID_EN7528 && priv->id != ID_EN7581 &&
++	    priv->id != ID_AN7583)
+ 		return;
