@@ -204,6 +204,24 @@ RAMFREE_PKG_DIR="package/feeds/luci/luci-app-ramfree"
 [ -f "$RAMFREE_PKG_DIR/po/zh_Hans/ramfree.po" ] || { echo "::error::Simplified Chinese ramfree catalog is missing"; exit 1; }
 echo "[OK] luci-app-ramfree and luci-i18n-ramfree-zh-cn selected."
 
+# Match the latest AN7581 PON reference (88f0925): raise RTP multicast
+# receive buffering to 4 MiB on every configured rtp2httpd instance.
+mkdir -p files/etc/uci-defaults
+cat > files/etc/uci-defaults/98-rtp2httpd-udp-buffer <<'EOF'
+#!/bin/sh
+[ -s /etc/config/rtp2httpd ] || exit 0
+. /lib/functions.sh
+set_rtp2httpd_udp_buffer() {
+    uci -q set "rtp2httpd.$1.udp_rcvbuf_size=4194304"
+}
+config_load rtp2httpd
+config_foreach set_rtp2httpd_udp_buffer rtp2httpd
+uci -q commit rtp2httpd
+exit 0
+EOF
+chmod +x files/etc/uci-defaults/98-rtp2httpd-udp-buffer
+
+
 # ================================================================
 # 固件版本后缀（LuCI 概览页显示 · 作者 · 构建时间）
 # ================================================================
