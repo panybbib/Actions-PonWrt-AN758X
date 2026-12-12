@@ -83,7 +83,11 @@ to reprogram PPE_BIND_RATE on every PPE instance.
 +};
 +
  int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
-@@ -179,1 +246,3 @@
+@@ -176,5 +243,7 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
+ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
+ {
  	ppe->debugfs_dir = debugfs_create_dir("ppe", NULL);
 +	debugfs_create_file("bind_rate", 0644, ppe->debugfs_dir, ppe,
 +			    &airoha_ppe_debugfs_bind_rate_fops);
+ 	debugfs_create_file("entries", 0444, ppe->debugfs_dir, ppe,
+ 			    &airoha_ppe_debugfs_foe_all_fops);
