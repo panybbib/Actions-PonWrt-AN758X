@@ -57,33 +57,25 @@ without clearing counters or changing hardware state.
 +		napi_gro_receive(&q->napi, q->skb);
  		q->skb = NULL;
  		continue;
-@@ -708,6 +708,7 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
- 		q->skb = NULL;
- 		continue;
- free_frag:
- 		if (dev && !IS_ERR(dev) && test_bit(AIROHA_DEV_F_PON, &dev->flags))
- 			atomic64_inc(&dev->pon_stats.rx_descriptors_dropped);
-+		atomic64_inc(&q->rx_drop_desc);
- 		if (q->skb) {
-@@ -781,1 +784,4 @@ static int airoha_qdma_init_rx_queue(struct airoha_queue *q,
+@@ -781,1 +783,4 @@ static int airoha_qdma_init_rx_queue(struct airoha_queue *q,
 +	atomic64_set(&q->rx_desc_done, 0);
 +	atomic64_set(&q->rx_drop_desc, 0);
 +	atomic64_set(&q->rx_data_packets, 0);
  	lro_q = airoha_qdma_is_lro_queue(q);
-@@ -939,1 +945,5 @@ static int airoha_qdma_tx_napi_poll(struct napi_struct *napi, int budget)
+@@ -939,1 +944,5 @@ static int airoha_qdma_tx_napi_poll(struct napi_struct *napi, int budget)
 +			if (desc_ctrl & QDMA_DESC_DROP_MASK)
 +				atomic64_inc(&q->tx_dropped);
 +			else
 +				atomic64_inc(&q->tx_packets);
  			netdev_tx_completed_queue(txq, 1, skb->len);
-@@ -1010,4 +1020,6 @@ static int airoha_qdma_init_tx_queue(struct airoha_queue *q,
+@@ -1010,4 +1019,6 @@ static int airoha_qdma_init_tx_queue(struct airoha_queue *q,
  	spin_lock_init(&q->lock);
  	q->qdma = qdma;
 +	atomic64_set(&q->tx_packets, 0);
 +	atomic64_set(&q->tx_dropped, 0);
  	q->free_thr = 1 + MAX_SKB_FRAGS;
  	INIT_LIST_HEAD(&q->tx_list);
-@@ -1210,1 +1222,7 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+@@ -1210,1 +1221,7 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
 +	qdma->hfwd_reserved_mem = index >= 0;
 +	qdma->hfwd_buf_bytes = (u64)num_desc * buf_size;
 +	qdma->hfwd_payload_bytes = buf_size;
