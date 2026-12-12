@@ -20,8 +20,7 @@ fallback for CPU-transmitted packets.
  	struct rcu_head				rcu_head;
 --- a/include/net/flow_offload.h
 +++ b/include/net/flow_offload.h
-@@ -443,3 +443,5 @@
- 	/* A bridge fastpath must preserve the IP TTL and IPv6 hop limit. */
+@@ -444,2 +444,4 @@
  	bool			is_bridge;
 +	u32			priority;
 +	bool			priority_valid;
@@ -86,14 +85,10 @@ fallback for CPU-transmitted packets.
 +#endif /* _NET_SKB_QOS_PRIORITY_H */
 --- a/net/netfilter/nft_flow_offload.c
 +++ b/net/netfilter/nft_flow_offload.c
-@@ -158,6 +158,7 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
- 	if (tcph)
- 		flow_offload_ct_tcp(ct);
- 
+@@ -161,2 +161,3 @@
  	flow->priority = nft_flow_offload_priority(pkt);
 +	flow->priority_valid = !!flow->priority;
  
- 	__set_bit(NF_FLOW_HW_BIDIRECTIONAL, &flow->flags);
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
 @@ -695,5 +695,8 @@ nf_flow_rule_route_common(struct net *net, const struct flow_offload *flow,
