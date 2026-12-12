@@ -16,6 +16,8 @@ git -C "$SRC" fetch --depth=1 origin "$RTP2HTTPD_COMMIT"
 git -C "$SRC" sparse-checkout init --cone
 git -C "$SRC" sparse-checkout set openwrt-support/rtp2httpd openwrt-support/luci-app-rtp2httpd
 git -C "$SRC" checkout --detach FETCH_HEAD
+actual_commit="$(git -C "$SRC" rev-parse HEAD)"
+[ "$actual_commit" = "$RTP2HTTPD_COMMIT" ] || die "rtp2httpd source revision mismatch: expected $RTP2HTTPD_COMMIT, got $actual_commit"
 
 for pkg in rtp2httpd luci-app-rtp2httpd; do
     src="$SRC/openwrt-support/$pkg"
