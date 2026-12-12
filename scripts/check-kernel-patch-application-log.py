@@ -56,7 +56,7 @@ EXPECTED_HUNKS = {
     "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
     "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
     "925-net-airoha-add-PON-PPE-offload-metadata.patch": 15,
-    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 12,
+    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 14,
     "996-z-net-airoha-count-rx-drop-descriptors.patch": 1,
 }
 
