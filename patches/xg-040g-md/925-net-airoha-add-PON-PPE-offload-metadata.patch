@@ -215,9 +215,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	val = FIELD_PREP(AIROHA_FOE_IB1_BIND_STATE, AIROHA_FOE_STATE_BIND) |
  	      FIELD_PREP(AIROHA_FOE_IB1_BIND_PACKET_TYPE, type) |
-@@ -375,8 +457,10 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
- 		} else {
- 			struct airoha_gdm_dev *dev = netdev_priv(netdev);
+@@ -375,6 +457,8 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
  			struct airoha_gdm_port *port;
 +			int err;
 -			u8 pse_port, channel, priority;
@@ -227,10 +225,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  				return -EINVAL;
 +			*egress_dev = dev;
  			port = dev->port;
-@@ -395,8 +479,16 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
- 			 * channel according to the DSA user port index, rely
- 			 * on port id otherwise.
- 			 */
+@@ -398,4 +482,10 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
 -			channel = dsa_port >= 0 ? dsa_port : port->id;
 -			channel = channel % AIROHA_NUM_QOS_CHANNELS;
 +			if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
