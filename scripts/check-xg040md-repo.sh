@@ -102,7 +102,7 @@ grep -Fq 'QDMA Hardware QoS' scripts/patch-airoha-npu-dashboard.py || { echo "::
 [ "$PON_STATUS_UI_COMMIT" = "3cb13560459f1d51136dac662baa1f399028b2b4" ]
 [ "$PONWRT_REFERENCE_COMMIT" = "f6977f2947eb355b106470354feae3d14868fbdd" ]
 [ "$AIROHA_NPU_UI_COMMIT" = "a4a1f20a01718f9cda99ffbba0095866ff2c7772" ]
-[ "$AIROHA_AN7581_REFERENCE_COMMIT" = "f3c09fa03243b697a74cc2e2acf0b4dbd53ece65" ]
+[ "$AIROHA_AN7581_REFERENCE_COMMIT" = "88f0925351d8920eff2533a96635893252b77ada" ]
 # Verify reviewed follow-up patches are members of the actual staging array,
 # not merely mentioned by a grep/postcondition elsewhere in diy-part1.sh.
 reference_sync_block="$(sed -n '/^readonly AIROHA_REFERENCE_SYNC_PATCHES=(/,/^)/p' diy-part1.sh)"
