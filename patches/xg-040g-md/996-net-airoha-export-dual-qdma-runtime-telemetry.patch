@@ -7,15 +7,18 @@ without clearing counters or changing hardware state.
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.h
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
-@@ -201,1 +201,8 @@
- struct airoha_queue {
-+
+@@ -183,5 +183,12 @@ struct airoha_queue {
+struct airoha_queue {
+	struct airoha_qdma *qdma;
+
+	/* protect concurrent queue accesses */
 +	/* Monotonic software-observed counters; debugfs reads are non-destructive. */
 +	atomic64_t rx_desc_done;
 +	atomic64_t rx_drop_desc;
 +	atomic64_t rx_data_packets;
 +	atomic64_t tx_packets;
 +	atomic64_t tx_dropped;
+	spinlock_t lock;
 
 @@ -531,1 +538,10 @@
  struct airoha_qdma {
@@ -53,9 +56,12 @@ without clearing counters or changing hardware state.
 +		napi_gro_receive(&q->napi, q->skb);
  		q->skb = NULL;
  		continue;
-@@ -712,1 +714,2 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+@@ -708,4 +708,5 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+ 		q->skb = NULL;
+ 		continue;
  free_frag:
 +		atomic64_inc(&q->rx_drop_desc);
+ 		if (q->skb) {
 @@ -781,1 +784,4 @@ static int airoha_qdma_init_rx_queue(struct airoha_queue *q,
 +	atomic64_set(&q->rx_desc_done, 0);
 +	atomic64_set(&q->rx_drop_desc, 0);
