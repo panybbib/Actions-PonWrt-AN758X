@@ -180,7 +180,8 @@ grep -Fq 'airoha_is_7581(eth)' "$target_patch" || die "PSE shared-buffer update 
 grep -Fq 'airoha_fe_clear(eth, REG_FE_PSE_FC_CFG' "$target_patch" || die "PSE TDMA shared-buffer clear operation missing"
 echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 
-# Sync narrowly scoped AN7581 fixes from wuziwei/ponwrt-ZN504-HG5585F.
+# Sync reviewed AN7581 fixes from the pinned wuziwei/ponwrt-AN7581 snapshot.
+# Local 999-series patches rebase current IPv6 SMAC/UPDMEM and LAN fast-path fixes.
 # The pinned official 310-10 patch already disconnects phylink and uses
 # port->lock for MIB stats. The old 310-11/310-12 contexts are already
 # consumed by 310-10, so those duplicate patches must not be staged.
@@ -198,6 +199,8 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
+  "999-02-net-airoha-disable-an7581-lan-fast-path.patch"
+  "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -235,6 +238,11 @@ grep -Fq 'REG_PPE_MTU(i, index)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-
 grep -Fq 'REG_UPDMEM_DATA(i)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE UPDMEM update patch missing"
 grep -Fq 'AIROHA_FOE_STATE_BIND' "$AIROHA_PATCH_DIR/935-net-airoha-reset-cached-state-before-rebinding-flow.patch" || die "PPE flow rebind state repair missing"
 grep -Fq 'ID_EN7581' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 EN7581 conduit trap patch missing"
+grep -Fq 'airoha_ppe_get_lan_smac_id' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "Dynamic IPv6 LAN SMAC lookup missing"
+grep -Fq 'airoha_ppe_init_upd_mem' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 UPDMEM refresh missing"
+grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch does not preserve bridge flow semantics"
+grep -Fq 'u8 priority' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch is not rebased on the PON PPE priority argument"
+grep -Fq '!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch" || die "AN7581 LAN fast-path exclusion missing"
 echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.
