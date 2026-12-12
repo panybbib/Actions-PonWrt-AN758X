@@ -30,6 +30,27 @@ for pkg in rtp2httpd luci-app-rtp2httpd; do
     grep -Fq 'RELEASE_VERSION:=3.17.2' "$dst/Makefile" || die "Unexpected $pkg release version"
 done
 
+# Apply the AN7581 reference default for high-bitrate multicast IPTV.
+# The package template keeps the instance disabled by default; this only
+# seeds its UDP receive buffer when the user enables/configures rtp2httpd.
+python3 - "$DEST/rtp2httpd/files/rtp2httpd.conf" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+desired = "\toption udp_rcvbuf_size '4194304'"
+if desired not in text:
+    anchor = "\toption respawn '1'\n"
+    if text.count(anchor) != 1:
+        raise SystemExit("rtp2httpd UCI template no longer has one respawn option anchor")
+    text = text.replace(anchor, anchor + desired + "\n", 1)
+    path.write_text(text, encoding="utf-8")
+if desired not in path.read_text(encoding="utf-8"):
+    raise SystemExit("failed to set the default 4 MiB rtp2httpd UDP receive buffer")
+PY
+grep -Fq "option udp_rcvbuf_size '4194304'" "$DEST/rtp2httpd/files/rtp2httpd.conf" || die "rtp2httpd UDP receive buffer default missing"
+
 grep -Fq 'PKG_HASH:=ce866091321a0d69dff7e8f7dda5d68be94e901659ed7d2ff4896029c8200ee6' "$DEST/rtp2httpd/Makefile" || die "rtp2httpd source hash mismatch"
 [ -s "$DEST/luci-app-rtp2httpd/po/zh_Hans/rtp2httpd.po" ] || die "Simplified Chinese rtp2httpd translation source is missing"
 grep -Fq 'LUCI_DEPENDS:=+rtp2httpd' "$DEST/luci-app-rtp2httpd/Makefile" || die "LuCI package dependency mismatch"
