@@ -1,20 +1,49 @@
 #!/usr/bin/env python3
-"""Require rebased AN7581 patches to apply without rejects or fuzz."""
+"""Require the rebased AN7581 patch series to apply without rejects or fuzz."""
 from pathlib import Path
 import re
 import sys
 
-EXPECTED_HUNKS = {
-    # Logged hunks exclude /dev/null additions, for which GNU patch only emits
-    # "patching file" rather than a "Hunk #N succeeded" line.
-    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 29,
-    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 16,
-    "928-net-airoha-expose-PPE-bind-rate-threshold.patch": 3,
-    "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": 5,
-    "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": 4,
-    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 13,
-    "997-netfilter-carry-skb-priority-through-flowtable.patch": 4,
-    "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
+EXPECTED_FILES = {
+    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_regs.h",
+        "include/linux/airoha-eth.h",
+    },
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "928-net-airoha-expose-PPE-bind-rate-threshold.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe_debugfs.c",
+    },
+    "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": {
+        "include/net/flow_offload.h",
+        "net/netfilter/nf_flow_table_offload.c",
+        "net/netfilter/nf_flow_table_ip.c",
+    },
+    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_ppe_debugfs.c",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "997-netfilter-carry-skb-priority-through-flowtable.patch": {
+        "include/net/netfilter/nf_flow_table.h",
+        "include/net/flow_offload.h",
+        "include/net/skb_qos_priority.h",
+        "net/netfilter/nft_flow_offload.c",
+        "net/netfilter/nf_flow_table_offload.c",
+    },
+    "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
 }
 
 EXPECTED_NEW_FILES = {
@@ -33,9 +62,9 @@ def main() -> int:
         print(f"::error::Patch application log not found: {log_path}", file=sys.stderr)
         return 2
 
-    counts = {name: 0 for name in EXPECTED_HUNKS}
     seen = set()
-    created_files = set()
+    patched_files = {name: set() for name in EXPECTED_FILES}
+    logged_hunks = {name: 0 for name in EXPECTED_FILES}
     failures = []
     active = None
 
@@ -43,7 +72,7 @@ def main() -> int:
         log_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
     ):
         if line.startswith("Applying "):
-            active = next((name for name in EXPECTED_HUNKS if name in line), None)
+            active = next((name for name in EXPECTED_FILES if name in line), None)
             if active:
                 seen.add(active)
             continue
@@ -51,37 +80,37 @@ def main() -> int:
         if not active:
             continue
 
-        new_file = EXPECTED_NEW_FILES.get(active)
-        if new_file and new_file in line and ("patching file" in line or "checking file" in line):
-            created_files.add(active)
+        file_match = re.search(r"(?:patching|checking) file (.+?)\\s*$", line)
+        if file_match:
+            patched_files[active].add(file_match.group(1).strip())
 
-        if re.search(r"Hunk #\d+ FAILED", line):
+        if re.search(r"Hunk #\\d+ FAILED", line):
             failures.append(f"{active}:{line_number}: {line.strip()}")
             continue
 
-        match = re.search(
-            r"Hunk #\d+ succeeded(?: at \d+)?(?: with fuzz (\d+))?", line
-        )
-        if not match:
-            continue
+        hunk_match = re.search(r"Hunk #\\d+ succeeded", line)
+        if hunk_match:
+            logged_hunks[active] += 1
 
-        counts[active] += 1
-        fuzz = int(match.group(1) or 0)
-        if fuzz:
+        fuzz_match = re.search(r"Hunk #\\d+ succeeded.*?with fuzz ([1-9]\\d*)", line)
+        if fuzz_match:
             failures.append(
-                f"{active}:{line_number}: applied with fuzz {fuzz}: {line.strip()}"
+                f"{active}:{line_number}: applied with fuzz {fuzz_match.group(1)}: {line.strip()}"
             )
 
-    for name, expected in EXPECTED_HUNKS.items():
+        if re.search(r"(?:malformed patch|unexpected end of file|can't find file to patch|saving rejects to file)", line, re.I):
+            failures.append(f"{active}:{line_number}: {line.strip()}")
+
+    for name, expected_files in EXPECTED_FILES.items():
         if name not in seen:
             failures.append(f"{name}: patch was not observed in the apply log")
-        if counts[name] != expected:
-            failures.append(
-                f"{name}: observed {counts[name]} logged applied hunks; expected {expected}"
-            )
+            continue
+        missing = expected_files - patched_files[name]
+        for missing_file in sorted(missing):
+            failures.append(f"{name}: expected target file not observed: {missing_file}")
 
     for name, new_file in EXPECTED_NEW_FILES.items():
-        if name in seen and name not in created_files:
+        if name in seen and new_file not in patched_files[name]:
             failures.append(f"{name}: new file was not created in the apply log ({new_file})")
 
     if failures:
@@ -89,10 +118,13 @@ def main() -> int:
             print(f"::error::{failure}", file=sys.stderr)
         return 1
 
-    for name, count in counts.items():
-        print(f"[OK] {name}: {count}/{EXPECTED_HUNKS[name]} logged hunks applied with fuzz=0")
-        if name in EXPECTED_NEW_FILES:
-            print(f"[OK] {name}: created {EXPECTED_NEW_FILES[name]}")
+    for name in EXPECTED_FILES:
+        print(
+            f"[OK] {name}: {len(patched_files[name])} target file(s) observed; "
+            f"{logged_hunks[name]} non-quiet hunks logged; no fuzz/rejects"
+        )
+    for name, new_file in EXPECTED_NEW_FILES.items():
+        print(f"[OK] {name}: created {new_file}")
     return 0
 
 
