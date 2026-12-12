@@ -185,6 +185,8 @@ echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 # port->lock for MIB stats. The old 310-11/310-12 contexts are already
 # consumed by 310-10, so those duplicate patches must not be staged.
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
+  "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
+  "935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
   "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "947-net-airoha-initialize-lan-sram-congestion.patch"
@@ -195,6 +197,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
+  "999-mt7530-trap-frames-to-conduit.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -228,7 +231,11 @@ grep -Fq 'priority_valid' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-th
 grep -Fq 'skb_get_effective_qos_priority(skb)' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU path does not use the shared skb priority interface"
 grep -Fq '#include <net/skb_qos_priority.h>' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU driver does not include the shared skb priority header"
 grep -Fq 'rule->priority_valid' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "PPE flow priority consumption missing"
-echo "[OK] Added selected AN7581 phylink, QDMA SRAM, NPU metadata, bridge TTL and mailbox ordering fixes."
+grep -Fq 'REG_PPE_MTU(i, index)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE MTU update patch missing"
+grep -Fq 'REG_UPDMEM_DATA(i)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE UPDMEM update patch missing"
+grep -Fq 'AIROHA_FOE_STATE_BIND' "$AIROHA_PATCH_DIR/935-net-airoha-reset-cached-state-before-rebinding-flow.patch" || die "PPE flow rebind state repair missing"
+grep -Fq 'ID_EN7581' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 EN7581 conduit trap patch missing"
+echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.
 # Linux 6.18 already has the SkyHigh device driver; this patch only improves
@@ -414,13 +421,16 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
+for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv luci-app-ramfree luci-i18n-ramfree-zh-cn \
   luci-app-pon-status \
   "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
   luci-i18n-airoha-npu-zh-cn \
   luci-app-pppoe-relay luci-i18n-pppoe-relay-zh-cn \
   luci-compat rp-pppoe-common rp-pppoe-relay ppp \
   openssh-sftp-server; do
+  grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
+done
+for p in luci-app-ramfree luci-i18n-ramfree-zh-cn; do
   grep -qx "Package: $p" tmp/.packageinfo || { grep -n -A8 -B2 "$p" tmp/.packageinfo || true; die "$p not indexed"; }
 done
 # The local LuCI package must be the sole indexed provider, and every declared

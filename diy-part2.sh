@@ -19,6 +19,17 @@ exit 0
 EOF
 chmod 0755 files/etc/uci-defaults/99-xg040md-system
 if [ -f .config ]; then sed -i '/^CONFIG_PACKAGE_zoneinfo-asia=/d; /^# CONFIG_PACKAGE_zoneinfo-asia is not set$/d' .config; echo 'CONFIG_PACKAGE_zoneinfo-asia=y' >> .config; fi
+if [ -f .config ]; then
+  for package in luci-app-ramfree luci-i18n-ramfree-zh-cn; do
+    sed -i "/^CONFIG_PACKAGE_${package}=/d; /^# CONFIG_PACKAGE_${package} is not set$/d" .config
+    printf 'CONFIG_PACKAGE_%s=y\n' "$package" >> .config
+  done
+fi
+RAMFREE_PKG_DIR="package/feeds/luci/luci-app-ramfree"
+[ -f "$RAMFREE_PKG_DIR/Makefile" ] || RAMFREE_PKG_DIR="feeds/luci/applications/luci-app-ramfree"
+[ -f "$RAMFREE_PKG_DIR/Makefile" ] || { echo "::error::luci-app-ramfree source is missing from the LuCI feed"; exit 1; }
+[ -f "$RAMFREE_PKG_DIR/po/zh_Hans/ramfree.po" ] || { echo "::error::Simplified Chinese ramfree catalog is missing"; exit 1; }
+echo "[OK] luci-app-ramfree and luci-i18n-ramfree-zh-cn selected."
 VER_CODE="$(sed -n 's/^CONFIG_VERSION_CODE="\(.*\)"$/\1/p' .config 2>/dev/null || true)"
 if [ -n "$VER_CODE" ]; then DESC_BODY='%D %V %C'; else DESC_BODY='%D %V'; fi
 if [ -z "$FW_DESC_SUFFIX" ]; then FW_DESC_SUFFIX="· $FW_AUTHOR · $FW_BUILD_TIME"; fi
