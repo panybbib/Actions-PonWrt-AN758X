@@ -5,8 +5,12 @@ import re
 import sys
 
 EXPECTED_HUNKS = {
-    "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
+    "997-netfilter-carry-skb-priority-through-flowtable.patch": 4,
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
+}
+
+EXPECTED_NEW_FILES = {
+    "997-netfilter-carry-skb-priority-through-flowtable.patch": "include/net/skb_qos_priority.h",
 }
 
 
@@ -22,6 +26,7 @@ def main() -> int:
 
     counts = {name: 0 for name in EXPECTED_HUNKS}
     seen = set()
+    created_files = set()
     failures = []
     active = None
 
@@ -36,6 +41,10 @@ def main() -> int:
 
         if not active:
             continue
+
+        new_file = EXPECTED_NEW_FILES.get(active)
+        if new_file and new_file in line and ("patching file" in line or "checking file" in line):
+            created_files.add(active)
 
         if re.search(r"Hunk #\d+ FAILED", line):
             failures.append(f"{active}:{line_number}: {line.strip()}")
@@ -59,8 +68,12 @@ def main() -> int:
             failures.append(f"{name}: patch was not observed in the apply log")
         if counts[name] != expected:
             failures.append(
-                f"{name}: observed {counts[name]} applied hunks; expected {expected}"
+                f"{name}: observed {counts[name]} logged applied hunks; expected {expected}"
             )
+
+    for name, new_file in EXPECTED_NEW_FILES.items():
+        if name in seen and name not in created_files:
+            failures.append(f"{name}: new file was not created in the apply log ({new_file})")
 
     if failures:
         for failure in failures:
@@ -68,7 +81,9 @@ def main() -> int:
         return 1
 
     for name, count in counts.items():
-        print(f"[OK] {name}: {count}/{EXPECTED_HUNKS[name]} hunks applied with fuzz=0")
+        print(f"[OK] {name}: {count}/{EXPECTED_HUNKS[name]} logged hunks applied with fuzz=0")
+        if name in EXPECTED_NEW_FILES:
+            print(f"[OK] {name}: created {EXPECTED_NEW_FILES[name]}")
     return 0
 
 
