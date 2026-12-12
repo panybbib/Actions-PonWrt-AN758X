@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-"""Require the 997/998 QoS patches to apply without rejects or fuzz."""
+"""Require rebased AN7581 patches to apply without rejects or fuzz."""
 from pathlib import Path
 import re
 import sys
 
 EXPECTED_HUNKS = {
+    # Logged hunks exclude /dev/null additions, for which GNU patch only emits
+    # "patching file" rather than a "Hunk #N succeeded" line.
+    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 29,
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 16,
+    "928-net-airoha-expose-PPE-bind-rate-threshold.patch": 3,
+    "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": 5,
+    "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": 4,
+    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 13,
     "997-netfilter-carry-skb-priority-through-flowtable.patch": 4,
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
 }
 
 EXPECTED_NEW_FILES = {
+    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": "include/linux/airoha-eth.h",
     "997-netfilter-carry-skb-priority-through-flowtable.patch": "include/net/skb_qos_priority.h",
 }
 
