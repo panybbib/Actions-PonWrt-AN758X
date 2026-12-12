@@ -14,28 +14,18 @@ fallback for CPU-transmitted packets.
 ---
 --- a/include/net/netfilter/nf_flow_table.h
 +++ b/include/net/netfilter/nf_flow_table.h
-@@ -185,9 +185,10 @@ struct flow_offload {
- struct flow_offload {
- 	struct flow_offload_tuple_rhash		tuplehash[FLOW_OFFLOAD_DIR_MAX];
- 	struct nf_conn				*ct;
- 	unsigned long				flags;
- 	u16					type;
- 	u32					timeout;
+@@ -193,2 +193,3 @@
  	u32					priority;
 +	bool					priority_valid;
  	struct rcu_head				rcu_head;
- };
 --- a/include/net/flow_offload.h
 +++ b/include/net/flow_offload.h
-@@ -439,6 +439,8 @@ struct flow_rule {
- struct flow_rule {
- 	struct flow_match	match;
+@@ -443,3 +443,5 @@
  	/* A bridge fastpath must preserve the IP TTL and IPv6 hop limit. */
  	bool			is_bridge;
 +	u32			priority;
 +	bool			priority_valid;
  	struct flow_action	action;
- };
 --- /dev/null
 +++ b/include/net/skb_qos_priority.h
 @@ -0,0 +1,55 @@
@@ -96,12 +86,13 @@ fallback for CPU-transmitted packets.
 +#endif /* _NET_SKB_QOS_PRIORITY_H */
 --- a/net/netfilter/nft_flow_offload.c
 +++ b/net/netfilter/nft_flow_offload.c
-@@ -151,5 +151,6 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
+@@ -158,6 +158,7 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
  	if (tcph)
  		flow_offload_ct_tcp(ct);
  
  	flow->priority = nft_flow_offload_priority(pkt);
 +	flow->priority_valid = !!flow->priority;
+ 
  	__set_bit(NF_FLOW_HW_BIDIRECTIONAL, &flow->flags);
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
