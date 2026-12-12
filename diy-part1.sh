@@ -194,6 +194,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "951-02-net-airoha-preserve-bridge-ttl.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
   "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
+  "996-z-net-airoha-count-rx-drop-descriptors.patch"
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
 )
@@ -205,11 +206,22 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
   source_patch="$AIROHA_LOCAL_PATCH_DIR/$name"
   target_patch="$AIROHA_PATCH_DIR/$name"
   [ -s "$source_patch" ] || die "Reviewed upstream Airoha patch missing: $source_patch"
-  if [ -e "$target_patch" ]; then
-    cmp -s "$source_patch" "$target_patch" || die "Conflicting upstream Airoha patch already exists: $target_patch"
-  else
-    cp "$source_patch" "$target_patch"
-  fi
+  case "$name" in
+    996-net-airoha-export-dual-qdma-runtime-telemetry.patch|996-z-net-airoha-count-rx-drop-descriptors.patch)
+      # These two patches are intentionally rebased against the PON-modified
+      # source and must replace the stock telemetry patch / add its ordered
+      # follow-up. A cmp-only policy would silently keep the stale upstream 996.
+      install -m 0644 "$source_patch" "$target_patch"
+      echo "[OK] Installed repository-rebased QDMA telemetry patch: $name"
+      ;;
+    *)
+      if [ -e "$target_patch" ]; then
+        cmp -s "$source_patch" "$target_patch" || die "Conflicting upstream Airoha patch already exists: $target_patch"
+      else
+        cp "$source_patch" "$target_patch"
+      fi
+      ;;
+  esac
 done
 # 941-02 decodes metadata fields defined by the earlier IPv6 PPPoE patch 931.
 grep -Fq 'AIROHA_FOE_MAC_SMAC_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 SMAC selector decoder missing"
@@ -222,7 +234,9 @@ grep -Fq 'dma_wmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell
 grep -Fq 'dma_rmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA read barrier missing"
 grep -Fq 'airoha_qdma_debugfs_status_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Dual-QDMA status debugfs implementation missing"
 grep -Fq 'airoha_qdma_debugfs_rings_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Per-ring QDMA telemetry implementation missing"
-grep -Fq 'atomic64_inc(&q->rx_drop_desc);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX descriptor drop accounting hook missing"
+grep -Fq 'atomic64_inc(&q->rx_desc_done);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX descriptor completion accounting hook missing"
+grep -Fq 'atomic64_inc(&q->rx_data_packets);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX data packet accounting hook missing"
+grep -Fq 'atomic64_inc(&q->rx_drop_desc);' "$AIROHA_PATCH_DIR/996-z-net-airoha-count-rx-drop-descriptors.patch" || die "RX descriptor drop accounting follow-up missing"
 readonly AIROHA_FLOW_PRIORITY_BASE_PATCH="$PWD/target/linux/generic/pending-6.18/708-netfilter-flowtable-carry-a-priority-into-the-offload.patch"
 [ -s "$AIROHA_FLOW_PRIORITY_BASE_PATCH" ] || die "Required generic flowtable priority foundation patch 708 is missing"
 grep -Fq 'flow->priority = nft_flow_offload_priority(pkt);' "$AIROHA_FLOW_PRIORITY_BASE_PATCH" || die "Generic flowtable stable-priority capture API changed"
