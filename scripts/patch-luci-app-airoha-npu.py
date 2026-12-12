@@ -85,11 +85,8 @@ po = po.replace(old_value_msgstr, new_value_msgstr, 1)
 # Keep the project wording consistent with the XG-040G-MD profile.
 if 'msgid "SoC Status"' in po:
     po, menu_title_count = re.subn(
-        r'(?m)^msgid "SoC Status"\\nmsgstr ".*"js_path.write_text(js, encoding="utf-8")
-po_path.write_text(po, encoding="utf-8")
-print("Patched luci-app-airoha-npu: dynamic driver-reported NPU cores and firmware; unavailable core count displays N/A.")
-,
-        'msgid "SoC Status"\\nmsgstr "主控芯片状态"',
+        r'(?m)^msgid "SoC Status"\nmsgstr ".*"$',
+        'msgid "SoC Status"\nmsgstr "主控芯片状态"',
         po,
         count=1
     )
