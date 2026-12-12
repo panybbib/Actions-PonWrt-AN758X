@@ -20,10 +20,7 @@ and TC behavior unless the bridge flowtable explicitly marks the rule.
  
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
-@@ -801,6 +801,8 @@
- 			enum flow_offload_tuple_dir dir,
- 			struct nf_flow_rule *flow_rule)
- {
+@@ -801,3 +801,5 @@
 +	flow_rule->rule->is_bridge = true;
 +
  	if (nf_flow_rule_route_common(net, flow, dir, flow_rule) < 0)
@@ -31,23 +28,11 @@ and TC behavior unless the bridge flowtable explicitly marks the rule.
  
 --- a/net/netfilter/nf_flow_table_ip.c
 +++ b/net/netfilter/nf_flow_table_ip.c
-@@ -421,7 +421,8 @@
- 				    FIELD_PREP(INET_DSCP_MASK,
- 					       tuplehash->tuple.dscp));
- 
+@@ -421,1 +421,2 @@
 -	ip_decrease_ttl(iph);
 +	if (flow_table->type->family != NFPROTO_BRIDGE)
 +		ip_decrease_ttl(iph);
- 	skb_clear_tstamp(skb);
- 
- 	if (flow_table->flags & NF_FLOWTABLE_COUNTER)
-@@ -716,7 +717,8 @@
- 				    FIELD_PREP(INET_DSCP_MASK,
- 					       tuplehash->tuple.dscp));
- 
+@@ -716,1 +717,2 @@
 -	ip6h->hop_limit--;
 +	if (flow_table->type->family != NFPROTO_BRIDGE)
 +		ip6h->hop_limit--;
- 	skb_clear_tstamp(skb);
- 
- 	if (flow_table->flags & NF_FLOWTABLE_COUNTER)

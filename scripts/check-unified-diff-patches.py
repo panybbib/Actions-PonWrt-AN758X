@@ -91,6 +91,21 @@ def validate(path: Path) -> int:
         # boundaries, mail footer, and the no-newline marker.
         if i < len(lines):
             nxt = lines[i]
+            if not nxt:
+                lookahead = i
+                while lookahead < len(lines) and not lines[lookahead]:
+                    lookahead += 1
+                if lookahead < len(lines) and (
+                    HUNK_RE.match(lines[lookahead]) or
+                    lines[lookahead].startswith("--- ") or
+                    lines[lookahead].startswith("diff --git ")
+                ):
+                    fail(
+                        path,
+                        i + 1,
+                        "unprefixed blank separator before the next hunk/file; "
+                        "GNU patch can silently skip the following diff section",
+                    )
             if (nxt.startswith(" ") or
                     (nxt.startswith("+") and not nxt.startswith("+++ ")) or
                     (nxt.startswith("-") and not nxt.startswith("--- "))):

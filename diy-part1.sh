@@ -84,6 +84,7 @@ readonly AIROHA_PON_PATCHES=(
   "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
   "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"
   "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch"
+  "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch"
   "925-net-airoha-add-PON-PPE-offload-metadata.patch"
   "926-net-airoha-npu-bound-mailbox-wait.patch"
   "927-net-airoha-select-NBQ-for-PPE-egress-on-external-SerDes.patch"
@@ -185,6 +186,8 @@ echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 # port->lock for MIB stats. The old 310-11/310-12 contexts are already
 # consumed by 310-10, so those duplicate patches must not be staged.
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
+  "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
+  "935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
   "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "947-net-airoha-initialize-lan-sram-congestion.patch"
@@ -193,8 +196,10 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "951-02-net-airoha-preserve-bridge-ttl.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
   "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
+  "996-z-net-airoha-count-rx-drop-descriptors.patch"
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
+  "999-mt7530-trap-frames-to-conduit.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -204,12 +209,32 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
   source_patch="$AIROHA_LOCAL_PATCH_DIR/$name"
   target_patch="$AIROHA_PATCH_DIR/$name"
   [ -s "$source_patch" ] || die "Reviewed upstream Airoha patch missing: $source_patch"
-  if [ -e "$target_patch" ]; then
-    cmp -s "$source_patch" "$target_patch" || die "Conflicting upstream Airoha patch already exists: $target_patch"
-  else
-    cp "$source_patch" "$target_patch"
-  fi
+  case "$name" in
+    996-net-airoha-export-dual-qdma-runtime-telemetry.patch|996-z-net-airoha-count-rx-drop-descriptors.patch)
+      # These two patches are intentionally rebased against the PON-modified
+      # source and must replace the stock telemetry patch / add its ordered
+      # follow-up. A cmp-only policy would silently keep the stale upstream 996.
+      install -m 0644 "$source_patch" "$target_patch"
+      cmp -s "$source_patch" "$target_patch" || die "Failed to stage exact repository QDMA telemetry patch: $name"
+      echo "[OK] Installed repository-rebased QDMA telemetry patch: $name"
+      ;;
+    *)
+      if [ -e "$target_patch" ]; then
+        cmp -s "$source_patch" "$target_patch" || die "Conflicting upstream Airoha patch already exists: $target_patch"
+      else
+        cp "$source_patch" "$target_patch"
+      fi
+      ;;
+  esac
 done
+# Validate the exact staged telemetry patches too; validating only the source
+# overlay would miss a failed or stale copy in the build tree.
+python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" \
+  "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" \
+  "$AIROHA_PATCH_DIR/996-z-net-airoha-count-rx-drop-descriptors.patch"
+# The kernel patch series uses lexical filename order: 996-net before 996-z,
+# so the RX-drop follow-up sees the PON-aware, telemetry-instrumented function.
+[[ "996-net-airoha-export-dual-qdma-runtime-telemetry.patch" < "996-z-net-airoha-count-rx-drop-descriptors.patch" ]] || die "QDMA telemetry patch order is invalid"
 # 941-02 decodes metadata fields defined by the earlier IPv6 PPPoE patch 931.
 grep -Fq 'AIROHA_FOE_MAC_SMAC_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 SMAC selector decoder missing"
 grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 PPPoE SID decoder missing"
@@ -221,14 +246,27 @@ grep -Fq 'dma_wmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell
 grep -Fq 'dma_rmb();' "$AIROHA_PATCH_DIR/995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" || die "NPU mailbox DMA read barrier missing"
 grep -Fq 'airoha_qdma_debugfs_status_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Dual-QDMA status debugfs implementation missing"
 grep -Fq 'airoha_qdma_debugfs_rings_show' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "Per-ring QDMA telemetry implementation missing"
-grep -Fq 'atomic64_inc(&q->rx_drop_desc);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX descriptor drop accounting hook missing"
-grep -Fq 'skb_get_effective_qos_priority(pkt->skb)' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flowtable shared skb priority call missing"
+grep -Eq '^\+[[:space:]]*u64 hfwd_buf_bytes;' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "QDMA forwarding buffer byte field missing from telemetry patch"
+grep -Eq '^\+[[:space:]]*u64 hfwd_desc_bytes;' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "QDMA forwarding descriptor byte field missing from telemetry patch"
+grep -Eq '^\+[[:space:]]*struct dentry \*qdma_debugfs_dir;' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "QDMA debugfs directory field missing from telemetry patch"
+grep -Fq 'atomic64_inc(&q->rx_desc_done);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX descriptor completion accounting hook missing"
+grep -Fq 'atomic64_inc(&q->rx_data_packets);' "$AIROHA_PATCH_DIR/996-net-airoha-export-dual-qdma-runtime-telemetry.patch" || die "RX data packet accounting hook missing"
+grep -Fq 'atomic64_inc(&q->rx_drop_desc);' "$AIROHA_PATCH_DIR/996-z-net-airoha-count-rx-drop-descriptors.patch" || die "RX descriptor drop accounting follow-up missing"
+readonly AIROHA_FLOW_PRIORITY_BASE_PATCH="$PWD/target/linux/generic/pending-6.18/708-netfilter-flowtable-carry-a-priority-into-the-offload.patch"
+[ -s "$AIROHA_FLOW_PRIORITY_BASE_PATCH" ] || die "Required generic flowtable priority foundation patch 708 is missing"
+grep -Fq 'flow->priority = nft_flow_offload_priority(pkt);' "$AIROHA_FLOW_PRIORITY_BASE_PATCH" || die "Generic flowtable stable-priority capture API changed"
+grep -Fq 'entry->id = FLOW_ACTION_PRIORITY;' "$AIROHA_FLOW_PRIORITY_BASE_PATCH" || die "Generic flowtable priority action support missing"
+grep -Fq 'flow->priority_valid = !!flow->priority;' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flowtable retained-priority validity marker missing"
+grep -Fq 'flow_rule->rule->priority = flow->priority;' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flow priority propagation into hardware rules missing"
 grep -Fq 'include/net/skb_qos_priority.h' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Shared skb priority inline header missing"
-grep -Fq 'priority_valid' "$AIROHA_PATCH_DIR/997-netfilter-carry-skb-priority-through-flowtable.patch" || die "Flowtable priority validity marker missing"
 grep -Fq 'skb_get_effective_qos_priority(skb)' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU path does not use the shared skb priority interface"
 grep -Fq '#include <net/skb_qos_priority.h>' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "CPU driver does not include the shared skb priority header"
 grep -Fq 'rule->priority_valid' "$AIROHA_PATCH_DIR/998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch" || die "PPE flow priority consumption missing"
-echo "[OK] Added selected AN7581 phylink, QDMA SRAM, NPU metadata, bridge TTL and mailbox ordering fixes."
+grep -Fq 'REG_PPE_MTU(i, index)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE MTU update patch missing"
+grep -Fq 'REG_UPDMEM_DATA(i)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE UPDMEM update patch missing"
+grep -Fq 'AIROHA_FOE_STATE_BIND' "$AIROHA_PATCH_DIR/935-net-airoha-reset-cached-state-before-rebinding-flow.patch" || die "PPE flow rebind state repair missing"
+grep -Fq 'ID_EN7581' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 EN7581 conduit trap patch missing"
+echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.
 # Linux 6.18 already has the SkyHigh device driver; this patch only improves
@@ -414,7 +452,7 @@ rm -f tmp/info/.scan-packageinfo.stamp tmp/info/.scan-targetinfo.stamp
 rm -f tmp/.config-package.in tmp/.config-target.in
 make -s prepare-tmpinfo OPENWRT_BUILD=
 [ -s tmp/.packageinfo ] || die "tmp/.packageinfo missing"
-for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv \
+for p in kmod-airoha-xpon kmod-airoha-pon-frontend kmod-airoha-en7572 airoha-pond airoha-ponctl airoha-pon-debug luci-app-pon luci-app-iptv luci-app-ramfree luci-i18n-ramfree-zh-cn \
   luci-app-pon-status \
   "$PKG_NAME" luci-app-hqos rtp2httpd luci-app-rtp2httpd luci-i18n-rtp2httpd-zh-cn \
   luci-i18n-airoha-npu-zh-cn \

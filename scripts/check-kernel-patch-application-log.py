@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Verify complete AN7581 patch application without rejects or fuzz.
+
+GNU patch --verbose reports successful hunks only when they need an offset;
+exact-context hunks are intentionally silent. Therefore hunk coverage is
+validated against the staged unified-diff files, while the successful
+prepare target, logged target files, and absence of rejects/fuzz prove apply.
+"""
+from pathlib import Path
+import re
+import sys
+
+EXPECTED_FILES = {
+    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_regs.h",
+        "include/linux/airoha-eth.h",
+    },
+    "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "928-net-airoha-expose-PPE-bind-rate-threshold.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe_debugfs.c",
+    },
+    "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": {
+        "include/net/flow_offload.h",
+        "net/netfilter/nf_flow_table_offload.c",
+        "net/netfilter/nf_flow_table_ip.c",
+    },
+    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_ppe_debugfs.c",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "996-z-net-airoha-count-rx-drop-descriptors.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
+    "997-netfilter-carry-skb-priority-through-flowtable.patch": {
+        "include/net/netfilter/nf_flow_table.h",
+        "include/net/flow_offload.h",
+        "include/net/skb_qos_priority.h",
+        "net/netfilter/nft_flow_offload.c",
+        "net/netfilter/nf_flow_table_offload.c",
+    },
+    "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+}
+
+EXPECTED_HUNKS = {
+    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
+    "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 15,
+    "928-net-airoha-expose-PPE-bind-rate-threshold.patch": 2,
+    "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": 5,
+    "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": 4,
+    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 14,
+    "996-z-net-airoha-count-rx-drop-descriptors.patch": 1,
+    "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
+    "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
+}
+
+EXPECTED_NEW_FILES = {
+    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": "include/linux/airoha-eth.h",
+    "997-netfilter-carry-skb-priority-through-flowtable.patch": "include/net/skb_qos_priority.h",
+}
+
+
+def main() -> int:
+    if len(sys.argv) != 4:
+        print(
+            f"usage: {sys.argv[0]} PATCH_APPLICATION_LOG PATCH_DIR KERNEL_DIR",
+            file=sys.stderr,
+        )
+        return 2
+
+    log_path = Path(sys.argv[1])
+    patch_dir = Path(sys.argv[2])
+    kernel_dir = Path(sys.argv[3])
+    if not log_path.is_file():
+        print(f"::error::Patch application log not found: {log_path}", file=sys.stderr)
+        return 2
+    if not patch_dir.is_dir():
+        print(f"::error::Staged patch directory not found: {patch_dir}", file=sys.stderr)
+        return 2
+    if not kernel_dir.is_dir():
+        print(f"::error::Prepared kernel source directory not found: {kernel_dir}", file=sys.stderr)
+        return 2
+
+    log_text = log_path.read_text(encoding="utf-8", errors="replace")
+
+    seen = set()
+    patched_files = {name: set() for name in EXPECTED_FILES}
+    logged_hunks = {name: 0 for name in EXPECTED_FILES}
+    failures = []
+    active = None
+
+    if not re.search(r"^time: target/linux/prepare(?:#|\s)", log_text, re.M):
+        failures.append("target/linux/prepare completion marker is missing from the apply log")
+
+    for line_number, line in enumerate(log_text.splitlines(), 1):
+        if line.startswith("Applying "):
+            active = next((name for name in EXPECTED_FILES if name in line), None)
+            if active:
+                seen.add(active)
+            continue
+
+        if not active:
+            continue
+
+        file_match = re.search(r"(?:patching|checking) file (.+?)\s*$", line)
+        if file_match:
+            patched_files[active].add(file_match.group(1).strip())
+
+        if re.search(r"Hunk #\d+ FAILED", line):
+            failures.append(f"{active}:{line_number}: {line.strip()}")
+            continue
+
+        hunk_match = re.search(r"Hunk #\d+ succeeded", line)
+        if hunk_match:
+            logged_hunks[active] += 1
+
+        fuzz_match = re.search(r"Hunk #\d+ succeeded.*?with fuzz ([1-9]\d*)", line)
+        if fuzz_match:
+            failures.append(
+                f"{active}:{line_number}: applied with fuzz {fuzz_match.group(1)}: {line.strip()}"
+            )
+
+        if re.search(
+            r"(?:malformed patch|unexpected end of file|can't find file to patch|"
+            r"saving rejects to file|next patch looks like a unified diff|"
+            r"ignoring the trailing garbage)",
+            line,
+            re.I,
+        ):
+            failures.append(f"{active}:{line_number}: {line.strip()}")
+
+    for name, expected_files in EXPECTED_FILES.items():
+        if name not in seen:
+            failures.append(f"{name}: patch was not observed in the apply log")
+            continue
+        missing = expected_files - patched_files[name]
+        for missing_file in sorted(missing):
+            failures.append(f"{name}: expected target file not observed: {missing_file}")
+
+    for name, new_file in EXPECTED_NEW_FILES.items():
+        if name in seen and new_file not in patched_files[name]:
+            failures.append(f"{name}: new file was not created in the apply log ({new_file})")
+
+    for name, expected_count in EXPECTED_HUNKS.items():
+        patch_path = patch_dir / name
+        if not patch_path.is_file():
+            failures.append(f"{name}: staged patch file is missing: {patch_path}")
+            continue
+        patch_text = patch_path.read_text(encoding="utf-8", errors="replace")
+        declared_count = len(re.findall(r"^@@ ", patch_text, re.M))
+        if declared_count != expected_count:
+            failures.append(
+                f"{name}: expected {expected_count} unified-diff hunks in staged patch, "
+                f"found {declared_count}"
+            )
+
+    reject_files = sorted(kernel_dir.rglob("*.rej"))
+    if reject_files:
+        failures.append(
+            "reject files remain in the prepared kernel tree: "
+            + ", ".join(str(path.relative_to(kernel_dir)) for path in reject_files)
+        )
+
+    if failures:
+        for failure in failures:
+            print(f"::error::{failure}", file=sys.stderr)
+        return 1
+
+    for name in EXPECTED_FILES:
+        print(
+            f"[OK] {name}: {len(patched_files[name])} target file(s) observed; "
+            f"{EXPECTED_HUNKS.get(name, 0)} declared unified-diff hunk(s) verified; "
+            f"{logged_hunks[name]} offset confirmations logged"
+        )
+    for name, new_file in EXPECTED_NEW_FILES.items():
+        print(f"[OK] {name}: created {new_file}")
+    print("[OK] target/linux/prepare completed; no Hunk FAILED, fuzz application, or .rej files")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

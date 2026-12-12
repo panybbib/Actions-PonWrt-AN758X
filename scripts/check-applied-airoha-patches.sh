@@ -15,6 +15,7 @@ NPU="$DRIVER_DIR/airoha_npu.c"
 PPE="$DRIVER_DIR/airoha_ppe.c"
 DEBUGFS="$DRIVER_DIR/airoha_ppe_debugfs.c"
 REGS="$DRIVER_DIR/airoha_regs.h"
+ETH_HEADER="$DRIVER_DIR/airoha_eth.h"
 OFFLOAD="$KERNEL_DIR/include/linux/soc/airoha/airoha_offload.h"
 PON_API="$KERNEL_DIR/include/linux/airoha-eth.h"
 FLOW_RULE="$KERNEL_DIR/include/net/flow_offload.h"
@@ -23,7 +24,7 @@ NFT_FLOW="$KERNEL_DIR/net/netfilter/nft_flow_offload.c"
 QOS_HEADER="$KERNEL_DIR/include/net/skb_qos_priority.h"
 FLOW_OFFLOAD="$KERNEL_DIR/net/netfilter/nf_flow_table_offload.c"
 FLOW_IP="$KERNEL_DIR/net/netfilter/nf_flow_table_ip.c"
-for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP"; do
+for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$ETH_HEADER" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP"; do
   [ -s "$file" ] || die "Expected patched kernel source file is missing: $file"
 done
 require_marker "$ETH_FILE" 'phylink_disconnect_phy(dev->phylink);' 'official 310-10 phylink teardown'
@@ -35,6 +36,19 @@ require_marker "$REGS" 'REG_TXQ_DYN_TOTAL_THR' 'QDMA dynamic threshold register 
 require_marker "$REGS" 'REG_FE_PSE_FC_CFG' 'PSE flow-control register definition'
 require_marker "$REGS" 'PSE_FC_TDMA_SHARE_DIS_MASK' 'PSE TDMA share-disable bit definition'
 require_marker "$PON_API" 'struct airoha_pon_link_ops' 'PON link-operations interface'
+require_marker "$ETH_FILE" 'static netdev_tx_t airoha_dev_xmit_common(' 'PON shared-QDMA transmit implementation'
+require_marker "$ETH_FILE" 'int airoha_eth_pon_xmit_control(' 'PON control-netdev TX API'
+require_marker "$ETH_FILE" 'int airoha_eth_pon_replace_flows(' 'PON VLAN/GEM flow replacement API'
+require_marker "$ETH_FILE" 'int airoha_eth_pon_configure(' 'PON bearer configuration API'
+require_marker "$ETH_FILE" 'int airoha_eth_pon_configure_epon(' 'EPON LLID configuration API'
+require_marker "$ETH_FILE" 'int airoha_eth_pon_get_datapath_stats(' 'PON datapath statistics API'
+require_marker "$ETH_FILE" 'int airoha_eth_pon_register_controller(' 'PON line-controller registration API'
+require_marker "$ETH_FILE" 'void airoha_eth_pon_unregister_controller(' 'PON line-controller teardown API'
+require_marker "$ETH_FILE" 'dev->pon_link_ops->stop(dev->pon_link_priv);' 'PON controller stop before GDM teardown'
+require_marker "$ETH_FILE" 'if (of_property_read_bool(np, "airoha,pon-data-path"))' 'GDM2 PON device-tree selection'
+require_marker "$ETH_FILE" 'set_bit(AIROHA_DEV_F_PON, &dev->flags);' 'PON GDM device flag initialization'
+require_marker "$ETH_FILE" 'airoha_eth_pon_commit_config(' 'serialized PON bearer replacement and FOE invalidation'
+require_marker "$ETH_FILE" 'airoha_ppe_remove_egress_flows(dev);' 'PON egress FOE invalidation'
 require_marker "$NPU" 'dmam_alloc_coherent' 'coherent NPU mailbox buffer from upstream 924'
 require_marker "$NPU" 'AIROHA_NPU_MBOX_TIMEOUT_US' 'bounded NPU mailbox wait from 926'
 require_marker "$NPU" 'fw_version_show' 'NPU firmware sysfs attribute'
@@ -52,9 +66,42 @@ require_marker "$FLOW_RULE" 'is_bridge;' 'bridge provenance in flow_rule'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->is_bridge = true;' 'bridge flow-rule provenance assignment'
 require_marker "$FLOW_IP" 'if (flow_table->type->family != NFPROTO_BRIDGE)' 'bridge software hop-limit guard'
 require_marker "$DEBUGFS" 'airoha_ppe_debugfs_bind_rate_show' 'PPE bind-rate debugfs control'
+require_marker "$ETH_HEADER" 'atomic64_t rx_desc_done;' 'QDMA per-ring RX descriptor completion counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t rx_drop_desc;' 'QDMA per-ring RX descriptor drop counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t rx_data_packets;' 'QDMA per-ring RX data packet counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t tx_packets;' 'QDMA per-ring TX completion counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t tx_dropped;' 'QDMA per-ring TX drop counter storage'
+require_marker "$ETH_HEADER" 'u64 hfwd_buf_bytes;' 'QDMA forwarding buffer byte telemetry field'
+require_marker "$ETH_HEADER" 'u64 hfwd_desc_bytes;' 'QDMA forwarding descriptor byte telemetry field'
+require_marker "$ETH_HEADER" 'u32 hfwd_payload_bytes;' 'QDMA forwarding payload telemetry field'
+require_marker "$ETH_HEADER" 'u32 hfwd_desc_count;' 'QDMA forwarding descriptor count telemetry field'
+require_marker "$ETH_HEADER" 'u32 lmgr_init_cfg;' 'QDMA LMGR configuration telemetry field'
+require_marker "$ETH_HEADER" 'bool hfwd_reserved_mem;' 'QDMA reserved-memory telemetry field'
+require_marker "$ETH_HEADER" 'bool lmgr_init_done;' 'QDMA LMGR completion telemetry field'
+require_marker "$ETH_HEADER" 'struct dentry *qdma_debugfs_dir;' 'QDMA debugfs directory handle'
 require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_desc_done);' 'per-ring RX descriptor completion counter'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_data_packets);' 'per-ring RX data packet counter'
 require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_drop_desc);' 'per-ring RX descriptor drop counter'
-require_marker "$ETH_FILE" 'qdma->lmgr_init_done = !(qdma->lmgr_init_cfg & LMGR_INIT_START);' 'QDMA LMGR initialization completion state'
+require_marker "$ETH_FILE" 'atomic64_set(&q->rx_desc_done, 0);' 'RX descriptor completion counter initialization'
+require_marker "$ETH_FILE" 'atomic64_set(&q->rx_drop_desc, 0);' 'RX descriptor drop counter initialization'
+require_marker "$ETH_FILE" 'atomic64_set(&q->rx_data_packets, 0);' 'RX data packet counter initialization'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->tx_packets);' 'TX completion counter update'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->tx_dropped);' 'TX drop counter update'
+require_marker "$ETH_FILE" 'atomic64_set(&q->tx_packets, 0);' 'TX completion counter initialization'
+require_marker "$ETH_FILE" 'atomic64_set(&q->tx_dropped, 0);' 'TX drop counter initialization'
+require_marker "$ETH_FILE" 'qdma->hfwd_reserved_mem = index >= 0;' 'QDMA reserved memory state capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_buf_bytes = (u64)num_desc * buf_size;' 'QDMA forwarding buffer size capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_desc_count = num_desc;' 'QDMA forwarding descriptor count capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_desc_bytes = (u64)num_desc *' 'QDMA forwarding descriptor table size capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_payload_bytes = buf_size;' 'QDMA forwarding payload size capture'
+require_marker "$ETH_FILE" 'qdma->lmgr_init_cfg = airoha_qdma_rr(qdma, REG_LMGR_INIT_CFG);' 'QDMA LMGR register snapshot after initialization'
+require_marker "$ETH_FILE" 'qdma->lmgr_init_done = !ret &&' 'QDMA LMGR initialization completion state'
+require_marker "$DEBUGFS" 'forward_buffer_usable_bytes=' 'QDMA usable forwarding memory debugfs metric'
+require_marker "$DEBUGFS" 'forward_descriptor_count=' 'QDMA forwarding descriptor debugfs metric'
+require_marker "$DEBUGFS" 'lmgr_cfg_live=' 'QDMA live LMGR debugfs metric'
+require_marker "$DEBUGFS" 'dynamic_total_threshold=' 'QDMA dynamic threshold debugfs metric'
+require_marker "$DEBUGFS" 'tx %d %d %d %u %u %lld %lld -' 'per-ring TX telemetry output format'
+require_marker "$DEBUGFS" 'rx %d %d %d %u %u %lld %lld %lld' 'per-ring RX telemetry output format'
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_status_show' 'read-only dual-QDMA status export'
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_rings_show' 'read-only per-ring counters export'
 require_marker "$DEBUGFS" 'debugfs_create_dir("qdma", NULL)' 'dual-QDMA debugfs root'
@@ -63,12 +110,11 @@ require_marker "$ETH_FILE" '#include <net/skb_qos_priority.h>' 'CPU driver inclu
 require_marker "$PPE" 'if (!rule->priority_valid)' 'PPE rejects DS-field-only flows without stable explicit priority'
 require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_QID, priority)' 'PPE maps shared priority to FOE QID'
 require_marker "$PPE" 'priority = priority % AIROHA_NUM_QOS_QUEUES;' 'PPE bounds the QID to eight hardware queues'
-require_marker "$NFT_FLOW" 'skb_get_effective_qos_priority(pkt->skb)' 'netfilter flowtable uses the shared inline priority policy'
-require_marker "$NFT_FLOW" '#include <net/skb_qos_priority.h>' 'netfilter flowtable includes the shared priority header'
+require_marker "$NFT_FLOW" 'flow->priority = nft_flow_offload_priority(pkt);' 'netfilter reuses the generic stable flowtable priority policy'
 require_marker "$QOS_HEADER" 'static inline u32 skb_get_effective_qos_priority' 'shared effective skb priority interface'
 require_marker "$QOS_HEADER" 'ipv4_get_dsfield(iph)' 'shared IPv4 DS-field fallback'
 require_marker "$QOS_HEADER" 'ipv6_get_dsfield(ipv6h)' 'shared IPv6 DS-field fallback'
-require_marker "$NFT_FLOW" 'flow->priority_valid = !!pkt->skb->priority;' 'netfilter marks only explicit skb priority as PPE-safe'
+require_marker "$NFT_FLOW" 'flow->priority_valid = !!flow->priority;' 'netfilter marks only retained nonzero flow priority as PPE-safe'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority = flow->priority;' 'flow priority copied into directional flow rules'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority_valid = flow->priority_valid;' 'flow priority validity copied into rules'
 require_marker "$FLOWTABLE" 'priority_valid;' 'flow object stores priority validity'
@@ -101,29 +147,39 @@ def function_body(source, signature):
         raise SystemExit(f"ERROR: cannot delimit {signature}")
     return source[start:end + 2]
 
-if "#include <net/skb_qos_priority.h>" not in eth or "#include <net/skb_qos_priority.h>" not in nft_flow:
-    raise SystemExit("ERROR: CPU and flowtable do not include the same shared priority header")
-if "skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES" not in eth:
+if "#include <net/skb_qos_priority.h>" not in eth:
+    raise SystemExit("ERROR: CPU driver does not include the shared priority header")
+cpu_select = function_body(eth, "static u16 airoha_dev_select_queue(")
+if "skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES" not in cpu_select:
     raise SystemExit("ERROR: CPU ndo_select_queue does not use the shared QID policy")
-if "skb_get_effective_qos_priority(pkt->skb)" not in nft_flow:
-    raise SystemExit("ERROR: nft flowtable does not use the shared priority policy")
+if ("static u32 nft_flow_offload_priority" not in nft_flow or
+        "flow->priority = nft_flow_offload_priority(pkt);" not in nft_flow or
+        "sysctl_ip_fwd_update_priority" not in nft_flow):
+    raise SystemExit("ERROR: nft flowtable does not use the generic stable flow-priority policy")
 for marker in ("if (skb->priority)", "skb_network_offset(skb)",
                "ipv4_get_dsfield(iph)", "ipv6_get_dsfield(ipv6h)",
-               "rt_tos2priority"):
+               "rt_tos2priority", "#include <net/ip.h>",
+               "#include <net/ipv6.h>"):
     if marker not in qos_header:
         raise SystemExit(f"ERROR: shared priority header lacks {marker}")
-if "flow->priority = skb_get_effective_qos_priority(pkt->skb);" not in nft_flow:
-    raise SystemExit("ERROR: nft flowtable does not capture priority from the first packet")
+if "flow->priority = nft_flow_offload_priority(pkt);" not in nft_flow:
+    raise SystemExit("ERROR: nft flowtable does not retain the generic flowtable priority")
 eval_body = function_body(nft_flow, "static void nft_flow_offload_eval(")
-capture_pos = eval_body.find("flow->priority = skb_get_effective_qos_priority(pkt->skb);")
-valid_pos = eval_body.find("flow->priority_valid = !!pkt->skb->priority;")
+capture_pos = eval_body.find("flow->priority = nft_flow_offload_priority(pkt);")
+valid_pos = eval_body.find("flow->priority_valid = !!flow->priority;")
 queue_pos = eval_body.find("flow_offload_add(flowtable, flow);")
 if min(capture_pos, valid_pos, queue_pos) < 0 or not (capture_pos < valid_pos < queue_pos):
-    raise SystemExit("ERROR: flow priority must be captured and marked valid before asynchronous offload is queued")
+    raise SystemExit("ERROR: retained flow priority must be marked valid before asynchronous offload is queued")
 if "flow_rule->rule->priority = flow->priority;" not in flow_offload:
     raise SystemExit("ERROR: flow priority is not copied into directional flow rules")
 if "flow_rule->rule->priority_valid = flow->priority_valid;" not in flow_offload:
     raise SystemExit("ERROR: flow priority validity is not copied into directional flow rules")
+flow_common = function_body(flow_offload, "nf_flow_rule_route_common(")
+rule_priority_pos = flow_common.find("flow_rule->rule->priority = flow->priority;")
+rule_valid_pos = flow_common.find("flow_rule->rule->priority_valid = flow->priority_valid;")
+route_pos = flow_common.find("if (flow_offload_decap_tunnel(")
+if min(rule_priority_pos, rule_valid_pos, route_pos) < 0 or not (rule_priority_pos < route_pos and rule_valid_pos < route_pos):
+    raise SystemExit("ERROR: stable flow priority is not copied before constructing each directional offload rule")
 flow_alloc = function_body(flow_offload, "static int nf_flow_offload_alloc(")
 if "FLOW_OFFLOAD_DIR_ORIGINAL" not in flow_alloc or "FLOW_OFFLOAD_DIR_REPLY" not in flow_alloc:
     raise SystemExit("ERROR: flow priority is not exported for both original and reply directions")
@@ -131,10 +187,22 @@ if "if (!rule->priority_valid)" not in ppe or "priority = rule->priority;" not i
     raise SystemExit("ERROR: PPE must reject DS-field-only flows and consume explicit priority")
 if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in ppe:
     raise SystemExit("ERROR: FOE QID is not derived from propagated priority")
-if "priority = priority % AIROHA_NUM_QOS_QUEUES;" not in ppe:
-    raise SystemExit("ERROR: PPE priority is not bounded to the eight hardware queues")
-pon_cpu = function_body(eth, "static netdev_tx_t airoha_dev_xmit_common(")
+ppe_replace = function_body(ppe, "static int airoha_ppe_flow_offload_replace(")
 pon_ppe = function_body(ppe, "static int airoha_ppe_foe_entry_prepare(")
+guard_pos = ppe_replace.find("if (!rule->priority_valid)")
+priority_pos = ppe_replace.find("priority = rule->priority;")
+prepare_pos = ppe_replace.find("err = airoha_ppe_foe_entry_prepare(")
+if min(guard_pos, priority_pos, prepare_pos) < 0 or not (guard_pos < priority_pos < prepare_pos):
+    raise SystemExit("ERROR: PPE must validate and copy flow priority before building the FOE entry")
+if "priority = priority % AIROHA_NUM_QOS_QUEUES;" not in pon_ppe:
+    raise SystemExit("ERROR: PPE priority is not bounded to the eight hardware queues")
+if "rt_tos2priority(dsfield)" in pon_ppe:
+    raise SystemExit("ERROR: PPE must not recompute QID priority from packet-local DS-field")
+if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in pon_ppe:
+    raise SystemExit("ERROR: PPE FOE QID is not derived from the propagated priority")
+if "FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)" not in pon_ppe:
+    raise SystemExit("ERROR: PPE DSCP metadata is not kept separate from QID priority")
+pon_cpu = function_body(eth, "static netdev_tx_t airoha_dev_xmit_common(")
 for marker in ("channel = FIELD_GET(AIROHA_PON_QDMA_TCONT_MASK, pon_tag);",
                "nboq = channel;", "FIELD_PREP(QDMA_ETH_TXMSG_QUEUE_MASK",
                "qid % AIROHA_NUM_QOS_QUEUES"):
