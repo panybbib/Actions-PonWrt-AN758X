@@ -11,6 +11,9 @@ EXPECTED_FILES = {
         "drivers/net/ethernet/airoha/airoha_regs.h",
         "include/linux/airoha-eth.h",
     },
+    "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
     "925-net-airoha-add-PON-PPE-offload-metadata.patch": {
         "drivers/net/ethernet/airoha/airoha_eth.c",
         "drivers/net/ethernet/airoha/airoha_eth.h",
@@ -44,6 +47,12 @@ EXPECTED_FILES = {
         "drivers/net/ethernet/airoha/airoha_eth.c",
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
+}
+
+EXPECTED_HUNKS = {
+    "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
+    "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 15,
 }
 
 EXPECTED_NEW_FILES = {
@@ -112,6 +121,13 @@ def main() -> int:
     for name, new_file in EXPECTED_NEW_FILES.items():
         if name in seen and new_file not in patched_files[name]:
             failures.append(f"{name}: new file was not created in the apply log ({new_file})")
+
+    for name, expected_count in EXPECTED_HUNKS.items():
+        if name in seen and logged_hunks[name] != expected_count:
+            failures.append(
+                f"{name}: expected {expected_count} successful hunks, "
+                f"observed {logged_hunks[name]} (verbose patch output required)"
+            )
 
     if failures:
         for failure in failures:
