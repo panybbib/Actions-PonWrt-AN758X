@@ -103,9 +103,34 @@ grep -Fq 'QDMA Hardware QoS' scripts/patch-airoha-npu-dashboard.py || { echo "::
 [ "$PONWRT_REFERENCE_COMMIT" = "f6977f2947eb355b106470354feae3d14868fbdd" ]
 [ "$AIROHA_NPU_UI_COMMIT" = "a4a1f20a01718f9cda99ffbba0095866ff2c7772" ]
 [ "$AIROHA_AN7581_REFERENCE_COMMIT" = "f3c09fa03243b697a74cc2e2acf0b4dbd53ece65" ]
-grep -Fq '934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch' diy-part1.sh
-grep -Fq '935-net-airoha-reset-cached-state-before-rebinding-flow.patch' diy-part1.sh
-grep -Fq '999-mt7530-trap-frames-to-conduit.patch' diy-part1.sh
+# Verify reviewed follow-up patches are members of the actual staging array,
+# not merely mentioned by a grep/postcondition elsewhere in diy-part1.sh.
+reference_sync_block="$(sed -n '/^readonly AIROHA_REFERENCE_SYNC_PATCHES=(/,/^)/p' diy-part1.sh)"
+[ -n "$reference_sync_block" ] || { echo "::error::AIROHA_REFERENCE_SYNC_PATCHES array is missing"; exit 1; }
+for f in \
+  "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" \
+  "935-net-airoha-reset-cached-state-before-rebinding-flow.patch" \
+  "941-01-net-airoha-npu-expose-cached-firmware-info.patch" \
+  "941-02-net-airoha-decode-ipv6-smac-metadata.patch" \
+  "947-net-airoha-initialize-lan-sram-congestion.patch" \
+  "947-net-airoha-initialize-wan-sram-congestion.patch" \
+  "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch" \
+  "951-02-net-airoha-preserve-bridge-ttl.patch" \
+  "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch" \
+  "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" \
+  "999-02-net-airoha-disable-an7581-lan-fast-path.patch" \
+  "999-mt7530-trap-frames-to-conduit.patch"; do
+  printf '%s\\n' "$reference_sync_block" | grep -Fq "\\\"$f\\\"" || {
+    echo "::error::Reviewed patch is not staged by AIROHA_REFERENCE_SYNC_PATCHES: $f"
+    exit 1
+  }
+done
+# 998 is a parked candidate: it requires the skb_qos_priority/flow-rule
+# priority API integration to be pinned and validated before it is staged.
+! printf '%s\\n' "$reference_sync_block" | grep -Fq \\\"998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch\\\" || {
+  echo "::error::Unvalidated shared-priority patch 998 must not enter the active series"
+  exit 1
+}
 grep -Fq 'CONFIG_PACKAGE_luci-app-ramfree=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'CONFIG_PACKAGE_luci-i18n-ramfree-zh-cn=y' configs/nokia_xg-040g-md-ubi.config
 [ "$AIROHA_PSE_TDMA_SHARED_BUFFER_FIX_COMMIT" = "a3eb91fc593a50ea5b65c11213079618add7667e" ]
