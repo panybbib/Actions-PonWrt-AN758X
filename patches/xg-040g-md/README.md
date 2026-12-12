@@ -60,3 +60,14 @@ These are source-level patches. Full Linux 6.18 patch application, package compi
 - The patch is vendored from [xiangtailiang/openwrt at 1b5709c5074c6e1f67597abadf5a76f91a94d533](https://github.com/xiangtailiang/openwrt/blob/1b5709c5074c6e1f67597abadf5a76f91a94d533/target/linux/generic/pending-6.18/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch) and staged into `target/linux/generic/pending-6.18`, not the Airoha-only patch directory.
 - The device log confirms the SkyHigh manufacturer family and 256 MiB geometry, but does not identify the exact S35ML part number. Treat this as a targeted compatibility workaround; a full kernel patch application, firmware build, reboot and sustained read/write/UBI test are still required.
 
+
+
+## Latest AN7581 reference sync
+
+The additional patch provenance is pinned to [wuziwei/ponwrt-AN7581](https://github.com/wuziwei/ponwrt-AN7581) at `f3c09fa03243b697a74cc2e2acf0b4dbd53ece65`. The firmware base remains official ImmortalWrt; this repository is a reviewed patch reference only.
+
+- `934`: rebases the upstream all-PPE MTU / UPDMEM update. It preserves the local `VLAN_ETH_HLEN + 16` PPPoE/VLAN headroom and programs every PPE instance, including PPE1 used by the 2.5G GDM4 path.
+- `935`: restores the cached PPE flow entry to BIND before re-committing a flow, avoiding stale FIN state after statistics polling.
+- `999`: enables MT7530 MFC conduit CPU-port handling for EN7581/AN7583 so trapped LLDP/BPDU frames can reach the CPU-side conduit.
+
+The upstream IPv6 SMAC-selection patch is not blindly copied because it overlaps the local bridge-port resolver (`932`) and shared-priority flow-offload API (`998`); it requires a combined rebase and patch-application test. The WED/SER patch is not applicable to this wired-only profile. The AN7581 LAN fast-path and QDMA0 WRED changes remain deferred pending controlled hardware A/B and drop-counter validation.
