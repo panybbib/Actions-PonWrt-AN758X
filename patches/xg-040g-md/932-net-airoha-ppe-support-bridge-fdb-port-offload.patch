@@ -85,19 +85,13 @@ Signed-off-by: Ziwei Wu <wuziwei518@gmail.com>
  	memset(hwe, 0, sizeof(*hwe));
  	*egress_dev = NULL;
  
-@@ -467,8 +510,11 @@
- 			int err;
- 			u8 pse_port, channel, priority;
- 
+@@ -470,2 +513,5 @@
 -			if (!airoha_is_valid_gdm_dev(eth, dev))
 +			if (!airoha_is_valid_gdm_dev(eth, dev)) {
 +				if (slave_dev)
 +					dev_put(slave_dev);
  				return -EINVAL;
 +			}
- 			*egress_dev = dev;
- 
- 			port = dev->port;
 @@ -487,8 +533,11 @@
  			if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
  				err = airoha_ppe_pon_select_flow(dev, data,
