@@ -600,7 +600,8 @@ jobs:
           if grep -Fq 'Subject: [PATCH] net: airoha: add AN7581 PON data and control paths' "$patch_input" ||
              grep -Fq 'Subject: [PATCH] net: airoha: complete AN7581 PON GDM control and TX path' "$patch_input" ||
              grep -Fq 'Subject: [PATCH] net: airoha: add PON metadata to PPE flows' "$patch_input" || \
-             grep -Fq 'Subject: [PATCH] net: airoha: export read-only dual-QDMA runtime telemetry' "$patch_input"; then
+             grep -Fq 'Subject: [PATCH] net: airoha: export read-only dual-QDMA runtime telemetry' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: count QDMA RX drops after PON path integration' "$patch_input"; then
             patch --fuzz=0 --verbose "$@" < "$patch_input" || status=$?
           else
             patch --verbose "$@" < "$patch_input" || status=$?
@@ -666,6 +667,7 @@ jobs:
             923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch \
             925-net-airoha-add-PON-PPE-offload-metadata.patch \
             996-net-airoha-export-dual-qdma-runtime-telemetry.patch \
+            996-z-net-airoha-count-rx-drop-descriptors.patch \
             997-netfilter-carry-skb-priority-through-flowtable.patch \
             998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch; do
             [ -s "$PATCH_DIR/$name" ] && cp "$PATCH_DIR/$name" "$OUT/patches/"
