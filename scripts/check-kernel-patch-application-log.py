@@ -80,19 +80,19 @@ def main() -> int:
         if not active:
             continue
 
-        file_match = re.search(r"(?:patching|checking) file (.+?)\\s*$", line)
+        file_match = re.search(r"(?:patching|checking) file (.+?)\s*$", line)
         if file_match:
             patched_files[active].add(file_match.group(1).strip())
 
-        if re.search(r"Hunk #\\d+ FAILED", line):
+        if re.search(r"Hunk #\d+ FAILED", line):
             failures.append(f"{active}:{line_number}: {line.strip()}")
             continue
 
-        hunk_match = re.search(r"Hunk #\\d+ succeeded", line)
+        hunk_match = re.search(r"Hunk #\d+ succeeded", line)
         if hunk_match:
             logged_hunks[active] += 1
 
-        fuzz_match = re.search(r"Hunk #\\d+ succeeded.*?with fuzz ([1-9]\\d*)", line)
+        fuzz_match = re.search(r"Hunk #\d+ succeeded.*?with fuzz ([1-9]\d*)", line)
         if fuzz_match:
             failures.append(
                 f"{active}:{line_number}: applied with fuzz {fuzz_match.group(1)}: {line.strip()}"
