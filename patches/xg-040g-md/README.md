@@ -60,3 +60,14 @@ These are source-level patches. Full Linux 6.18 patch application, package compi
 - The patch is vendored from [xiangtailiang/openwrt at 1b5709c5074c6e1f67597abadf5a76f91a94d533](https://github.com/xiangtailiang/openwrt/blob/1b5709c5074c6e1f67597abadf5a76f91a94d533/target/linux/generic/pending-6.18/600-mtd-spinand-add-skyhigh-robust-read-workaround.patch) and staged into `target/linux/generic/pending-6.18`, not the Airoha-only patch directory.
 - The device log confirms the SkyHigh manufacturer family and 256 MiB geometry, but does not identify the exact S35ML part number. Treat this as a targeted compatibility workaround; a full kernel patch application, firmware build, reboot and sustained read/write/UBI test are still required.
 
+
+
+## Latest AN7581 reference sync
+
+Pinned source reference: [wuziwei/ponwrt-AN7581](https://github.com/wuziwei/ponwrt-AN7581) at `f3c09fa03243b697a74cc2e2acf0b4dbd53ece65`. The official ImmortalWrt base remains unchanged.
+
+- `934`: all-PPE MTU and UPDMEM synchronization, rebased to preserve the local `VLAN_ETH_HLEN + 16` PPPoE/VLAN frame headroom.
+- `935`: reset cached PPE flow state to BIND before committing a re-learned flow.
+- `999`: program MT7530 MFC CPU-conduit bits for EN7581/AN7583 trapped LLDP/BPDU traffic.
+
+The upstream IPv6 SMAC-selection patch overlaps local `932` bridge resolution and `998` priority flow handling, so it is deferred for a combined rebase. WED/SER is Wi-Fi-specific; LAN fast-path and QDMA0 WRED changes remain deferred pending hardware A/B tests.
