@@ -5,7 +5,7 @@ import re
 import sys
 
 EXPECTED_HUNKS = {
-    "997-netfilter-carry-skb-priority-through-flowtable.patch": 6,
+    "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
 }
 
