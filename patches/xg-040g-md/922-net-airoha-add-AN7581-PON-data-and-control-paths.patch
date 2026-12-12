@@ -290,10 +290,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +	} else {
 +		netif_tx_start_all_queues(netdev);
 +	}
-@@ -2230,7 +2412,30 @@ static int airoha_dev_open(struct net_device *netdev)
- 	airoha_set_gdm_port_fwd_cfg(qdma->eth, REG_GDM_FWD_CFG(port->id),
- 				    pse_port);
- 
+@@ -2234,2 +2416,25 @@ static int airoha_dev_open(struct net_device *netdev)
  	if (netdev->features & NETIF_F_LRO)
  		airoha_dev_lro_enable(dev);
 +	if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
@@ -319,8 +316,6 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		}
 +	}
 +
- 	return 0;
- }
 @@ -2249,3 +2460,8 @@ static int airoha_dev_stop(struct net_device *netdev)
  	netif_tx_disable(netdev);
 +	netif_carrier_off(netdev);
