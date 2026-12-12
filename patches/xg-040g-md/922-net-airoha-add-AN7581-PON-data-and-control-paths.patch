@@ -12,12 +12,14 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -6,1 +6,2 @@
+@@ -6,2 +6,3 @@
  #include <linux/of.h>
 +#include <linux/airoha-eth.h>
-@@ -9,1 +10,2 @@
+ #include <linux/of_net.h>
+@@ -9,2 +10,3 @@
  #include <linux/platform_device.h>
 +#include <linux/slab.h>
+ #include <linux/tcp.h>
 @@ -20,6 +22,8 @@
  #include "airoha_regs.h"
  #include "airoha_eth.h"
@@ -288,10 +290,8 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +	} else {
 +		netif_tx_start_all_queues(netdev);
 +	}
-@@ -2234,5 +2416,28 @@ static int airoha_dev_open(struct net_device *netdev)
- 	if (netdev->features & NETIF_F_LRO)
+@@ -2234,1 +2416,24 @@ static int airoha_dev_open(struct net_device *netdev)
  		airoha_dev_lro_enable(dev);
- 
 +	if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
 +		/* Start the PON line after QDMA and NAPI are ready. */
 +		err = dev->pon_link_ops->start(dev->pon_link_priv);
@@ -317,10 +317,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +
  	return 0;
  }
-@@ -2249,6 +2460,11 @@ static int airoha_dev_stop(struct net_device *netdev)
- 	struct airoha_gdm_dev *dev = netdev_priv(netdev);
- 	struct airoha_gdm_port *port = dev->port;
- 
+@@ -2249,1 +2460,6 @@ static int airoha_dev_stop(struct net_device *netdev)
  	netif_tx_disable(netdev);
 +	netif_carrier_off(netdev);
 +	if (test_bit(AIROHA_DEV_F_PON, &dev->flags) && dev->pon_link_ops) {
