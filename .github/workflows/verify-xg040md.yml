@@ -1,7 +1,7 @@
 name: Verify ImmortalWrt XG-040G-MD customization
 on:
   push:
-    branches: [XG-040G-MD-custom, xg040md-custom, master, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning, experiment/an7581-combined, immortalwrt-XG-040G-MD]
+    branches: [XG-040G-MD-custom, xg040md-custom, master, merge/three-way-odhcpd-hqos, experiment/an7581-hw-risk-review, experiment/an7581-community-tuning, experiment/an7581-combined, immortalwrt-XG-040G-MD]
   pull_request:
     branches: [master]
   workflow_dispatch:
