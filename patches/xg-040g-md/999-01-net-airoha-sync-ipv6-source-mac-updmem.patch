@@ -14,7 +14,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -459,18 +459,62 @@
+@@ -459,17 +459,61 @@
  	rcu_read_unlock();
  
  	return slave_dev;
@@ -117,7 +117,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
  	if (slave_dev)
 @@ -1499,3 +1564,4 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
- 					   &data, l4proto, dsfield, priority,
+ 					   &data, l4proto, dsfield,
 -					   &egress_dev);
 +					   &egress_dev,
 +					   rule->is_bridge);
