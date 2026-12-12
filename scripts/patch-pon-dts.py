@@ -42,6 +42,16 @@ def main() -> int:
     for path in (soc, board, common, ubi):
         if not path.is_file():
             raise SystemExit(f"missing required official ImmortalWrt DTS file: {path}")
+    
+    # Upstream wuziwei/ponwrt-AN7581 commit 4fb6178 fixes the CPU thermal
+    # sensor specifier: the AN7581 thermal provider declares zero argument
+    # cells, so the trailing "0" is invalid and causes -ENOENT at boot.
+    patch_once(
+        soc,
+        "\t\t\tthermal-sensors = <&thermal 0>;",
+        "\t\t\tthermal-sensors = <&thermal>;",
+        "AN7581 CPU thermal sensor cells",
+    )
 
     # ImmortalWrt's AN7581 base DTS defines the PON PCS and GDM2, but omits
     # the XPON MAC controller node required by the pinned PON driver. Import
@@ -173,6 +183,7 @@ def main() -> int:
 
     checks = {
         soc: (
+            "thermal-sensors = <&thermal>;",
             "xpon_mac: ethernet@1fb64000",
             'compatible = "airoha,an7581-xpon-mac";',
             'reg-names = "gpon", "xgpon", "epon", "pon-phy";',
@@ -197,6 +208,10 @@ def main() -> int:
                 raise SystemExit(f"{path}: postcondition missing: {needle}")
     # Validate the board's actual MAC-to-port topology, not just the NVMEM offsets.
     soc_text = soc.read_text(encoding="utf-8")
+    if "cpu_thermal: cpu-thermal {" not in soc_text or "thermal-sensors = <&thermal>;" not in soc_text:
+        raise SystemExit("AN7581 CPU thermal sensor does not use the zero-cell provider form")
+    if "thermal-sensors = <&thermal 0>;" in soc_text:
+        raise SystemExit("AN7581 CPU thermal sensor still carries the invalid extra argument cell")
     common_text = common.read_text(encoding="utf-8")
     board_text = board.read_text(encoding="utf-8")
     topology_checks = {
