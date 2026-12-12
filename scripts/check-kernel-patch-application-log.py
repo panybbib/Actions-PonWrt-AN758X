@@ -134,7 +134,13 @@ def main() -> int:
                 f"{active}:{line_number}: applied with fuzz {fuzz_match.group(1)}: {line.strip()}"
             )
 
-        if re.search(r"(?:malformed patch|unexpected end of file|can't find file to patch|saving rejects to file)", line, re.I):
+        if re.search(
+            r"(?:malformed patch|unexpected end of file|can't find file to patch|"
+            r"saving rejects to file|next patch looks like a unified diff|"
+            r"ignoring the trailing garbage)",
+            line,
+            re.I,
+        ):
             failures.append(f"{active}:{line_number}: {line.strip()}")
 
     for name, expected_files in EXPECTED_FILES.items():
