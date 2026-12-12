@@ -13,12 +13,16 @@ NBQ and GEM metadata remain unchanged.
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -18,1 +18,2 @@
+@@ -17,3 +17,4 @@
+ #include <linux/u64_stats_sync.h>
  #include <net/dst_metadata.h>
 +#include <net/skb_qos_priority.h>
-@@ -2877,1 +2877,1 @@
+ #include <net/ip6_checksum.h>
+@@ -2880,3 +2881,3 @@
+ 	channel = channel % AIROHA_NUM_QOS_CHANNELS;
 -	queue = skb->priority % AIROHA_NUM_QOS_QUEUES;
 +	queue = skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES;
+ 	queue = channel * AIROHA_NUM_QOS_QUEUES + queue;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
 @@ -1338,1 +1338,6 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
