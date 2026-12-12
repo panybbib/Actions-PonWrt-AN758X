@@ -2,9 +2,13 @@
 PONWRT_REPO=https://github.com/pbs05/ponwrt
 PONWRT_BRANCH=master
 PONWRT_COMMIT=f6977f2947eb355b106470354feae3d14868fbdd
+# Latest AN7581 kernel/PPE patch reference; not used as the firmware base.
+AIROHA_AN7581_REFERENCE_REPO=https://github.com/wuziwei/ponwrt-AN7581
+AIROHA_AN7581_REFERENCE_BRANCH=master
+AIROHA_AN7581_REFERENCE_COMMIT=f3c09fa03243b697a74cc2e2acf0b4dbd53ece65
 AIROHA_NPU_UI_REPO=https://github.com/luanmuc/luci-app-airoha-npu
 AIROHA_NPU_UI_BRANCH=main
-AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667
+AIROHA_NPU_UI_COMMIT=a4a1f20a01718f9cda99ffbba0095866ff2c7772
 LUCI_ZEROTIER_REPO=https://github.com/Ser9ei/luci-app-zerotier
 LUCI_ZEROTIER_TAG=v1.2.4
 LUCI_ZEROTIER_COMMIT=aa4d96c319adb11ff24b06a6a3945fa979fd9faf

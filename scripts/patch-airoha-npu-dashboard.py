@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply XG-040G-MD policy and telemetry additions to pinned upstream luci-app-airoha-npu v1.3.0."""
+"""Apply XG-040G-MD policy and telemetry additions to pinned upstream luci-app-airoha-npu v1.3.1."""
 from pathlib import Path
 import argparse
 import json
@@ -30,7 +30,7 @@ def patch(package):
     po_target_path = package / "po/zh_Hans/airoha-npu.po"
     for path in (backend_path, acl_path, js_path, makefile_path, menu_path, po_source_path):
         if not path.is_file():
-            die("missing upstream v1.3.0 file: " + str(path))
+            die("missing upstream v1.3.1 file: " + str(path))
 
     if po_target_path.exists():
         die("airoha-npu.po already exists; review duplicate translation catalogs")
@@ -42,9 +42,9 @@ def patch(package):
 
     if "XG-040G-MD telemetry and PLL policy" in backend:
         die("dashboard policy patch already applied")
-    if "PKG_VERSION:=1.3.0" not in makefile:
-        die("expected luci-app-airoha-npu v1.3.0; update upstream lock and review the patcher")
-    # Require the latest upstream v1.3.0 resilience fixes; do not regress them.
+    if "PKG_VERSION:=1.3.1" not in makefile:
+        die("expected luci-app-airoha-npu v1.3.1; update upstream lock and review the patcher")
+    # Require the latest upstream v1.3.1 resilience fixes; do not regress them.
     if "devmem_dec() {" not in backend:
         die("upstream Frame Engine safe-read fallback is missing; update the NPU source pin")
     if "tr -d '\\001-\\037'" not in backend:
@@ -138,7 +138,7 @@ def patch(package):
     if '"$(json_escape "${npu_driver_fw_version:-Unknown}")" "${npu_hw_cores:-0}"' not in backend:
         die("NPU driver identity JSON arguments do not match the printf schema")
 
-    # Upstream v1.3.0 already removed direct /dev/mem file permissions from
+    # Upstream v1.3.1 already removed direct /dev/mem file permissions from
     # the ACL. Keep the root-owned ubus methods but reject a regression here.
     acl = json.loads(acl_text)
     app_acl = acl.get("luci-app-airoha-npu")

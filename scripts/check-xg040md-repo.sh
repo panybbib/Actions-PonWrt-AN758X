@@ -29,7 +29,10 @@ grep -Fq 'ets bands 8' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha TC 
 grep -Fq 'skip_sw' scripts/hqos-airoha-tc.lua || { echo "::error::Airoha MAC classifier must be hardware-only"; exit 1; }
 grep -Fq 'Airoha TC upload MAC offload is not verified' scripts/hqos-airoha-tc.lua || { echo "::error::Unsupported upload MAC direction must fail closed"; exit 1; }
 grep -Fq 'hardware_flowtable_offload() ~= false' scripts/patch-hqos-package.py || { echo "::error::CPU/IFB status must detect re-enabled hardware flow offload"; exit 1; }
-grep -Fxq 'AIROHA_NPU_UI_COMMIT=078003a6eba2bd26e0eb042395000eeba214a667' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.0 source"; exit 1; }
+grep -Fxq 'AIROHA_NPU_UI_COMMIT=a4a1f20a01718f9cda99ffbba0095866ff2c7772' upstream.lock || { echo "::error::luci-app-airoha-npu must be pinned to reviewed v1.3.1 release 2 source"; exit 1; }
+grep -Fxq 'AIROHA_AN7581_REFERENCE_COMMIT=f3c09fa03243b697a74cc2e2acf0b4dbd53ece65' upstream.lock || { echo "::error::AN7581 reference source pin is missing"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-app-ramfree=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::RAMFree app must be selected"; exit 1; }
+grep -Fq 'CONFIG_PACKAGE_luci-i18n-ramfree-zh-cn=y' configs/nokia_xg-040g-md-ubi.config || { echo "::error::RAMFree zh-cn translation must be selected"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_REPO=https://github.com/Ser9ei/luci-app-zerotier' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI repository"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_TAG=v1.2.4' upstream.lock || { echo "::error::luci-app-zerotier must be pinned to v1.2.4"; exit 1; }
 grep -Fxq 'LUCI_ZEROTIER_COMMIT=aa4d96c319adb11ff24b06a6a3945fa979fd9faf' upstream.lock || { echo "::error::Unexpected ZeroTier LuCI commit"; exit 1; }
