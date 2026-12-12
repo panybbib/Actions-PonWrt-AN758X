@@ -87,9 +87,9 @@ and PON T-CONT/LLID/GEM metadata untouched.
 +				smac_id = airoha_ppe_get_lan_smac_id(
 +					eth, data->eth.h_source,
 +					type >= PPE_PKT_TYPE_IPV6_ROUTE_3T);
-+		} else {
-+			struct airoha_gdm_dev *dev = netdev_priv(netdev);
-+			struct airoha_gdm_port *port;
+ 		} else {
+ 			struct airoha_gdm_dev *dev = netdev_priv(netdev);
+ 			struct airoha_gdm_port *port;
  		} else {
  			struct airoha_gdm_dev *dev = netdev_priv(netdev);
  			struct airoha_gdm_port *port;
