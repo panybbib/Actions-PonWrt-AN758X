@@ -120,14 +120,14 @@ for f in \
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" \
   "999-02-net-airoha-disable-an7581-lan-fast-path.patch" \
   "999-mt7530-trap-frames-to-conduit.patch"; do
-  printf '%s\\n' "$reference_sync_block" | grep -Fq "\\\"$f\\\"" || {
+  printf '%s\n' "$reference_sync_block" | grep -Fq "\"$f\"" || {
     echo "::error::Reviewed patch is not staged by AIROHA_REFERENCE_SYNC_PATCHES: $f"
     exit 1
   }
 done
 # 998 is a parked candidate: it requires the skb_qos_priority/flow-rule
 # priority API integration to be pinned and validated before it is staged.
-! printf '%s\\n' "$reference_sync_block" | grep -Fq \\\"998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch\\\" || {
+! printf '%s\n' "$reference_sync_block" | grep -Fq '"998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"' || {
   echo "::error::Unvalidated shared-priority patch 998 must not enter the active series"
   exit 1
 }
