@@ -1,0 +1,15 @@
+From: PonWrt Maintainers <dev@ponwrt.local>
+Subject: [PATCH] net: airoha: disable LAN fast-path flag on AN7581
+
+Port the AN7581-specific part of upstream patch
+998-01-net-airoha-fix-an7581-lan-fastpath-and-wed-txfree-irq.patch.
+Do not set AIROHA_FOE_IB2_FAST_PATH for AN7581 LAN GDM egress. The WED
+TX-free IRQ hunk is intentionally excluded because XG-040G-MD has no Wi-Fi.
+
+---
+--- a/drivers/net/ethernet/airoha/airoha_ppe.c
++++ b/drivers/net/ethernet/airoha/airoha_ppe.c
+@@ -646,7 +646,7 @@
+-			if (airoha_is_lan_gdm_dev(dev))
++			if (!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev))
+ 				val |= AIROHA_FOE_IB2_FAST_PATH;
