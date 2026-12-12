@@ -602,7 +602,10 @@ jobs:
         if: always() && env.BUILD_SCOPE != 'toolchain-only'
         run: |
           set -Eeuo pipefail
-          KERNEL_DIR="$(find "$BUILD_ROOT/openwrt/build_dir" -type d -name 'linux-6.18.60' -print -quit)"
+          KERNEL_DIR=""
+          if [ -d "$BUILD_ROOT/openwrt/build_dir" ]; then
+            KERNEL_DIR="$(find "$BUILD_ROOT/openwrt/build_dir" -type d -name 'linux-6.18.60' -print -quit || true)"
+          fi
           if [ -z "$KERNEL_DIR" ]; then
             echo "::warning::Prepared Linux 6.18.60 source tree is unavailable"
             exit 0
