@@ -78,12 +78,13 @@ without clearing counters or changing hardware state.
 +	atomic64_set(&q->tx_dropped, 0);
  	q->free_thr = 1 + MAX_SKB_FRAGS;
  	INIT_LIST_HEAD(&q->tx_list);
-@@ -1165,4 +1176,4 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
+@@ -1165,5 +1176,5 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
  {
 -	int size, index, num_desc = HW_DSCP_NUM;
 +	int size, index, num_desc = HW_DSCP_NUM, ret;
  	struct airoha_eth *eth = qdma->eth;
- 
+ 	int id = qdma - &eth->qdma[0];
+ 	u32 status, buf_size;
 @@ -1210,1 +1221,7 @@ static int airoha_qdma_init_hfwd_queues(struct airoha_qdma *qdma)
 +	qdma->hfwd_reserved_mem = index >= 0;
 +	qdma->hfwd_buf_bytes = (u64)num_desc * buf_size;
