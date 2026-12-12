@@ -4,7 +4,6 @@ Expose per-engine AN7581 QDMA initialization and buffer-pool state, plus
 monotonic per-ring RX descriptor/drop and TX completion/drop counters.
 The debugfs interface is read-only and reports live register readback
 without clearing counters or changing hardware state.
-
 --- a/drivers/net/ethernet/airoha/airoha_eth.h
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
 @@ -210,6 +210,12 @@
@@ -20,7 +19,6 @@ without clearing counters or changing hardware state.
  	spinlock_t lock;
  	struct airoha_queue_entry *entry;
  	struct airoha_qdma_desc *desc;
-
 @@ -606,6 +612,15 @@
  };
  
@@ -225,15 +223,9 @@ without clearing counters or changing hardware state.
 +	}
 +
 +	return 0;
-
-
-
-
-
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
 @@ -1584,2 +1584,3 @@ void airoha_ppe_deinit(struct airoha_eth *eth)
  	rhashtable_destroy(&eth->flow_table);
 +	debugfs_remove_recursive(eth->qdma_debugfs_dir);
  	debugfs_remove(eth->ppe->debugfs_dir);
-
