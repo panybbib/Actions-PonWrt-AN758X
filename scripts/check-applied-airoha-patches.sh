@@ -63,12 +63,11 @@ require_marker "$ETH_FILE" '#include <net/skb_qos_priority.h>' 'CPU driver inclu
 require_marker "$PPE" 'if (!rule->priority_valid)' 'PPE rejects DS-field-only flows without stable explicit priority'
 require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_QID, priority)' 'PPE maps shared priority to FOE QID'
 require_marker "$PPE" 'priority = priority % AIROHA_NUM_QOS_QUEUES;' 'PPE bounds the QID to eight hardware queues'
-require_marker "$NFT_FLOW" 'skb_get_effective_qos_priority(pkt->skb)' 'netfilter flowtable uses the shared inline priority policy'
-require_marker "$NFT_FLOW" '#include <net/skb_qos_priority.h>' 'netfilter flowtable includes the shared priority header'
+require_marker "$NFT_FLOW" 'flow->priority = nft_flow_offload_priority(pkt);' 'netfilter reuses the generic stable flowtable priority policy'
 require_marker "$QOS_HEADER" 'static inline u32 skb_get_effective_qos_priority' 'shared effective skb priority interface'
 require_marker "$QOS_HEADER" 'ipv4_get_dsfield(iph)' 'shared IPv4 DS-field fallback'
 require_marker "$QOS_HEADER" 'ipv6_get_dsfield(ipv6h)' 'shared IPv6 DS-field fallback'
-require_marker "$NFT_FLOW" 'flow->priority_valid = !!pkt->skb->priority;' 'netfilter marks only explicit skb priority as PPE-safe'
+require_marker "$NFT_FLOW" 'flow->priority_valid = !!flow->priority;' 'netfilter marks only retained nonzero flow priority as PPE-safe'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority = flow->priority;' 'flow priority copied into directional flow rules'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->priority_valid = flow->priority_valid;' 'flow priority validity copied into rules'
 require_marker "$FLOWTABLE" 'priority_valid;' 'flow object stores priority validity'
@@ -101,31 +100,39 @@ def function_body(source, signature):
         raise SystemExit(f"ERROR: cannot delimit {signature}")
     return source[start:end + 2]
 
-if "#include <net/skb_qos_priority.h>" not in eth or "#include <net/skb_qos_priority.h>" not in nft_flow:
-    raise SystemExit("ERROR: CPU and flowtable do not include the same shared priority header")
+if "#include <net/skb_qos_priority.h>" not in eth:
+    raise SystemExit("ERROR: CPU driver does not include the shared priority header")
 cpu_select = function_body(eth, "static u16 airoha_dev_select_queue(")
 if "skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES" not in cpu_select:
     raise SystemExit("ERROR: CPU ndo_select_queue does not use the shared QID policy")
-if "skb_get_effective_qos_priority(pkt->skb)" not in nft_flow:
-    raise SystemExit("ERROR: nft flowtable does not use the shared priority policy")
+if ("static u32 nft_flow_offload_priority" not in nft_flow or
+        "flow->priority = nft_flow_offload_priority(pkt);" not in nft_flow or
+        "sysctl_ip_fwd_update_priority" not in nft_flow):
+    raise SystemExit("ERROR: nft flowtable does not use the generic stable flow-priority policy")
 for marker in ("if (skb->priority)", "skb_network_offset(skb)",
                "ipv4_get_dsfield(iph)", "ipv6_get_dsfield(ipv6h)",
                "rt_tos2priority", "#include <net/ip.h>",
                "#include <net/ipv6.h>"):
     if marker not in qos_header:
         raise SystemExit(f"ERROR: shared priority header lacks {marker}")
-if "flow->priority = skb_get_effective_qos_priority(pkt->skb);" not in nft_flow:
-    raise SystemExit("ERROR: nft flowtable does not capture priority from the first packet")
+if "flow->priority = nft_flow_offload_priority(pkt);" not in nft_flow:
+    raise SystemExit("ERROR: nft flowtable does not retain the generic flowtable priority")
 eval_body = function_body(nft_flow, "static void nft_flow_offload_eval(")
-capture_pos = eval_body.find("flow->priority = skb_get_effective_qos_priority(pkt->skb);")
-valid_pos = eval_body.find("flow->priority_valid = !!pkt->skb->priority;")
+capture_pos = eval_body.find("flow->priority = nft_flow_offload_priority(pkt);")
+valid_pos = eval_body.find("flow->priority_valid = !!flow->priority;")
 queue_pos = eval_body.find("flow_offload_add(flowtable, flow);")
 if min(capture_pos, valid_pos, queue_pos) < 0 or not (capture_pos < valid_pos < queue_pos):
-    raise SystemExit("ERROR: flow priority must be captured and marked valid before asynchronous offload is queued")
+    raise SystemExit("ERROR: retained flow priority must be marked valid before asynchronous offload is queued")
 if "flow_rule->rule->priority = flow->priority;" not in flow_offload:
     raise SystemExit("ERROR: flow priority is not copied into directional flow rules")
 if "flow_rule->rule->priority_valid = flow->priority_valid;" not in flow_offload:
     raise SystemExit("ERROR: flow priority validity is not copied into directional flow rules")
+flow_common = function_body(flow_offload, "nf_flow_rule_route_common(")
+rule_priority_pos = flow_common.find("flow_rule->rule->priority = flow->priority;")
+rule_valid_pos = flow_common.find("flow_rule->rule->priority_valid = flow->priority_valid;")
+route_pos = flow_common.find("if (flow_offload_decap_tunnel(")
+if min(rule_priority_pos, rule_valid_pos, route_pos) < 0 or not (rule_priority_pos < route_pos and rule_valid_pos < route_pos):
+    raise SystemExit("ERROR: stable flow priority is not copied before constructing each directional offload rule")
 flow_alloc = function_body(flow_offload, "static int nf_flow_offload_alloc(")
 if "FLOW_OFFLOAD_DIR_ORIGINAL" not in flow_alloc or "FLOW_OFFLOAD_DIR_REPLY" not in flow_alloc:
     raise SystemExit("ERROR: flow priority is not exported for both original and reply directions")
