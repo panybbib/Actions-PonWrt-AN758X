@@ -84,6 +84,7 @@ readonly AIROHA_PON_PATCHES=(
   "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
   "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"
   "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch"
+  "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch"
   "925-net-airoha-add-PON-PPE-offload-metadata.patch"
   "926-net-airoha-npu-bound-mailbox-wait.patch"
   "927-net-airoha-select-NBQ-for-PPE-egress-on-external-SerDes.patch"
