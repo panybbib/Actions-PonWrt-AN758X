@@ -36,6 +36,9 @@ EXPECTED_FILES = {
         "drivers/net/ethernet/airoha/airoha_ppe_debugfs.c",
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
+    "996-z-net-airoha-count-rx-drop-descriptors.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
     "997-netfilter-carry-skb-priority-through-flowtable.patch": {
         "include/net/netfilter/nf_flow_table.h",
         "include/net/flow_offload.h",
@@ -53,7 +56,8 @@ EXPECTED_HUNKS = {
     "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
     "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
     "925-net-airoha-add-PON-PPE-offload-metadata.patch": 15,
-    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 13,
+    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 12,
+    "996-z-net-airoha-count-rx-drop-descriptors.patch": 1,
 }
 
 EXPECTED_NEW_FILES = {
