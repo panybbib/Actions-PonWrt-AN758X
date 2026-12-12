@@ -225,7 +225,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  				return -EINVAL;
 +			*egress_dev = dev;
  			port = dev->port;
-@@ -398,4 +482,10 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -398,5 +482,13 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
 -			channel = dsa_port >= 0 ? dsa_port : port->id;
 -			channel = channel % AIROHA_NUM_QOS_CHANNELS;
 +			if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
