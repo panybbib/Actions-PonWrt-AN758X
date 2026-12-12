@@ -215,7 +215,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	val = FIELD_PREP(AIROHA_FOE_IB1_BIND_STATE, AIROHA_FOE_STATE_BIND) |
  	      FIELD_PREP(AIROHA_FOE_IB1_BIND_PACKET_TYPE, type) |
-@@ -375,6 +457,8 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -375,7 +466,9 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
  			struct airoha_gdm_port *port;
 +			int err;
 -			u8 pse_port, channel, priority;
@@ -224,6 +224,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  			if (!airoha_is_valid_gdm_dev(eth, dev))
  				return -EINVAL;
 +			*egress_dev = dev;
+ 
  			port = dev->port;
 @@ -398,5 +482,13 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
 -			channel = dsa_port >= 0 ? dsa_port : port->id;
