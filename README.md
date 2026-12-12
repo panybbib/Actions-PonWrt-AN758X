@@ -35,3 +35,11 @@ https://github.com/user-7392/nikki-concord
 <img src="docs/donate.png" alt="赞赏码" width="240"/>
 
 
+
+
+## Upstream source tracking
+
+- `luci-app-airoha-npu`: pinned to upstream `luanmuc/luci-app-airoha-npu` commit `a4a1f20a01718f9cda99ffbba0095866ff2c7772` (v1.3.1, release 2). The NPU dashboard's existing topology patch remains applied after checkout.
+- `wuziwei/ponwrt-AN7581`: reference snapshot `f3c09fa03243b697a74cc2e2acf0b4dbd53ece65`. This legacy multi-profile build can target both AN7581 and AN7583 and different board families; the AN7581-only PPE/MT7530 patch overlay is therefore not injected unconditionally here. The XG-040G-MD-focused development branches carry the reviewed 934/935/999 patches.
+
+RAMFree and its Simplified Chinese translation are selected for every profile by `diy-part2.sh` after the profile config is loaded; the Nokia MD profile also declares both package symbols explicitly.

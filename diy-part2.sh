@@ -192,6 +192,18 @@ if [ -f .config ]; then
   echo "✅ zoneinfo-asia 已加入 .config"
 fi
 
+if [ -f .config ]; then
+  for package in luci-app-ramfree luci-i18n-ramfree-zh-cn; do
+    sed -i "/^CONFIG_PACKAGE_${package}=/d; /^# CONFIG_PACKAGE_${package} is not set$/d" .config
+    printf 'CONFIG_PACKAGE_%s=y\n' "$package" >> .config
+  done
+fi
+RAMFREE_PKG_DIR="package/feeds/luci/luci-app-ramfree"
+[ -f "$RAMFREE_PKG_DIR/Makefile" ] || RAMFREE_PKG_DIR="feeds/luci/applications/luci-app-ramfree"
+[ -f "$RAMFREE_PKG_DIR/Makefile" ] || { echo "::error::luci-app-ramfree source is missing from the LuCI feed"; exit 1; }
+[ -f "$RAMFREE_PKG_DIR/po/zh_Hans/ramfree.po" ] || { echo "::error::Simplified Chinese ramfree catalog is missing"; exit 1; }
+echo "[OK] luci-app-ramfree and luci-i18n-ramfree-zh-cn selected."
+
 # ================================================================
 # 固件版本后缀（LuCI 概览页显示 · 作者 · 构建时间）
 # ================================================================
