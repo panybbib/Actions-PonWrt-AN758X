@@ -290,7 +290,11 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +	} else {
 +		netif_tx_start_all_queues(netdev);
 +	}
-@@ -2234,3 +2416,26 @@ static int airoha_dev_open(struct net_device *netdev)
+@@ -2230,7 +2412,30 @@ static int airoha_dev_open(struct net_device *netdev)
+ 	airoha_set_gdm_port_fwd_cfg(qdma->eth, REG_GDM_FWD_CFG(port->id),
+ 				    pse_port);
+ 
+ 	if (netdev->features & NETIF_F_LRO)
  		airoha_dev_lro_enable(dev);
 +	if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
 +		/* Start the PON line after QDMA and NAPI are ready. */
