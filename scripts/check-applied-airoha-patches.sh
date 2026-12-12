@@ -15,6 +15,7 @@ NPU="$DRIVER_DIR/airoha_npu.c"
 PPE="$DRIVER_DIR/airoha_ppe.c"
 DEBUGFS="$DRIVER_DIR/airoha_ppe_debugfs.c"
 REGS="$DRIVER_DIR/airoha_regs.h"
+ETH_HEADER="$DRIVER_DIR/airoha_eth.h"
 OFFLOAD="$KERNEL_DIR/include/linux/soc/airoha/airoha_offload.h"
 PON_API="$KERNEL_DIR/include/linux/airoha-eth.h"
 FLOW_RULE="$KERNEL_DIR/include/net/flow_offload.h"
@@ -23,7 +24,7 @@ NFT_FLOW="$KERNEL_DIR/net/netfilter/nft_flow_offload.c"
 QOS_HEADER="$KERNEL_DIR/include/net/skb_qos_priority.h"
 FLOW_OFFLOAD="$KERNEL_DIR/net/netfilter/nf_flow_table_offload.c"
 FLOW_IP="$KERNEL_DIR/net/netfilter/nf_flow_table_ip.c"
-for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP"; do
+for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$ETH_HEADER" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP"; do
   [ -s "$file" ] || die "Expected patched kernel source file is missing: $file"
 done
 require_marker "$ETH_FILE" 'phylink_disconnect_phy(dev->phylink);' 'official 310-10 phylink teardown'
@@ -65,8 +66,41 @@ require_marker "$FLOW_RULE" 'is_bridge;' 'bridge provenance in flow_rule'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->is_bridge = true;' 'bridge flow-rule provenance assignment'
 require_marker "$FLOW_IP" 'if (flow_table->type->family != NFPROTO_BRIDGE)' 'bridge software hop-limit guard'
 require_marker "$DEBUGFS" 'airoha_ppe_debugfs_bind_rate_show' 'PPE bind-rate debugfs control'
+require_marker "$ETH_HEADER" 'atomic64_t rx_desc_done;' 'QDMA per-ring RX descriptor completion counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t rx_drop_desc;' 'QDMA per-ring RX descriptor drop counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t rx_data_packets;' 'QDMA per-ring RX data packet counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t tx_packets;' 'QDMA per-ring TX completion counter storage'
+require_marker "$ETH_HEADER" 'atomic64_t tx_dropped;' 'QDMA per-ring TX drop counter storage'
+require_marker "$ETH_HEADER" 'u64 hfwd_buf_bytes;' 'QDMA forwarding buffer byte telemetry field'
+require_marker "$ETH_HEADER" 'u64 hfwd_desc_bytes;' 'QDMA forwarding descriptor byte telemetry field'
+require_marker "$ETH_HEADER" 'u32 hfwd_payload_bytes;' 'QDMA forwarding payload telemetry field'
+require_marker "$ETH_HEADER" 'u32 hfwd_desc_count;' 'QDMA forwarding descriptor count telemetry field'
+require_marker "$ETH_HEADER" 'u32 lmgr_init_cfg;' 'QDMA LMGR configuration telemetry field'
+require_marker "$ETH_HEADER" 'bool hfwd_reserved_mem;' 'QDMA reserved-memory telemetry field'
+require_marker "$ETH_HEADER" 'bool lmgr_init_done;' 'QDMA LMGR completion telemetry field'
+require_marker "$ETH_HEADER" 'struct dentry *qdma_debugfs_dir;' 'QDMA debugfs directory handle'
 require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_desc_done);' 'per-ring RX descriptor completion counter'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_data_packets);' 'per-ring RX data packet counter'
 require_marker "$ETH_FILE" 'atomic64_inc(&q->rx_drop_desc);' 'per-ring RX descriptor drop counter'
+require_marker "$ETH_FILE" 'atomic64_set(&q->rx_desc_done, 0);' 'RX descriptor completion counter initialization'
+require_marker "$ETH_FILE" 'atomic64_set(&q->rx_drop_desc, 0);' 'RX descriptor drop counter initialization'
+require_marker "$ETH_FILE" 'atomic64_set(&q->rx_data_packets, 0);' 'RX data packet counter initialization'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->tx_packets);' 'TX completion counter update'
+require_marker "$ETH_FILE" 'atomic64_inc(&q->tx_dropped);' 'TX drop counter update'
+require_marker "$ETH_FILE" 'atomic64_set(&q->tx_packets, 0);' 'TX completion counter initialization'
+require_marker "$ETH_FILE" 'atomic64_set(&q->tx_dropped, 0);' 'TX drop counter initialization'
+require_marker "$ETH_FILE" 'qdma->hfwd_reserved_mem = index >= 0;' 'QDMA reserved memory state capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_buf_bytes = (u64)num_desc * buf_size;' 'QDMA forwarding buffer size capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_desc_count = num_desc;' 'QDMA forwarding descriptor count capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_desc_bytes = (u64)num_desc *' 'QDMA forwarding descriptor table size capture'
+require_marker "$ETH_FILE" 'qdma->hfwd_payload_bytes = buf_size;' 'QDMA forwarding payload size capture'
+require_marker "$ETH_FILE" 'qdma->lmgr_init_done = !(qdma->lmgr_init_cfg & LMGR_INIT_START);' 'QDMA LMGR initialization completion state'
+require_marker "$DEBUGFS" 'forward_buffer_usable_bytes=' 'QDMA usable forwarding memory debugfs metric'
+require_marker "$DEBUGFS" 'forward_descriptor_count=' 'QDMA forwarding descriptor debugfs metric'
+require_marker "$DEBUGFS" 'lmgr_cfg_live=' 'QDMA live LMGR debugfs metric'
+require_marker "$DEBUGFS" 'dynamic_total_threshold=' 'QDMA dynamic threshold debugfs metric'
+require_marker "$DEBUGFS" 'tx %d %d %d %u %u %lld %lld -' 'per-ring TX telemetry output format'
+require_marker "$DEBUGFS" 'rx %d %d %d %u %u %lld %lld %lld' 'per-ring RX telemetry output format'
 require_marker "$ETH_FILE" 'qdma->lmgr_init_done = !(qdma->lmgr_init_cfg & LMGR_INIT_START);' 'QDMA LMGR initialization completion state'
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_status_show' 'read-only dual-QDMA status export'
 require_marker "$DEBUGFS" 'airoha_qdma_debugfs_rings_show' 'read-only per-ring counters export'
