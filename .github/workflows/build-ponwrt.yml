@@ -602,7 +602,8 @@ jobs:
              grep -Fq 'Subject: [PATCH] net: airoha: add PON metadata to PPE flows' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: export read-only dual-QDMA runtime telemetry' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: count QDMA RX drops after PON path integration' "$patch_input" || \
-             grep -Fq 'Subject: [PATCH] netfilter: expose stable flow priority to Airoha PPE' "$patch_input"; then
+             grep -Fq 'Subject: [PATCH] netfilter: expose stable flow priority to Airoha PPE' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: use one skb priority for CPU and PPE QDMA queues' "$patch_input"; then
             patch --fuzz=0 --verbose "$@" < "$patch_input" || status=$?
           else
             patch --verbose "$@" < "$patch_input" || status=$?
