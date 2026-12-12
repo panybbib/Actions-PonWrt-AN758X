@@ -1,29 +1,30 @@
-Subject: [PATCH] netfilter: carry effective skb priority through flowtable offload
+Subject: [PATCH] netfilter: expose stable flow priority to Airoha PPE
 
-Carry the packet's effective QoS priority with the conntrack flow into both
-directional flow rules. An explicitly assigned skb->priority takes
-precedence; when it is zero, derive the same legacy precedence from the
-IPv4/IPv6 DS field. The Airoha CPU and PPE paths consume this one value.
+Reuse the priority retained by the generic Linux flowtable implementation.
+That implementation stores only a priority that is stable for the flow;
+per-packet IPv4 TOS-derived priority remains packet-local in software,
+while hardware can classify those packets using the DSCP match.
 
-The flow-level value is captured before asynchronous hardware-offload work
-is queued, so both directions see a stable priority for the lifetime of
-the offload entry. Drivers which do not use this metadata are unaffected.
+Carry the retained value and a validity marker into both directional flow
+rules. The Airoha PPE can then select its QID only when a stable flow
+priority exists, without conflating DSCP metadata with queue priority.
+The shared CPU helper keeps skb priority first, with IPv4/IPv6 DS-field
+fallback for CPU-transmitted packets.
 
+---
 --- a/include/net/netfilter/nf_flow_table.h
 +++ b/include/net/netfilter/nf_flow_table.h
-@@ -179,6 +179,8 @@ struct flow_offload {
- 	struct flow_offload_tuple_rhash		tuplehash[FLOW_OFFLOAD_DIR_MAX];
- 	struct nf_conn				*ct;
- 	unsigned long				flags;
+@@ -183,4 +183,5 @@ struct flow_offload {
  	u16					type;
  	u32					timeout;
-+	u32					priority;
+ 	u32					priority;
 +	bool					priority_valid;
  	struct rcu_head				rcu_head;
 --- a/include/net/flow_offload.h
 +++ b/include/net/flow_offload.h
-@@ -440,4 +440,6 @@ struct flow_rule {
+@@ -438,5 +438,7 @@ struct flow_rule {
  	struct flow_match	match;
+ 	/* A bridge fastpath must preserve the IP TTL and IPv6 hop limit. */
  	bool			is_bridge;
 +	u32			priority;
 +	bool			priority_valid;
@@ -89,25 +90,26 @@ the offload entry. Drivers which do not use this metadata are unaffected.
 +#endif /* _NET_SKB_QOS_PRIORITY_H */
 --- a/net/netfilter/nft_flow_offload.c
 +++ b/net/netfilter/nft_flow_offload.c
-@@ -17,3 +17,4 @@
- #include <net/ip.h>
-+#include <net/skb_qos_priority.h>
- #include <net/flow.h>
- #include <net/netfilter/nf_tables.h>
-@@ -150,5 +150,7 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
- 	nft_flow_set_dscp(pkt, flow, dir);
- 	nft_flow_set_dscp(pkt, flow, !dir);
-+	flow->priority = skb_get_effective_qos_priority(pkt->skb);
-+	flow->priority_valid = !!pkt->skb->priority;
- 
- 	flow_offload_route_init(flow, &route);
+@@ -133,7 +133,8 @@ static void nft_flow_offload_eval(const struct nft_expr *expr,
  	if (tcph)
+ 		flow_offload_ct_tcp(ct);
+ 
+ 	flow->priority = nft_flow_offload_priority(pkt);
++	flow->priority_valid = !!flow->priority;
+ 
+ 	__set_bit(NF_FLOW_HW_BIDIRECTIONAL, &flow->flags);
+ 	ret = flow_offload_add(flowtable, flow);
 --- a/net/netfilter/nf_flow_table_offload.c
 +++ b/net/netfilter/nf_flow_table_offload.c
-@@ -751,3 +751,5 @@ nf_flow_offload_rule_alloc(struct net *net,
- 	flow_rule->rule->match.dissector = &flow_rule->match.dissector;
- 	flow_rule->rule->match.mask = &flow_rule->match.mask;
- 	flow_rule->rule->match.key = &flow_rule->match.key;
+@@ -684,7 +684,10 @@ nf_flow_rule_route_common(struct net *net, const struct flow_offload *flow,
+ 	const struct flow_offload_tuple *other_tuple;
+ 	const struct flow_offload_tuple *tuple;
+ 	int i;
+ 
 +	flow_rule->rule->priority = flow->priority;
 +	flow_rule->rule->priority_valid = flow->priority_valid;
++
+ 	if (flow_offload_decap_tunnel(flow, dir, flow_rule) < 0 ||
+ 	    flow_offload_encap_tunnel(flow, dir, flow_rule) < 0)
+ 		return -1;
 
