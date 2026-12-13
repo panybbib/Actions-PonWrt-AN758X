@@ -162,7 +162,7 @@ def main() -> int:
 
         if re.search(
             r"(?:malformed patch|unexpected end of file|can't find file to patch|"
-            r"saving rejects to file|next patch looks like a unified diff|"
+            r"saving rejects to file|"
             r"ignoring the trailing garbage)",
             line,
             re.I,
