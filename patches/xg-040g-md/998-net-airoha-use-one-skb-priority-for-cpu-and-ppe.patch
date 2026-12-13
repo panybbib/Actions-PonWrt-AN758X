@@ -20,7 +20,7 @@ QDMA engine selection, PON T-CONT/LLID channel, NBQ and GEM metadata remain unch
 +	queue = skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -1430,0 +1431,5 @@
+@@ -1430,0 +1431,4 @@
 +	/* Prefer a stable flow priority; otherwise preserve 915-02 DSCP QoS. */
 +	priority = rule->priority_valid ? rule->priority :
 +		   rt_tos2priority(dsfield);
