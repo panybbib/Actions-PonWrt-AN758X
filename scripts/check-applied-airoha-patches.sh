@@ -107,7 +107,8 @@ require_marker "$DEBUGFS" 'airoha_qdma_debugfs_rings_show' 'read-only per-ring c
 require_marker "$DEBUGFS" 'debugfs_create_dir("qdma", NULL)' 'dual-QDMA debugfs root'
 require_marker "$ETH_FILE" 'skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES' 'CPU QDMA queue uses the shared inline priority policy'
 require_marker "$ETH_FILE" '#include <net/skb_qos_priority.h>' 'CPU driver includes the shared priority header'
-require_marker "$PPE" 'if (!rule->priority_valid)' 'PPE rejects DS-field-only flows without stable explicit priority'
+require_marker "$PPE" 'priority = rule->priority_valid ? rule->priority :' 'PPE prefers stable flow priority and falls back to DS-field mapping'
+require_marker "$PPE" 'rt_tos2priority(dsfield)' 'PPE preserves DS-field-derived QID when no stable flow priority exists'
 require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_QID, priority)' 'PPE maps shared priority to FOE QID'
 require_marker "$PPE" 'priority = priority % AIROHA_NUM_QOS_QUEUES;' 'PPE bounds the QID to eight hardware queues'
 require_marker "$NFT_FLOW" 'flow->priority = nft_flow_offload_priority(pkt);' 'netfilter reuses the generic stable flowtable priority policy'
@@ -183,21 +184,21 @@ if min(rule_priority_pos, rule_valid_pos, route_pos) < 0 or not (rule_priority_p
 flow_alloc = function_body(flow_offload, "static int nf_flow_offload_alloc(")
 if "FLOW_OFFLOAD_DIR_ORIGINAL" not in flow_alloc or "FLOW_OFFLOAD_DIR_REPLY" not in flow_alloc:
     raise SystemExit("ERROR: flow priority is not exported for both original and reply directions")
-if "if (!rule->priority_valid)" not in ppe or "priority = rule->priority;" not in ppe:
-    raise SystemExit("ERROR: PPE must reject DS-field-only flows and consume explicit priority")
+if ("priority = rule->priority_valid ? rule->priority :" not in ppe or
+        "rt_tos2priority(dsfield)" not in ppe):
+    raise SystemExit("ERROR: PPE must prefer stable flow priority and fall back to DS-field QID")
 if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in ppe:
     raise SystemExit("ERROR: FOE QID is not derived from propagated priority")
 ppe_replace = function_body(ppe, "static int airoha_ppe_flow_offload_replace(")
 pon_ppe = function_body(ppe, "static int airoha_ppe_foe_entry_prepare(")
-guard_pos = ppe_replace.find("if (!rule->priority_valid)")
-priority_pos = ppe_replace.find("priority = rule->priority;")
+priority_pos = ppe_replace.find("priority = rule->priority_valid ? rule->priority :")
 prepare_pos = ppe_replace.find("err = airoha_ppe_foe_entry_prepare(")
-if min(guard_pos, priority_pos, prepare_pos) < 0 or not (guard_pos < priority_pos < prepare_pos):
-    raise SystemExit("ERROR: PPE must validate and copy flow priority before building the FOE entry")
+if min(priority_pos, prepare_pos) < 0 or not priority_pos < prepare_pos:
+    raise SystemExit("ERROR: PPE must resolve stable-priority/DS-field fallback before building the FOE entry")
 if "priority = priority % AIROHA_NUM_QOS_QUEUES;" not in pon_ppe:
     raise SystemExit("ERROR: PPE priority is not bounded to the eight hardware queues")
 if "rt_tos2priority(dsfield)" in pon_ppe:
-    raise SystemExit("ERROR: PPE must not recompute QID priority from packet-local DS-field")
+    raise SystemExit("ERROR: DS-field fallback belongs in flow replacement before FOE preparation")
 if "FIELD_PREP(AIROHA_FOE_QID, priority)" not in pon_ppe:
     raise SystemExit("ERROR: PPE FOE QID is not derived from the propagated priority")
 if "FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)" not in pon_ppe:
