@@ -1077,8 +1077,10 @@ jobs:
             echo "::warning::固件目录为空，跳过 Release"
             exit 0
           fi
-          # 固定 tag：仅 XG-040G-MD bare。
-          RELEASE_TAG=$(echo "${DEVICE_NAME}-${REPO_BRANCH}-bare" | sed 's/[^a-zA-Z0-9._-]/-/g')
+          # Isolate releases by GitHub branch so fix/experiment builds never overwrite master.
+          DEVICE_TAG="$(printf '%s' "$DEVICE_NAME" | sed 's/[^a-zA-Z0-9._-]/-/g')"
+          RELEASE_REF="$(printf '%s' "${GITHUB_REF_NAME:-$REPO_BRANCH}" | sed 's/[^a-zA-Z0-9._-]/-/g')"
+          RELEASE_TAG="${DEVICE_TAG}-${RELEASE_REF}-bare"
           echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           touch release.txt
           {
@@ -1091,7 +1093,8 @@ jobs:
             echo "| SoC | \`${SOC}\` |"
             echo "| 作者 | \`${FW_AUTHOR}\` |"
             echo "| 源码 | ${REPO_URL} |"
-            echo "| 分支 | \`${REPO_BRANCH}\` |"
+            echo "| 源码分支 | \`${REPO_BRANCH}\` |"
+            echo "| GitHub 工作流分支 | \`${GITHUB_REF_NAME}\` |"
             echo "| 提交 | \`$(cd "$BUILD_ROOT"/openwrt && git rev-parse --short HEAD)\` |"
             echo "| 编译时间 | $(date '+%Y-%m-%d %H:%M:%S') (Shanghai) |"
             echo '| 变体 | `bare`（无代理） |'
@@ -1141,6 +1144,7 @@ jobs:
           fail_on_unmatched_files: false
           files: |
             ${{ env.FIRMWARE }}/*.bin
+            ${{ env.FIRMWARE }}/*.fip
             ${{ env.FIRMWARE }}/*.ubi
             ${{ env.FIRMWARE }}/*.img
             ${{ env.FIRMWARE }}/*.img.gz
@@ -1164,7 +1168,9 @@ jobs:
         run: |
           set -Eeuo pipefail
           CURRENT_TAG="${{ steps.tag.outputs.release_tag }}"
-          EXPECTED_TAG="${DEVICE_NAME}-${REPO_BRANCH}-bare"
+          DEVICE_TAG="$(printf '%s' "$DEVICE_NAME" | sed 's/[^a-zA-Z0-9._-]/-/g')"
+          RELEASE_REF="$(printf '%s' "${GITHUB_REF_NAME:-$REPO_BRANCH}" | sed 's/[^a-zA-Z0-9._-]/-/g')"
+          EXPECTED_TAG="${DEVICE_TAG}-${RELEASE_REF}-bare"
           [ "$CURRENT_TAG" = "$EXPECTED_TAG" ] || { echo "::error::Unexpected release tag $CURRENT_TAG"; exit 1; }
           KEEP="toolchain-cache $CURRENT_TAG"
           gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate -q '.[].tag_name' |
@@ -1172,11 +1178,11 @@ jobs:
               [ -n "$tag" ] || continue
               if printf '%s\n' $KEEP | grep -qxF "$tag"; then
                 echo "Keep: $tag"
-              elif [[ "$tag" == immortalwrt-* ]]; then
-                echo "Delete historical firmware release: $tag"
+              elif [[ "$tag" == "${DEVICE_TAG}-${RELEASE_REF}-"* ]]; then
+                echo "Delete historical firmware release for this device/branch: $tag"
                 gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes </dev/null
               else
-                echo "Leave non-firmware release untouched: $tag"
+                echo "Leave other branch/non-firmware release untouched: $tag"
               fi
             done
       # Firmware history is not retained in Actions: Releases keep only the current MD
