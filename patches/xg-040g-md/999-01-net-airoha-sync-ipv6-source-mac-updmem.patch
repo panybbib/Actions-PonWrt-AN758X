@@ -78,7 +78,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
  	int wlan_etype = -EINVAL, dsa_port;
  	u32 pon_tag = 0;
  	u8 smac_id = 0xf;
-@@ -506,1 +550,5 @@
+@@ -506,1 +554,5 @@
  						info.wcid);
 +			if (!is_bridge && type != PPE_PKT_TYPE_BRIDGE)
 +				smac_id = airoha_ppe_get_lan_smac_id(
@@ -110,9 +110,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
  		}
  	}
  	if (slave_dev)
-@@ -1499,3 +1564,4 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
- 	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
- 					   &data, l4proto, dsfield, priority,
+@@ -1503,1 +1503,2 @@
 -					   &egress_dev);
 +					   &egress_dev,
 +					   rule->is_bridge);
