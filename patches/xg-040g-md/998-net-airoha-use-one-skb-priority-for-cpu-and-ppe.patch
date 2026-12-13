@@ -20,7 +20,7 @@ the PON T-CONT/LLID channel, NBQ and GEM metadata remain unchanged.
 +	queue = skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -1427,4 +1427,9 @@
+@@ -1427,7 +1427,12 @@
  	if (!is_valid_ether_addr(data.eth.h_source) ||
  	    !is_valid_ether_addr(data.eth.h_dest))
  		return -EINVAL;
