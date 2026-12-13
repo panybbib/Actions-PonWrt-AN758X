@@ -16,13 +16,9 @@ Signed-off-by: Tao Gong <gongtao0607@gmail.com>
 ---
 --- a/drivers/net/dsa/mt7530.c
 +++ b/drivers/net/dsa/mt7530.c
-@@ -3274,6 +3274,7 @@
- 	 * forwarded to the numerically smallest CPU port whose conduit
- 	 * interface is up.
- 	 */
+@@ -3278,2 +3278,3 @@
 -	if (priv->id != ID_MT7530 && priv->id != ID_MT7621 &&
 -	    priv->id != ID_EN7528)
 +	if (priv->id != ID_MT7530 && priv->id != ID_MT7621 &&
 +	    priv->id != ID_EN7528 && priv->id != ID_EN7581 &&
 +	    priv->id != ID_AN7583)
- 		return;
