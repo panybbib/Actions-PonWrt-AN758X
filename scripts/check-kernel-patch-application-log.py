@@ -56,6 +56,15 @@ EXPECTED_FILES = {
         "drivers/net/ethernet/airoha/airoha_eth.c",
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
+    "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "999-mt7530-trap-frames-to-conduit.patch": {
+        "drivers/net/dsa/mt7530.c",
+    },
 }
 
 EXPECTED_HUNKS = {
@@ -69,6 +78,9 @@ EXPECTED_HUNKS = {
     "996-z-net-airoha-count-rx-drop-descriptors.patch": 1,
     "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
+    "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": 3,
+    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": 4,
+    "999-mt7530-trap-frames-to-conduit.patch": 1,
 }
 
 EXPECTED_NEW_FILES = {
