@@ -78,7 +78,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
  	int wlan_etype = -EINVAL, dsa_port;
  	u32 pon_tag = 0;
  	u8 smac_id = 0xf;
-@@ -506,4 +551,8 @@
+@@ -504,6 +548,10 @@
  			wlan_etype = FIELD_PREP(AIROHA_FOE_MAC_WDMA_BAND,
  						info.idx) |
  				     FIELD_PREP(AIROHA_FOE_MAC_WDMA_WCID,
@@ -87,6 +87,8 @@ and PON T-CONT/LLID/GEM metadata untouched.
 +				smac_id = airoha_ppe_get_lan_smac_id(
 +					eth, data->eth.h_source,
 +					type >= PPE_PKT_TYPE_IPV6_ROUTE_3T);
+ 		} else {
+ 			struct airoha_gdm_dev *dev = netdev_priv(netdev);
 @@ -602,7 +650,24 @@
  				/* PON NBOQ and QDMA CHAN both carry T-CONT or LLID. */
  				val |= FIELD_PREP(AIROHA_FOE_IB2_NBQ, channel);
