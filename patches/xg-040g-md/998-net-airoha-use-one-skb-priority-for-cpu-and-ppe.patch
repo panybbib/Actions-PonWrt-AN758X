@@ -12,24 +12,16 @@ the PON T-CONT/LLID channel, NBQ and GEM metadata remain unchanged.
 
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -15,1 +15,2 @@
- #include <net/dst_metadata.h>
+@@ -15,0 +16 @@
 +#include <net/skb_qos_priority.h>
 @@ -1940,1 +1940,1 @@
 -	queue = skb->priority % AIROHA_NUM_QOS_QUEUES;
 +	queue = skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -1427,7 +1427,12 @@
- 	if (!is_valid_ether_addr(data.eth.h_source) ||
- 	    !is_valid_ether_addr(data.eth.h_dest))
- 		return -EINVAL;
- 
+@@ -1430,0 +1431,5 @@
 +	/* DS-field fallback is packet-local; only explicit priority is stable. */
 +	if (!rule->priority_valid)
 +		return -EOPNOTSUPP;
 +	priority = rule->priority;
 +
- 	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
- 					   &data, l4proto, dsfield, priority,
- 					   &egress_dev);
