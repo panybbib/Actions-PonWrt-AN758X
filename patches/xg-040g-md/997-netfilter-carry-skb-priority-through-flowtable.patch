@@ -6,8 +6,9 @@ per-packet IPv4 TOS-derived priority remains packet-local in software,
 while hardware can classify those packets using the DSCP match.
 
 Carry the retained value and a validity marker into both directional flow
-rules. The Airoha PPE can then select its QID only when a stable flow
-priority exists, without conflating DSCP metadata with queue priority.
+rules. A zero value is the generic flowtable's sentinel for no stable
+flow-level override (for example, packet-local IPv4 TOS priority); it must
+not veto offload. The PPE falls back to the flow's DS field for its QID.
 The shared CPU helper keeps skb priority first, with IPv4/IPv6 DS-field
 fallback for CPU-transmitted packets.
 
@@ -85,8 +86,9 @@ fallback for CPU-transmitted packets.
 +#endif /* _NET_SKB_QOS_PRIORITY_H */
 --- a/net/netfilter/nft_flow_offload.c
 +++ b/net/netfilter/nft_flow_offload.c
-@@ -161,2 +161,3 @@
+@@ -161,2 +161,4 @@
  	flow->priority = nft_flow_offload_priority(pkt);
++	/* Zero is the 708 sentinel for no stable flow-level priority override. */
 +	flow->priority_valid = !!flow->priority;
  
 --- a/net/netfilter/nf_flow_table_offload.c
