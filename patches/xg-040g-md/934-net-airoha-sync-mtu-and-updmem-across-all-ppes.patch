@@ -12,14 +12,16 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -113,5 +113,5 @@
+@@ -107,7 +107,7 @@
  	struct airoha_gdm_port *port = dev->port;
  	struct airoha_eth *eth = dev->eth;
  	struct airoha_qdma *qdma;
 -	int i, ppe_id, index;
 +	int i, index;
  	u32 len = 0;
-@@ -135,9 +135,9 @@
+ 
+ 	qdma = airoha_qdma_deref(dev);
+@@ -129,11 +129,11 @@
  	}
  	len += VLAN_ETH_HLEN + 16;
  
@@ -33,28 +35,33 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
 +			      FP_EGRESS_MTU_MASK(index),
 +			      __field_prep(FP_EGRESS_MTU_MASK(index), len));
  }
-@@ -2163,18 +2163,22 @@
+ 
+ static void airoha_ppe_hw_init(struct airoha_ppe *ppe)
+@@ -1852,20 +1852,25 @@
  {
  	struct airoha_gdm_port *port = dev->port;
  	struct airoha_eth *eth = dev->eth;
 -	u32 val;
-+	u32 val_lo, val_hi;
-+	int i;
- 
+-
 -	val = (addr[2] << 24) | (addr[3] << 16) | (addr[4] << 8) | addr[5];
 -	airoha_fe_wr(eth, REG_UPDMEM_DATA(0), val);
 -	airoha_fe_wr(eth, REG_UPDMEM_CTRL(0),
 -		     FIELD_PREP(PPE_UPDMEM_ADDR_MASK, port->id) |
 -		     PPE_UPDMEM_WR_MASK | PPE_UPDMEM_REQ_MASK);
-+	val_lo = (addr[2] << 24) | (addr[3] << 16) | (addr[4] << 8) | addr[5];
-+	val_hi = (addr[0] << 8) | addr[1];
- 
+-
 -	val = (addr[0] << 8) | addr[1];
 -	airoha_fe_wr(eth, REG_UPDMEM_DATA(0), val);
 -	airoha_fe_wr(eth, REG_UPDMEM_CTRL(0),
 -		     FIELD_PREP(PPE_UPDMEM_ADDR_MASK, port->id) |
 -		     FIELD_PREP(PPE_UPDMEM_OFFSET_MASK, 1) |
 -		     PPE_UPDMEM_WR_MASK | PPE_UPDMEM_REQ_MASK);
++	u32 val_lo, val_hi;
++	int i;
++
++	val_lo = ((u32)addr[2] << 24) | ((u32)addr[3] << 16) |
++		 ((u32)addr[4] << 8) | addr[5];
++	val_hi = ((u32)addr[0] << 8) | addr[1];
++
 +	for (i = 0; i < eth->soc->num_ppe; i++) {
 +		airoha_fe_wr(eth, REG_UPDMEM_DATA(i), val_lo);
 +		airoha_fe_wr(eth, REG_UPDMEM_CTRL(i),
