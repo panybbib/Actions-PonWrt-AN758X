@@ -55,7 +55,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	struct airoha_gdm_dev *dev;
  	unsigned int i, j;
  
-@@ -4211,10 +4233,7 @@ int airoha_eth_pon_replace_flows(
+@@ -4211,10 +4233,14 @@ int airoha_eth_pon_replace_flows(
  		}
  	}
  
@@ -65,16 +65,16 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 -	kfree(old);
 +	airoha_eth_pon_commit_config(dev, table, 0);
 +	if (!count)
-+		netdev_info(netdev, "PON PPE flow mappings cleared\\n");
++		netdev_info(netdev, "PON PPE flow mappings cleared\n");
 +	for (i = 0; i < count; i++)
 +		netdev_info(netdev,
-+			    "PON PPE flow map: vid=%u pbit_mask=0x%02x gem=%u tcont=%u\\n",
++			    "PON PPE flow map: vid=%u pbit_mask=0x%02x gem=%u tcont=%u\n",
 +			    flows[i].vlan_id, flows[i].pbit_mask,
 +			    flows[i].gem_id, flows[i].tcont);
  	return 0;
  }
  EXPORT_SYMBOL_GPL(airoha_eth_pon_replace_flows);
-@@ -4247,12 +4266,11 @@ int airoha_eth_pon_configure_epon(struct net_device *netdev, u8 channel,
+@@ -4247,12 +4273,11 @@ int airoha_eth_pon_configure_epon(struct net_device *netdev, u8 channel,
  		return -EOPNOTSUPP;
  	if (valid && channel >= 32)
  		return -ERANGE;
