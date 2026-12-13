@@ -35,8 +35,6 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
 +			      FP_EGRESS_MTU_MASK(index),
 +			      __field_prep(FP_EGRESS_MTU_MASK(index), len));
  }
- 
- static void airoha_ppe_hw_init(struct airoha_ppe *ppe)
 @@ -1852,18 +1852,23 @@
  {
  	struct airoha_gdm_port *port = dev->port;
