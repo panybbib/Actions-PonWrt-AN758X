@@ -78,7 +78,11 @@ and PON T-CONT/LLID/GEM metadata untouched.
  	int wlan_etype = -EINVAL, dsa_port;
  	u32 pon_tag = 0;
  	u8 smac_id = 0xf;
-@@ -506,0 +551,4 @@
+@@ -547,4 +547,8 @@
+ 			wlan_etype = FIELD_PREP(AIROHA_FOE_MAC_WDMA_BAND,
+ 						info.idx) |
+ 				     FIELD_PREP(AIROHA_FOE_MAC_WDMA_WCID,
+ 						info.wcid);
 +			if (!is_bridge && type != PPE_PKT_TYPE_BRIDGE)
 +				smac_id = airoha_ppe_get_lan_smac_id(
 +					eth, data->eth.h_source,
