@@ -688,8 +688,11 @@ jobs:
             999-mt7530-trap-frames-to-conduit.patch; do
             [ -s "$PATCH_DIR/$name" ] && cp "$PATCH_DIR/$name" "$OUT/patches/"
           done
-          if [ -d "$OUT/patches" ]; then
-            (cd "$OUT/patches" && sha256sum *.patch > SHA256SUMS)
+          if compgen -G "$OUT/patches/*.patch" > /dev/null; then
+            (cd "$OUT/patches" && sha256sum -- *.patch > SHA256SUMS)
+          else
+            printf 'No staged kernel patches were available; inspect the preflight failure above.\\n' > "$OUT/PATCHES_UNAVAILABLE.txt"
+            echo "::warning::No staged kernel patches captured; this is a secondary diagnostic condition, not the original build failure."
           fi
           if [ -f "$RUNNER_TEMP/an7581-kernel-patch-apply.log" ]; then
             cp "$RUNNER_TEMP/an7581-kernel-patch-apply.log" "$OUT/"
