@@ -256,7 +256,7 @@ def function_body(source, signature):
     start = source.find(signature)
     if start < 0:
         raise SystemExit(f"ERROR: missing function {signature}")
-    end = source.find("\\n}\\n", start)
+    end = source.find("\n}\n", start)
     if end < 0:
         raise SystemExit(f"ERROR: cannot delimit {signature}")
     return source[start:end + 2]
@@ -265,7 +265,7 @@ foe = function_body(ppe, "static int airoha_ppe_foe_entry_prepare(")
 wdma = foe.find("wlan_etype = FIELD_PREP(AIROHA_FOE_MAC_WDMA_BAND,")
 expr_end = foe.find("info.wcid);", wdma)
 resolver = foe.find("smac_id = airoha_ppe_get_lan_smac_id(", wdma)
-wdma_else = foe.find("\\n\\t\\t} else {", expr_end)
+wdma_else = foe.find("\n\t\t} else {", expr_end)
 guard = foe.rfind("if (!is_bridge && type != PPE_PKT_TYPE_BRIDGE)", wdma, resolver)
 if min(wdma, expr_end, resolver, wdma_else, guard) < 0:
     raise SystemExit("ERROR: WDMA wlan_etype/SMAC resolver structure is incomplete")
