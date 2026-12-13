@@ -83,6 +83,13 @@ EXPECTED_HUNKS = {
     "999-mt7530-trap-frames-to-conduit.patch": 1,
 }
 
+STRICT_PATCHES = {
+    "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch",
+    "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch",
+    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch",
+    "999-mt7530-trap-frames-to-conduit.patch",
+}
+
 EXPECTED_NEW_FILES = {
     "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": "include/linux/airoha-eth.h",
     "997-netfilter-carry-skb-priority-through-flowtable.patch": "include/net/skb_qos_priority.h",
@@ -113,6 +120,7 @@ def main() -> int:
     log_text = log_path.read_text(encoding="utf-8", errors="replace")
 
     seen = set()
+    strict_seen = set()
     patched_files = {name: set() for name in EXPECTED_FILES}
     logged_hunks = {name: 0 for name in EXPECTED_FILES}
     failures = []
@@ -130,6 +138,9 @@ def main() -> int:
 
         if not active:
             continue
+
+        if "[PATCH WRAPPER] strict fuzz=0:" in line:
+            strict_seen.add(active)
 
         file_match = re.search(r"(?:patching|checking) file (.+?)\s*$", line)
         if file_match:
@@ -157,6 +168,10 @@ def main() -> int:
             re.I,
         ):
             failures.append(f"{active}:{line_number}: {line.strip()}")
+
+    for name in STRICT_PATCHES:
+        if name in seen and name not in strict_seen:
+            failures.append(f"{name}: strict --fuzz=0 patch wrapper was not observed")
 
     for name, expected_files in EXPECTED_FILES.items():
         if name not in seen:
