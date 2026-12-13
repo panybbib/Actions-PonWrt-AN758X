@@ -590,7 +590,7 @@ jobs:
 
           # Make patch application observable: GNU patch is normally quiet for
           # exact-context hunks, which hid missing PON sections in Run #284.
-          # Force zero fuzz only for the three dependent PON/PPE patches.
+          # Enforce zero fuzz for the AN7581 MTU/UPDMEM, PON/PPE/QoS, IPv6 SMAC and MT7530 patches.
           cat > "$RUNNER_TEMP/patch-verbose" <<'PATCH_WRAPPER'
           #!/bin/sh
           set -u
@@ -603,7 +603,10 @@ jobs:
              grep -Fq 'Subject: [PATCH] net: airoha: export read-only dual-QDMA runtime telemetry' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: count QDMA RX drops after PON path integration' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] netfilter: expose stable flow priority to Airoha PPE' "$patch_input" || \
-             grep -Fq 'Subject: [PATCH] net: airoha: use one skb priority for CPU and PPE QDMA queues' "$patch_input"; then
+             grep -Fq 'Subject: [PATCH] net: airoha: use one skb priority for CPU and PPE QDMA queues' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: synchronize MTU and IPv6 source-MAC memory across PPEs' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: synchronize routed IPv6 source MAC for AN7581' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: dsa: mt7530: trap frames to conduit in MFC on EN7581 and AN7583' "$patch_input"; then
             patch --fuzz=0 --verbose "$@" < "$patch_input" || status=$?
           else
             patch --verbose "$@" < "$patch_input" || status=$?
@@ -645,6 +648,7 @@ jobs:
               drivers/net/ethernet/airoha/airoha_eth.h \
               drivers/net/ethernet/airoha/airoha_regs.h \
               drivers/net/ethernet/airoha/airoha_ppe.c \
+              drivers/net/dsa/mt7530.c \
               drivers/net/ethernet/airoha/airoha_ppe_debugfs.c \
               drivers/net/ethernet/airoha/airoha_npu.c \
               include/linux/airoha-eth.h \
@@ -674,11 +678,14 @@ jobs:
           for name in \
             922-net-airoha-add-AN7581-PON-data-and-control-paths.patch \
             923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch \
+            934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch \
             925-net-airoha-add-PON-PPE-offload-metadata.patch \
             996-net-airoha-export-dual-qdma-runtime-telemetry.patch \
             996-z-net-airoha-count-rx-drop-descriptors.patch \
             997-netfilter-carry-skb-priority-through-flowtable.patch \
-            998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch; do
+            998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch \
+            999-01-net-airoha-sync-ipv6-source-mac-updmem.patch \
+            999-mt7530-trap-frames-to-conduit.patch; do
             [ -s "$PATCH_DIR/$name" ] && cp "$PATCH_DIR/$name" "$OUT/patches/"
           done
           if [ -d "$OUT/patches" ]; then
