@@ -12,7 +12,7 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -107,7 +107,7 @@
+@@ -107,6 +107,6 @@
  	struct airoha_gdm_port *port = dev->port;
  	struct airoha_eth *eth = dev->eth;
  	struct airoha_qdma *qdma;
@@ -21,7 +21,7 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
  	u32 len = 0;
  
  	qdma = airoha_qdma_deref(dev);
-@@ -129,11 +129,11 @@
+@@ -129,9 +129,9 @@
  	}
  	len += VLAN_ETH_HLEN + 16;
  
@@ -37,7 +37,7 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
  }
  
  static void airoha_ppe_hw_init(struct airoha_ppe *ppe)
-@@ -1852,20 +1852,25 @@
+@@ -1852,18 +1852,23 @@
  {
  	struct airoha_gdm_port *port = dev->port;
  	struct airoha_eth *eth = dev->eth;
