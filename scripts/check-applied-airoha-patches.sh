@@ -245,4 +245,60 @@ PY
 # expected and do not indicate a failed hunk. Only .rej files are failures.
 REJECTS="$(find "$KERNEL_DIR" -name '*.rej' -print)"
 [ -z "$REJECTS" ] || { printf '%s\n' "$REJECTS"; die "Patch reject files remain in the prepared kernel tree"; }
+python3 - "$PPE" "$KERNEL_DIR/drivers/net/dsa/mt7530.c" <<'PY'
+from pathlib import Path
+import sys
+
+ppe = Path(sys.argv[1]).read_text(encoding="utf-8")
+mt7530 = Path(sys.argv[2]).read_text(encoding="utf-8")
+
+def function_body(source, signature):
+    start = source.find(signature)
+    if start < 0:
+        raise SystemExit(f"ERROR: missing function {signature}")
+    end = source.find("\\n}\\n", start)
+    if end < 0:
+        raise SystemExit(f"ERROR: cannot delimit {signature}")
+    return source[start:end + 2]
+
+foe = function_body(ppe, "static int airoha_ppe_foe_entry_prepare(")
+wdma = foe.find("wlan_etype = FIELD_PREP(AIROHA_FOE_MAC_WDMA_BAND,")
+expr_end = foe.find("info.wcid);", wdma)
+resolver = foe.find("smac_id = airoha_ppe_get_lan_smac_id(", wdma)
+wdma_else = foe.find("\\n\\t\\t} else {", expr_end)
+guard = foe.rfind("if (!is_bridge && type != PPE_PKT_TYPE_BRIDGE)", wdma, resolver)
+if min(wdma, expr_end, resolver, wdma_else, guard) < 0:
+    raise SystemExit("ERROR: WDMA wlan_etype/SMAC resolver structure is incomplete")
+if not (wdma < expr_end < resolver < wdma_else and guard < resolver):
+    raise SystemExit("ERROR: routed IPv6 SMAC resolver must follow the complete WDMA FIELD_PREP expression inside its success branch")
+
+upd = function_body(ppe, "void airoha_ppe_init_upd_mem(")
+for marker in ("((u32)addr[2] << 24)", "((u32)addr[3] << 16)",
+               "for (i = 0; i < eth->soc->num_ppe; i++)",
+               "REG_UPDMEM_DATA(i)", "REG_UPDMEM_CTRL(i)"):
+    if marker not in upd:
+        raise SystemExit(f"ERROR: UPDMEM all-PPE/unsigned packing invariant missing: {marker}")
+
+mt_start = mt7530.find("mt753x_conduit_state_change(")
+if mt_start < 0:
+    raise SystemExit("ERROR: MT7530 conduit state-change function missing")
+brace = mt7530.find("{", mt_start)
+depth = 0
+mt_end = -1
+for pos in range(brace, len(mt7530)):
+    if mt7530[pos] == "{":
+        depth += 1
+    elif mt7530[pos] == "}":
+        depth -= 1
+        if depth == 0:
+            mt_end = pos
+            break
+if brace < 0 or mt_end < 0:
+    raise SystemExit("ERROR: cannot delimit MT7530 conduit state-change function")
+mt_body = mt7530[brace:mt_end]
+if "ID_EN7581" not in mt_body or "ID_AN7583" not in mt_body:
+    raise SystemExit("ERROR: MT7530 conduit MFC condition omits EN7581 or AN7583")
+print("[OK] WDMA IPv6 SMAC placement, all-PPE UPDMEM packing and MT7530 conduit IDs verified")
+PY
+
 echo "[OK] Pinned Linux 6.18 kernel patch series applied; AN7581 PON/PPE/NPU postconditions verified."
