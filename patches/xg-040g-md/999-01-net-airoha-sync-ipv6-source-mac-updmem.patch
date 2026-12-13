@@ -14,7 +14,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -459,18 +459,62 @@
+@@ -459,12 +459,56 @@
  	rcu_read_unlock();
  
  	return slave_dev;
@@ -78,8 +78,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
  	int wlan_etype = -EINVAL, dsa_port;
  	u32 pon_tag = 0;
  	u8 smac_id = 0xf;
-@@ -503,7 +547,11 @@
- 			wlan_etype = FIELD_PREP(AIROHA_FOE_MAC_WDMA_BAND,
+@@ -504,6 +548,10 @@
  						info.idx) |
  				     FIELD_PREP(AIROHA_FOE_MAC_WDMA_WCID,
  						info.wcid);
@@ -90,7 +89,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
  		} else {
  			struct airoha_gdm_dev *dev = netdev_priv(netdev);
  			struct airoha_gdm_port *port;
-@@ -602,7 +650,24 @@
+@@ -567,7 +615,24 @@
  				/* PON NBOQ and QDMA CHAN both carry T-CONT or LLID. */
  				val |= FIELD_PREP(AIROHA_FOE_IB2_NBQ, channel);
  
@@ -116,7 +115,13 @@ and PON T-CONT/LLID/GEM metadata untouched.
  		}
  	}
  	if (slave_dev)
-@@ -1503,1 +1503,2 @@
+@@ -1435,7 +1500,8 @@
+ 
+ 	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
+ 					   &data, l4proto, dsfield, priority,
 -					   &egress_dev);
 +					   &egress_dev,
 +					   rule->is_bridge);
+ 	if (err) {
+ 		if (err == -EOPNOTSUPP && egress_dev &&
+ 		    test_bit(AIROHA_DEV_F_PON, &egress_dev->flags))
