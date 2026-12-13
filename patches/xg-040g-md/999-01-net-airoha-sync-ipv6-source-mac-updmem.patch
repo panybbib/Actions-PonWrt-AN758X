@@ -14,7 +14,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -459,12 +459,56 @@
+@@ -459,18 +459,62 @@
  	rcu_read_unlock();
  
  	return slave_dev;
