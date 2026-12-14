@@ -175,8 +175,6 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
  
 +void airoha_ppe_flush_egress_flows(struct airoha_gdm_dev *dev)
 +{
-+	struct airoha_eth *eth = dev->eth;
-+
 +	mutex_lock(&flow_offload_mutex);
 +	airoha_ppe_remove_egress_flows(dev);
 +	mutex_unlock(&flow_offload_mutex);
