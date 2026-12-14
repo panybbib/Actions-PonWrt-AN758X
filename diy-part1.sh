@@ -203,7 +203,6 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
-  "999-02-net-airoha-disable-an7581-lan-fast-path.patch"
 )
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
@@ -278,7 +277,6 @@ grep -Fq 'airoha_ppe_get_lan_smac_id' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-
 grep -Fq 'airoha_ppe_init_upd_mem' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 UPDMEM refresh missing"
 grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch does not preserve bridge flow semantics"
 grep -Fq 'bool is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch is not rebased on the bridge-flow API"
-grep -Fq '!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch" || die "AN7581 LAN fast-path exclusion missing"
 echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
 
 # Add the SkyHigh SPI-NAND robust-read workaround.
