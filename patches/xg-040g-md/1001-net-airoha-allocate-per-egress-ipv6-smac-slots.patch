@@ -42,11 +42,11 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
  
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -1780,3 +1780,4 @@ static int airoha_set_macaddr(struct airoha_gdm_dev *dev, const u8 *addr)
- 	reg = airoha_is_lan_gdm_dev(dev) ? REG_FE_LAN_MAC_H : REG_FE_WAN_MAC_H;
- 	val = (addr[0] << 16) | (addr[1] << 8) | addr[2];
+@@ -1894,3 +1894,4 @@ static int airoha_dev_set_macaddr(struct net_device *netdev, void *p)
+ 	eth_commit_mac_addr_change(netdev, p);
 +	airoha_ppe_flush_egress_flows(dev);
- 	airoha_fe_wr(eth, reg, val);
+ 
+ 	return 0;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
 @@ -8,6 +8,101 @@
