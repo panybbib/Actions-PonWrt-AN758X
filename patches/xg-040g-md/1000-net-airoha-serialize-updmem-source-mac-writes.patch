@@ -22,14 +22,14 @@ per-egress-identity allocation change.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -8,6 +8,7 @@
+@@ -8,5 +8,6 @@
  
  static DEFINE_MUTEX(flow_offload_mutex);
 +static DEFINE_MUTEX(updmem_mutex);
  static DEFINE_SPINLOCK(ppe_lock);
  
  static const struct rhashtable_params airoha_flow_table_params = {
-@@ -1787,9 +1788,11 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
+@@ -1787,7 +1788,9 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
  	struct airoha_eth *eth = dev->eth;
  	u32 val_lo, val_hi;
  	int i;
@@ -39,7 +39,7 @@ per-egress-identity allocation change.
  	val_lo = ((u32)addr[2] << 24) | ((u32)addr[3] << 16) |
  		 ((u32)addr[4] << 8) | addr[5];
  	val_hi = ((u32)addr[0] << 8) | addr[1];
-@@ -1804,5 +1807,7 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
+@@ -1804,4 +1807,6 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
  			     FIELD_PREP(PPE_UPDMEM_OFFSET_MASK, 1) |
  			     PPE_UPDMEM_WR_MASK | PPE_UPDMEM_REQ_MASK);
  	}
