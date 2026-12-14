@@ -59,6 +59,37 @@ The source commit cites vendor SDK revision `lotusmomo/airoha_sdk@32b5aa356c2406
 - Patch 995 addresses a mailbox doorbell race reported with the vendor MT7916 98K Wi-Fi firmware. Do not apply it to the generic XG-040G-MD NPU firmware without reproducing the same mailbox failure.
 - Patch 991 replaces AN7581 NPU PPE initialization with a large direct-CPU register-programming sequence and changes PPE lifecycle handling. It is a materially different hardware initialization strategy, not a small compatibility fix. It is deferred until the 931/932 series has been built and tested on XG-040G-MD and a specific NPU/PPE initialization failure justifies evaluating it.
 
+## Routed IPv6 ACK stalls: UPDMEM / SMAC audit (2026-12-14)
+
+The routed IPv6 flow path is distinct from the IPv4 HNAPT path:
+
+1. Linux `nf_flow_rule_route_ipv6()` emits Ethernet source-address mangles from the selected egress route.
+2. `airoha_ppe_flow_offload_replace()` decodes those ETH mangle actions into `data.eth.h_source`.
+3. `airoha_ppe_foe_entry_prepare()` writes an SMAC selector into the IPv6 FOE metadata; the actual MAC is resolved by PPE through UPDMEM.
+4. The flow template is linked by `airoha_ppe_foe_flow_commit_entry()`; when the PPE learns the matching packet, `airoha_ppe_foe_insert_entry()` commits the hardware entry.
+5. For the PON GDM egress case, local patch `999-01` uses the GDM port ID as the SMAC ID and programs that UPDMEM slot from the flow's egress source MAC.
+
+This exposes two separate correctness requirements:
+
+- **Writer serialization:** `airoha_ppe_init_upd_mem()` writes two words through shared per-PPE DATA/CTRL registers. The flowtable callback and netdev address setup can call this helper from different execution paths. They must not interleave the two-word update. Patch `1000` adds a dedicated leaf mutex around the complete all-PPE sequence; it deliberately does not acquire `flow_offload_mutex`, avoiding recursive lock ordering from QoS/open paths.
+- **SMAC identity uniqueness:** `999-01` still uses `port->id` for PON egress. If two VLAN/netdev egress identities on the same GDM port have different source MAC addresses, they overwrite the same UPDMEM slot. The later flow can therefore change the source MAC used by already-bound IPv6 FOE entries. Patch `1000` does not solve this; a complete fix needs per-egress-identity SMAC slot allocation, reference counting, programming, and release on flow destroy / mapping invalidation. The hardware exposes a 4-bit UPDMEM address field while the FOE SMAC selector is 5 bits and `0xf` is the keep-original-MAC marker; allocation must respect the actual board's reserved GDM/DSA identities and cannot simply assign arbitrary values.
+
+The October 2026 upstream discussion for Nokia XG-040G-MD / AN7581 / GPON / PPPoE service-VLAN traffic reports the same broad symptom and identifies stale IPv6 egress source-MAC resolution as a cause. The discussion also rejects a naive per-port rewrite as a complete multi-VLAN solution because separate VLAN identities can overwrite the shared slot. This is strong corroborating evidence, not proof that every packet in the 2026-12-14 capture was lost for this exact reason.
+
+### Important capture interpretation
+
+A packet absent from `br-lan` and `pppoe-wan` captures may have bypassed those CPU capture hooks after PPE binding. That observation alone does not prove it was dropped at the PPE ingress. A stale or incorrect source MAC can instead cause a frame to leave the physical PON path and be discarded upstream. Confirm this by capturing the physical `pon0` egress with Ethernet headers (or using an external optical/Ethernet mirror where available), and compare the source MAC against the expected PON service MAC while reproducing HW=1. Also compare the source MAC used by a known-good HW=0 transfer.
+
+### Patch 1000 validation
+
+Patch `1000-net-airoha-serialize-updmem-source-mac-writes.patch` is a narrow race-prevention change, not a complete multi-VLAN SMAC allocator. Validate it independently:
+
+- Confirm the full Linux 6.18 patch series applies cleanly and the kernel compiles.
+- Keep `flow_offloading_hw=0` as the default/rollback state.
+- With a test image, run repeated IPv6 downloads under HW=1 while repeatedly bringing the PON netdev up/down and exercising its MAC-address setup path; compare results against the unpatched image.
+- Capture physical PON egress L2 headers and verify the source MAC is stable across all PPE-bound IPv6 flows.
+- Test two simultaneous IPv6 egress identities with different source MACs on the same GDM port. If the source MAC of an earlier flow changes after creating the second flow, the per-port SMAC alias remains and patch 1000 must not be treated as a full fix.
+
 ## XG-040G-MD A/B test matrix
 
 Use identical topology, PPPoE credentials, MTU, endpoint NICs, test duration and iperf3 parameters for each mode. Test from a clean reboot or flush existing conntrack state between modes so old entries do not contaminate the result.
