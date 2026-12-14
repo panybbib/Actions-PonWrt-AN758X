@@ -293,6 +293,7 @@ grep -Fq 'AIROHA_PPE_SMAC_ID_LAST' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-p
 grep -Fq 'airoha_ppe_init_upd_mem_id' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Indexed all-PPE UPDMEM writer missing"
 grep -Fq 'airoha_ppe_smac_get' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Per-egress SMAC allocator missing"
 grep -Fq 'airoha_ppe_smac_put' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Per-egress SMAC release path missing"
+grep -Fq 'airoha_ppe_flush_egress_flows' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Egress MAC-change flow invalidation missing"
 grep -Fq 'return -ENOSPC' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "SMAC pool exhaustion must fail closed"
 python3 - "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" <<'PY'
 from pathlib import Path
