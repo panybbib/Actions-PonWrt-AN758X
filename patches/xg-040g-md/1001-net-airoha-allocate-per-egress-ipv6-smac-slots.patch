@@ -149,7 +149,7 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
 +	list_del(&entry->list);
 +	kfree(entry);
 +}
-
++
 +static void airoha_ppe_smac_cleanup(struct airoha_eth *eth)
 +{
 +	struct airoha_ppe_smac_entry *entry, *tmp;
