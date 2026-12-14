@@ -72,7 +72,7 @@ The routed IPv6 flow path is distinct from the IPv4 HNAPT path:
 This exposes two separate correctness requirements:
 
 - **Writer serialization:** `airoha_ppe_init_upd_mem()` writes two words through shared per-PPE DATA/CTRL registers. The flowtable callback and netdev address setup can call this helper from different execution paths. They must not interleave the two-word update. Patch `1000` adds a dedicated leaf mutex around the complete all-PPE sequence; it deliberately does not acquire `flow_offload_mutex`, avoiding recursive lock ordering from QoS/open paths.
-- **SMAC identity uniqueness:** `999-01` still uses `port->id` for PON egress. If two VLAN/netdev egress identities on the same GDM port have different source MAC addresses, they overwrite the same UPDMEM slot. The later flow can therefore change the source MAC used by already-bound IPv6 FOE entries. Patch `1000` does not solve this; a complete fix needs per-egress-identity SMAC slot allocation, reference counting, programming, and release on flow destroy / mapping invalidation. The hardware exposes a 4-bit UPDMEM address field while the FOE SMAC selector is 5 bits and `0xf` is the keep-original-MAC marker; allocation must respect the actual board's reserved GDM/DSA identities and cannot simply assign arbitrary values.
+- **SMAC identity uniqueness:** `999-01` originally reused `port->id` for PON egress, allowing different source MACs on the same GDM port to overwrite one UPDMEM slot. Patch `1001` now implements per-egress identity allocation for AN7581 routed IPv6 GDM egress: `(eth, egress GDM device, source MAC)` maps to one ID, identical identities share it with a reference count, and different MAC identities cannot overwrite one another. It reserves GDM slots 0..4 and the `0xf` keep-original selector, using dynamic IDs 5..14. The indexed writer programs every PPE before FOE commit. References are released on failed replace, flow destroy, PON mapping invalidation, and committed netdev MAC changes. Pool exhaustion fails closed with `-ENOSPC` rather than reusing a live slot. Patch `1000` remains the separate register-sequence serialization prerequisite.
 
 The October 2026 upstream discussion for Nokia XG-040G-MD / AN7581 / GPON / PPPoE service-VLAN traffic reports the same broad symptom and identifies stale IPv6 egress source-MAC resolution as a cause. The discussion also rejects a naive per-port rewrite as a complete multi-VLAN solution because separate VLAN identities can overwrite the shared slot. This is strong corroborating evidence, not proof that every packet in the 2026-12-14 capture was lost for this exact reason.
 
@@ -80,15 +80,16 @@ The October 2026 upstream discussion for Nokia XG-040G-MD / AN7581 / GPON / PPPo
 
 A packet absent from `br-lan` and `pppoe-wan` captures may have bypassed those CPU capture hooks after PPE binding. That observation alone does not prove it was dropped at the PPE ingress. A stale or incorrect source MAC can instead cause a frame to leave the physical PON path and be discarded upstream. Confirm this by capturing the physical `pon0` egress with Ethernet headers (or using an external optical/Ethernet mirror where available), and compare the source MAC against the expected PON service MAC while reproducing HW=1. Also compare the source MAC used by a known-good HW=0 transfer.
 
-### Patch 1000 validation
+### Patch 1000/1001 validation
 
-Patch `1000-net-airoha-serialize-updmem-source-mac-writes.patch` is a narrow race-prevention change, not a complete multi-VLAN SMAC allocator. Validate it independently:
+Patches `1000` and `1001` are now staged together. Static hunk-count validation is not a substitute for applying the full Linux 6.18 series, compiling, and exercising the device. Validate them independently:
 
 - Confirm the full Linux 6.18 patch series applies cleanly and the kernel compiles.
 - Keep `flow_offloading_hw=0` as the default/rollback state.
 - With a test image, run repeated IPv6 downloads under HW=1 while repeatedly bringing the PON netdev up/down and exercising its MAC-address setup path; compare results against the unpatched image.
 - Capture physical PON egress L2 headers and verify the source MAC is stable across all PPE-bound IPv6 flows.
-- Test two simultaneous IPv6 egress identities with different source MACs on the same GDM port. If the source MAC of an earlier flow changes after creating the second flow, the per-port SMAC alias remains and patch 1000 must not be treated as a full fix.
+- Test two simultaneous IPv6 egress identities with different source MACs on the same GDM port and confirm distinct SMAC IDs. Test identical identities sharing one ID, destroy flows one at a time, and confirm the slot is reusable only after the last reference is released.
+- Exhaust all ten dynamic IDs (5..14) and confirm the next flow returns `-ENOSPC` without modifying any live slot.
 
 ## XG-040G-MD A/B test matrix
 
