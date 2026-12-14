@@ -204,6 +204,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "999-mt7530-trap-frames-to-conduit.patch"
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
+  "1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
 )
 # Remove a stale copy from a reused build tree as well: 999-02 remains deferred.
 readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
@@ -287,6 +288,21 @@ grep -Fq 'AIROHA_FOE_STATE_BIND' "$AIROHA_PATCH_DIR/935-net-airoha-reset-cached-
 grep -Fq 'ID_EN7581' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 EN7581 conduit trap patch missing"
 grep -Fq 'airoha_ppe_get_lan_smac_id' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "Dynamic IPv6 LAN SMAC lookup missing"
 grep -Fq 'airoha_ppe_init_upd_mem' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 UPDMEM refresh missing"
+grep -Fq 'AIROHA_PPE_SMAC_ID_FIRST' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Dynamic IPv6 SMAC slot allocator missing"
+grep -Fq 'AIROHA_PPE_SMAC_ID_LAST' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Dynamic IPv6 SMAC slot upper bound missing"
+grep -Fq 'airoha_ppe_init_upd_mem_id' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Indexed all-PPE UPDMEM writer missing"
+grep -Fq 'airoha_ppe_smac_get' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Per-egress SMAC allocator missing"
+grep -Fq 'airoha_ppe_smac_put' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Per-egress SMAC release path missing"
+grep -Fq 'return -ENOSPC' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "SMAC pool exhaustion must fail closed"
+python3 - "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" <<'PY'
+from pathlib import Path
+import sys
+text = Path(sys.argv[1]).read_text()
+count = text.count("airoha_ppe_smac_put(eth, e->smac_entry);")
+if count < 3:
+    raise SystemExit(f"expected release on failure, destroy and PON mapping invalidation; found {count}")
+print("[OK] Per-egress SMAC reference release paths are present.")
+PY
 grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch does not preserve bridge flow semantics"
 grep -Fq 'bool is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch is not rebased on the bridge-flow API"
 echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
