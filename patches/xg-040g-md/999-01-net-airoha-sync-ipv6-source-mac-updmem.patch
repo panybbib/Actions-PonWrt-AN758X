@@ -23,8 +23,7 @@ and PON T-CONT/LLID/GEM metadata untouched.
 +static u8 airoha_ppe_get_lan_smac_id(struct airoha_eth *eth,
 +				     const u8 *h_source, bool sync_updmem)
 +{
-+	struct airoha_gdm_dev *fallback_dev = NULL;
-+	u8 fallback_id = 0xf;
++	u8 smac_id = 0xf;
 +	int i, j;
 +
 +	for (i = 0; i < ARRAY_SIZE(eth->ports); i++) {
@@ -44,23 +43,20 @@ and PON T-CONT/LLID/GEM metadata untouched.
 +			if (!gdm_netdev || gdm_netdev->reg_state != NETREG_REGISTERED)
 +				continue;
 +
-+			if (h_source && ether_addr_equal(gdm_netdev->dev_addr, h_source)) {
-+				if (sync_updmem && is_valid_ether_addr(h_source))
++			if (h_source && is_valid_ether_addr(h_source) &&
++			    ether_addr_equal(gdm_netdev->dev_addr, h_source)) {
++				if (sync_updmem)
 +					airoha_ppe_init_upd_mem(dev, h_source);
 +				return port->id;
-+			}
-+
-+			if (fallback_id == 0xf) {
-+				fallback_id = port->id;
-+				fallback_dev = dev;
 +			}
 +		}
 +	}
 +
-+	if (fallback_dev && sync_updmem && is_valid_ether_addr(h_source))
-+		airoha_ppe_init_upd_mem(fallback_dev, h_source);
-+
-+	return fallback_id;
++	/*
++	 * Never guess a LAN GDM selector: an arbitrary UPDMEM write can
++	 * rewrite IPv6 source MACs through the wrong hardware port.
++	 */
++	return smac_id;
 +}
 +
  static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
