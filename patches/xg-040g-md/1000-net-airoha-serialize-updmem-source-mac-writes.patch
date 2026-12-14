@@ -19,21 +19,17 @@ UPDMEM DATA/CTRL sequence. It does not allocate distinct SMAC IDs for
 different VLAN netdevs sharing one GDM port; that requires a separate
 per-egress-identity allocation change.
 
----
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -8,5 +8,6 @@
+@@ -16,6 +16,7 @@
+ #include "airoha_eth.h"
  
  static DEFINE_MUTEX(flow_offload_mutex);
 +static DEFINE_MUTEX(updmem_mutex);
  static DEFINE_SPINLOCK(ppe_lock);
  
  static const struct rhashtable_params airoha_flow_table_params = {
-@@ -1444,20 +1445,24 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
- void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
- {
- 	struct airoha_eth *eth = port->qdma->eth;
- 	struct net_device *dev = port->dev;
+@@ -1448,6 +1449,8 @@
  	const u8 *addr = dev->dev_addr;
  	u32 val;
  
@@ -42,15 +38,12 @@ per-egress-identity allocation change.
  	val = (addr[2] << 24) | (addr[3] << 16) | (addr[4] << 8) | addr[5];
  	airoha_fe_wr(eth, REG_UPDMEM_DATA(0), val);
  	airoha_fe_wr(eth, REG_UPDMEM_CTRL(0),
- 		     FIELD_PREP(PPE_UPDMEM_ADDR_MASK, port->id) |
- 		     PPE_UPDMEM_WR_MASK | PPE_UPDMEM_REQ_MASK);
- 
- 	val = (addr[0] << 8) | addr[1];
- 	airoha_fe_wr(eth, REG_UPDMEM_DATA(0), val);
- 	airoha_fe_wr(eth, REG_UPDMEM_CTRL(0),
+@@ -1460,6 +1463,8 @@
  		     FIELD_PREP(PPE_UPDMEM_ADDR_MASK, port->id) |
  		     FIELD_PREP(PPE_UPDMEM_OFFSET_MASK, 1) |
  		     PPE_UPDMEM_WR_MASK | PPE_UPDMEM_REQ_MASK);
 +
 +	mutex_unlock(&updmem_mutex);
  }
+ 
+ struct airoha_ppe_dev *airoha_ppe_get_dev(struct device *dev)
