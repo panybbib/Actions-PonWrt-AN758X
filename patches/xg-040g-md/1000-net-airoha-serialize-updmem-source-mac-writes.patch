@@ -29,7 +29,7 @@ per-egress-identity allocation change.
  static DEFINE_SPINLOCK(ppe_lock);
  
  static const struct rhashtable_params airoha_flow_table_params = {
-@@ -1447,7 +1448,9 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
+@@ -1447,8 +1448,10 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
  	struct airoha_eth *eth = port->qdma->eth;
  	struct net_device *dev = port->dev;
  	const u8 *addr = dev->dev_addr;
@@ -40,11 +40,11 @@ per-egress-identity allocation change.
  	val = (addr[2] << 24) | (addr[3] << 16) | (addr[4] << 8) | addr[5];
  	airoha_fe_wr(eth, REG_UPDMEM_DATA(0), val);
  	airoha_fe_wr(eth, REG_UPDMEM_CTRL(0),
-@@ -1461,6 +1464,8 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
+@@ -1461,5 +1464,7 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
  	airoha_fe_wr(eth, REG_UPDMEM_CTRL(0),
  		     FIELD_PREP(PPE_UPDMEM_ADDR_MASK, port->id) |
  		     FIELD_PREP(PPE_UPDMEM_OFFSET_MASK, 1) |
  		     PPE_UPDMEM_WR_MASK | PPE_UPDMEM_REQ_MASK);
 +
 +	mutex_unlock(&updmem_mutex);
-+}
+ }
