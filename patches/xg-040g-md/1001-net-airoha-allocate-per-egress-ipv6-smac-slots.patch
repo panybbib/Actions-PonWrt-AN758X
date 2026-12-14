@@ -29,6 +29,7 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
 @@ -539,1 +539,2 @@
 +struct airoha_ppe_smac_entry;
  struct airoha_flow_table_entry {
+@@ -548,2 +549,3 @@ struct airoha_flow_table_entry {
  	struct airoha_gdm_dev *egress_dev;
  	struct list_head gc_node;
 +	struct airoha_ppe_smac_entry *smac_entry;
@@ -169,7 +170,7 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
  				       airoha_flow_table_params);
 +		airoha_ppe_smac_put(eth, e->smac_entry);
  		kfree(e);
-@@ -1050,3 +1050,12 @@ void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev)
+@@ -1050,4 +1050,11 @@ void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev)
  	}
  }
  
