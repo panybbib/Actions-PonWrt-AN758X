@@ -1,0 +1,48 @@
+From: PonWrt Maintainers <dev@ponwrt.local>
+Subject: [PATCH] net: airoha: serialize PPE UPDMEM source-MAC updates
+
+The routed IPv6 flow-offload path updates the PPE UPDMEM source-MAC table
+while holding flow_offload_mutex. The netdev open and MAC-address paths
+also update the same per-PPE DATA/CTRL registers, but do not take that
+mutex. The two-word UPDMEM programming sequence can therefore interleave
+between callers and leave a mixed or stale source MAC in the selected
+SMAC slot.
+
+Serialize the complete update sequence, including writes to every PPE,
+with a dedicated leaf mutex. Do not take flow_offload_mutex here: the
+flow-offload callback already holds it when it programs a per-flow
+source-MAC entry, and taking it from ndo_open/set_mac paths risks lock
+recursion through QoS setup.
+
+This patch prevents concurrent writers from interleaving the shared
+UPDMEM DATA/CTRL sequence. It does not allocate distinct SMAC IDs for
+different VLAN netdevs sharing one GDM port; that requires a separate
+per-egress-identity allocation change.
+
+---
+--- a/drivers/net/ethernet/airoha/airoha_ppe.c
++++ b/drivers/net/ethernet/airoha/airoha_ppe.c
+@@ -8,6 +8,7 @@
+ 
+ static DEFINE_MUTEX(flow_offload_mutex);
++static DEFINE_MUTEX(updmem_mutex);
+ static DEFINE_SPINLOCK(ppe_lock);
+ 
+ static const struct rhashtable_params airoha_flow_table_params = {
+@@ -1787,9 +1788,11 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
+ 	struct airoha_eth *eth = dev->eth;
+ 	u32 val_lo, val_hi;
+ 	int i;
+ 
++	mutex_lock(&updmem_mutex);
++
+ 	val_lo = ((u32)addr[2] << 24) | ((u32)addr[3] << 16) |
+ 		 ((u32)addr[4] << 8) | addr[5];
+ 	val_hi = ((u32)addr[0] << 8) | addr[1];
+@@ -1804,5 +1807,7 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
+ 			     FIELD_PREP(PPE_UPDMEM_OFFSET_MASK, 1) |
+ 			     PPE_UPDMEM_WR_MASK | PPE_UPDMEM_REQ_MASK);
+ 	}
++
++	mutex_unlock(&updmem_mutex);
+ }
