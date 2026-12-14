@@ -30,9 +30,6 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
  	struct airoha_gdm_dev *egress_dev;
  	struct list_head gc_node;
 +	struct airoha_ppe_smac_entry *smac_entry;
- 
- 	/* Must be last --ends in a flexible-array member. */
- 	struct airoha_foe_entry data;
 @@ -826,3 +826,5 @@ void airoha_ppe_set_cpu_port(struct airoha_gdm_dev *dev, u8 ppe_id, u8 fport);
  void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev);
 +int airoha_ppe_init_upd_mem_id(struct airoha_gdm_dev *dev, u8 smac_id,
@@ -214,13 +211,15 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
 +int airoha_ppe_init_upd_mem_id(struct airoha_gdm_dev *dev, u8 smac_id,
 +			       const u8 *addr)
 +{
-+	struct airoha_eth *eth = dev->eth;
++	struct airoha_eth *eth;
 +	u32 val_lo, val_hi;
 +	int i;
 +
-+	if (smac_id > AIROHA_PPE_SMAC_ID_LAST || !is_valid_ether_addr(addr))
++	if (!dev || !addr || !is_valid_ether_addr(addr) ||
++	    smac_id > AIROHA_PPE_SMAC_ID_LAST)
 +		return -EINVAL;
 +
++	eth = dev->eth;
 +	val_lo = ((u32)addr[2] << 24) | ((u32)addr[3] << 16) |
 +		 ((u32)addr[4] << 8) | addr[5];
 +	val_hi = ((u32)addr[0] << 8) | addr[1];
