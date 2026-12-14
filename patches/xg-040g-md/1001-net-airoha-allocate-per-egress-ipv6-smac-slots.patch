@@ -49,7 +49,7 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
  	return 0;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -8,6 +8,101 @@
+@@ -8,6 +8,116 @@
  
  static DEFINE_MUTEX(flow_offload_mutex);
  static DEFINE_MUTEX(updmem_mutex);
@@ -149,6 +149,21 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
 +	list_del(&entry->list);
 +	kfree(entry);
 +}
+
++static void airoha_ppe_smac_cleanup(struct airoha_eth *eth)
++{
++	struct airoha_ppe_smac_entry *entry, *tmp;
++
++	lockdep_assert_held(&flow_offload_mutex);
++
++	list_for_each_entry_safe(entry, tmp, &airoha_ppe_smac_entries, list) {
++		if (entry->eth != eth)
++			continue;
++
++		list_del(&entry->list);
++		kfree(entry);
++	}
++}
  
  static const struct rhashtable_params airoha_flow_table_params = {
 @@ -544,4 +544,5 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
@@ -227,6 +242,14 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
  			       airoha_flow_table_params);
 +	airoha_ppe_smac_put(eth, e->smac_entry);
  	kfree(e);
+@@ -1580,6 +1580,7 @@ void airoha_ppe_deinit(struct airoha_eth *eth)
+ 		airoha_npu_put(npu);
+ 	}
+ 
++	airoha_ppe_smac_cleanup(eth);
+ 	mutex_unlock(&flow_offload_mutex);
+ 
+ 	rhashtable_destroy(&eth->ppe->l2_flows);
 @@ -1810,3 +1810,36 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
  	mutex_unlock(&updmem_mutex);
  }
