@@ -65,7 +65,11 @@ These are source-level patches. Full Linux 6.18 patch application, package compi
 
 
 
-## Latest AN7581 reference sync
+## Routed IPv6 SMAC / UPDMEM safety
+
+- `999-01`: resolves a LAN SMAC selector only when a registered LAN GDM netdev exactly matches the routed packet's source MAC. If no exact match exists, it returns selector `0xf` rather than guessing the first LAN GDM or programming that device's UPDMEM with an unrelated MAC. The existing egress-port fallback remains local to the actual egress GDM path; Wi-Fi/NPU egress retains the original-source selector when no LAN match exists.
+- `999-02` (AN7581 LAN fast-path flag exclusion) is deliberately **not staged**. Its impact on the AN7581 HFWD/SRAM descriptor path has not been established on the Nokia board and it remains deferred pending controlled A/B and hardware forwarding/drop telemetry.
+
 
 The additional patch provenance is pinned to [wuziwei/ponwrt-AN7581](https://github.com/wuziwei/ponwrt-AN7581) at `f3c09fa03243b697a74cc2e2acf0b4dbd53ece65`. The firmware base remains official ImmortalWrt; this repository is a reviewed patch reference only.
 
