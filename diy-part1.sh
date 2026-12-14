@@ -203,6 +203,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
+  "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
 )
 # Remove a stale copy from a reused build tree as well: 999-02 remains deferred.
 readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
@@ -234,6 +235,13 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
       ;;
   esac
 done
+# The routed IPv6 flow callback and netdev MAC setup both write the shared
+# UPDMEM DATA/CTRL registers. Require the dedicated leaf lock in the staged patch.
+readonly AIROHA_UPDMEM_PATCH="$AIROHA_PATCH_DIR/1000-net-airoha-serialize-updmem-source-mac-writes.patch"
+grep -Fq "static DEFINE_MUTEX(updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPDMEM serialization mutex missing"
+grep -Fq "mutex_lock(&updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPDMEM lock acquisition missing"
+grep -Fq "mutex_unlock(&updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPDMEM lock release missing"
+echo "[OK] PPE UPDMEM two-word writes are serialized across callers."
 # Validate the exact staged telemetry patches too; validating only the source
 # overlay would miss a failed or stale copy in the build tree.
 python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" \
