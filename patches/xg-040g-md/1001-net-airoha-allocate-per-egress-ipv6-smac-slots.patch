@@ -26,8 +26,7 @@ the legacy routed-IPv6 resolver rewrite a GDM port's reserved slot.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.h
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
-@@ -545,6 +545,7 @@ struct airoha_flow_table_entry {
- 	/* PON bearer mappings can change after O5 recovery or OMCI reconfiguration. */
+@@ -548,2 +548,3 @@ struct airoha_flow_table_entry {
  	struct airoha_gdm_dev *egress_dev;
  	struct list_head gc_node;
 +	struct airoha_ppe_smac_entry *smac_entry;
