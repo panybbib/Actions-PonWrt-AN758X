@@ -204,6 +204,10 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "999-mt7530-trap-frames-to-conduit.patch"
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
 )
+# Remove a stale copy from a reused build tree as well: 999-02 remains deferred.
+readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
+rm -f "$AIROHA_DEFERRED_FAST_PATH_PATCH"
+[ ! -e "$AIROHA_DEFERRED_FAST_PATH_PATCH" ] || die "Deferred AN7581 LAN fast-path patch must not enter the active kernel series"
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
 grep -Fq 'spin_lock(&port->lock);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer provides the shared MIB port lock"
