@@ -29,7 +29,8 @@ per-egress-identity allocation change.
  static DEFINE_SPINLOCK(ppe_lock);
  
  static const struct rhashtable_params airoha_flow_table_params = {
-@@ -1444,20 +1445,24 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
+@@ -1444,21 +1445,25 @@ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
+ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
  {
  	struct airoha_eth *eth = port->qdma->eth;
  	struct net_device *dev = port->dev;
