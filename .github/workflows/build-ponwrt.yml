@@ -37,6 +37,7 @@ on:
     branches:
       - immortalwrt-XG-040G-MD
       - fix/an7581-flow-priority-patch-rebase
+      - fix/an7581-ppe-updmem-serialization
   repository_dispatch:
   workflow_dispatch:
     inputs:
