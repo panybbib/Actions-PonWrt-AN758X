@@ -68,6 +68,7 @@ These are source-level patches. Full Linux 6.18 patch application, package compi
 ## Routed IPv6 SMAC / UPDMEM safety
 
 - `999-01`: resolves a LAN SMAC selector only when a registered LAN GDM netdev exactly matches the routed packet's source MAC. If no exact match exists, it returns selector `0xf` rather than guessing the first LAN GDM or programming that device's UPDMEM with an unrelated MAC. The existing egress-port fallback remains local to the actual egress GDM path; Wi-Fi/NPU egress retains the original-source selector when no LAN match exists.
+- `1000`: serializes the two-word UPDMEM DATA/CTRL update sequence across flowtable offload and netdev MAC-address writers, including all PPE instances. This prevents concurrent writers from interleaving the shared register sequence. It does **not** solve the separate shared-slot aliasing problem when multiple VLAN/netdev egress identities on one GDM port use different source MACs; that needs per-identity SMAC allocation and explicit lifecycle management.
 - `999-02` (AN7581 LAN fast-path flag exclusion) is deliberately **not staged**. Its impact on the AN7581 HFWD/SRAM descriptor path has not been established on the Nokia board and it remains deferred pending controlled A/B and hardware forwarding/drop telemetry.
 
 
