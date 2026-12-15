@@ -174,8 +174,8 @@ grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" |
 # Preserve the official DTS baseline and add only the Nokia PON hardware wiring / NVMEM cells.
 python3 "$GITHUB_WORKSPACE/scripts/patch-pon-dts.py" --source "$PWD"
 
-# The official ImmortalWrt AN7581 board script omits the Nokia MD PON WAN mapping.
-# Keep the four copper ports as LAN and expose pon0 as the netifd WAN device.
+# The official ImmortalWrt AN7581 board script omits the Nokia MD PON WAN mapping and LAN1 LED.
+# Keep the four copper ports as LAN, expose pon0 as WAN, and add the MD-only LAN1 LED.
 python3 "$GITHUB_WORKSPACE/scripts/patch-xg040md-network.py" --source "$PWD"
 
 # Guard Nokia MD UBI upgrades against incomplete boot-chain / optical NVMEM layouts.
@@ -235,11 +235,14 @@ echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
   "935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
+  "939-01-net-airoha-preserve-tx-retry-frames.patch"
   "940-05-udp-fraglist-propagate-dsfield-and-hop-limit.patch"
+  "940-06-ipmr-validate-gso-mtu.patch"
   "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "947-net-airoha-initialize-lan-sram-congestion.patch"
   "947-net-airoha-initialize-wan-sram-congestion.patch"
+  "950-net-airoha-report-software-tx-drops.patch"
   "946-04-net-airoha-use-explicit-pse-read-selector.patch"
   "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
   "951-02-net-airoha-preserve-bridge-ttl.patch"
@@ -338,6 +341,15 @@ grep -Fq 'CHECKSUM_NONE' "$AIROHA_RXCSUM_PATCH" || die "Software checksum fallba
 grep -Fq 'netdev = q->skb->dev' "$AIROHA_SCATTER_RX_PATCH" || die "Scattered RX continuation must reuse the active skb device"
 grep -Fq 'pon_control = false' "$AIROHA_SCATTER_RX_PATCH" || die "Scattered RX fallback must not misclassify a continuation as PON control"
 echo "[OK] RX checksum control and scattered RX continuation fallback are staged."
+readonly AIROHA_TX_RETRY_PATCH="$AIROHA_PATCH_DIR/939-01-net-airoha-preserve-tx-retry-frames.patch"
+readonly AIROHA_IPMR_GSO_PATCH="$AIROHA_PATCH_DIR/940-06-ipmr-validate-gso-mtu.patch"
+readonly AIROHA_TX_DROPS_PATCH="$AIROHA_PATCH_DIR/950-net-airoha-report-software-tx-drops.patch"
+grep -Fq 'pskb_may_pull(skb, ETH_HLEN + MTK_HDR_LEN)' "$AIROHA_TX_RETRY_PATCH" || die "QDMA TX retry patch must validate/pull DSA headers"
+grep -Fq 'q->queued + nr_frags' "$AIROHA_TX_RETRY_PATCH" || die "QDMA TX retry patch must reserve ring capacity before skb mutation"
+grep -Fq 'skb_gso_validate_network_len' "$AIROHA_IPMR_GSO_PATCH" || die "IPv4 multicast GSO MTU validation is missing"
+grep -Fq 'dev_core_stats_tx_dropped_inc(owner_netdev)' "$AIROHA_TX_DROPS_PATCH" || die "Airoha software TX drops must use core per-CPU stats"
+[[ "$AIROHA_TX_RETRY_PATCH" < "$AIROHA_TX_DROPS_PATCH" ]] || die "Airoha TX retry patch must precede software TX drop accounting"
+echo "[OK] AN7581 QDMA TX retry, multicast GSO MTU, and software TX drop fixes are staged."
 # Validate the exact staged telemetry patches too; validating only the source
 # overlay would miss a failed or stale copy in the build tree.
 python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" \
