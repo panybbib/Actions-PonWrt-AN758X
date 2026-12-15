@@ -205,7 +205,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
   "1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
-  "1002-net-airoha-export-read-only-gdm-port-map.patch"
+  "996-zz-net-airoha-export-read-only-gdm-port-map.patch"
 )
 # Remove a stale copy from a reused build tree as well: 999-02 remains deferred.
 readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
@@ -297,7 +297,7 @@ grep -Fq 'airoha_ppe_smac_put' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-e
 grep -Fq 'airoha_ppe_smac_cleanup' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "PPE teardown SMAC cleanup missing"
 grep -Fq 'airoha_ppe_flush_egress_flows' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Egress MAC-change flow invalidation missing"
 grep -Fq 'return -ENOSPC' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "SMAC pool exhaustion must fail closed"
-readonly AIROHA_GDM_DEBUGFS_PATCH="$AIROHA_PATCH_DIR/1002-net-airoha-export-read-only-gdm-port-map.patch"
+readonly AIROHA_GDM_DEBUGFS_PATCH="$AIROHA_PATCH_DIR/996-zz-net-airoha-export-read-only-gdm-port-map.patch"
 grep -Fq "airoha_ppe_debugfs_gdm_ports_show" "$AIROHA_GDM_DEBUGFS_PATCH" || die "Read-only GDM port mapping debugfs implementation missing"
 grep -Fq 'debugfs_create_file("gdm_ports", 0444' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM port mapping debugfs must be read-only"
 grep -Fq 'smp_load_acquire(&eth->ports[i])' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM debugfs port pointer must use acquire semantics"
