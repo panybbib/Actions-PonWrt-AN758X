@@ -19,7 +19,7 @@ removed with the existing PPE debugfs directory during teardown.
 +#include <linux/rtnetlink.h>
 +
  #include "airoha_eth.h"
-@@ -269,4 +269,48 @@
+@@ -269,3 +269,47 @@
  DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
  
 +static int airoha_ppe_debugfs_gdm_ports_show(struct seq_file *m,
@@ -68,7 +68,7 @@ removed with the existing PPE debugfs directory during teardown.
 +DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_gdm_ports);
  
  int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
-@@ -282,6 +323,8 @@
+@@ -282,5 +326,7 @@
  debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
  			    &airoha_ppe_debugfs_foe_bind_fops);
  
