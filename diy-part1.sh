@@ -300,6 +300,8 @@ grep -Fq 'return -ENOSPC' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress
 readonly AIROHA_GDM_DEBUGFS_PATCH="$AIROHA_PATCH_DIR/1002-net-airoha-export-read-only-gdm-port-map.patch"
 grep -Fq "airoha_ppe_debugfs_gdm_ports_show" "$AIROHA_GDM_DEBUGFS_PATCH" || die "Read-only GDM port mapping debugfs implementation missing"
 grep -Fq 'debugfs_create_file("gdm_ports", 0444' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM port mapping debugfs must be read-only"
+grep -Fq 'smp_load_acquire(&eth->ports[i])' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM debugfs port pointer must use acquire semantics"
+grep -Fq 'smp_store_release(&eth->ports[p], port)' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM port registration must publish initialized state safely"
 python3 - "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" <<'PY'
 from pathlib import Path
 import sys
