@@ -1,27 +1,29 @@
 From: PonWrt Maintainers <dev@ponwrt.local>
 Subject: [PATCH] net: airoha: expose read-only GDM port mapping in debugfs
 
-Expose the driver's registered GDM port table so runtime diagnostics can
-correlate the hardware GDM ID with its netdev, ifindex, MAC address and
-QDMA engine.
+Expose the registered GDM port and per-port device mapping for runtime
+diagnostics. Report each netdev's identity, current QDMA assignment and
+NBQ index while holding RTNL, which also protects the QDMA RCU accessor.
 
-The file is read-only and reports software registration state only. It
-does not access hardware registers, change queue configuration, or enable
-PPE/flow offload. Hold RTNL while reading netdev identity fields so a
-concurrent netdev rename or MAC-address update cannot produce a torn row.
-
-The debugfs file is placed below /sys/kernel/debug/ppe/gdm_ports and is
-removed with the existing PPE debugfs directory during teardown.
+The output is read-only software state; it does not access hardware
+registers, change queue configuration, or enable PPE/flow offload.
 
 --- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-@@ -6,1 +6,3 @@
+@@ -4,6 +4,8 @@
+  * Author: Lorenzo Bianconi <lorenzo@kernel.org>
+  */
+
 +#include <linux/rtnetlink.h>
 +
+ #include "airoha_regs.h"
  #include "airoha_eth.h"
-@@ -264,3 +264,48 @@
+
+@@ -360,6 +362,54 @@
+ }
  DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
- 
+
++
 +static int airoha_ppe_debugfs_gdm_ports_show(struct seq_file *m,
 +					     void *private)
 +{
@@ -29,37 +31,39 @@ removed with the existing PPE debugfs directory during teardown.
 +	struct airoha_eth *eth = ppe->eth;
 +	int i;
 +
-+	seq_puts(m, "# gdm_id netdev ifindex dev_addr qdma\n");
++	seq_puts(m, "# gdm_id netdev ifindex dev_addr qdma nbq\n");
 +
 +	rtnl_lock();
 +	for (i = 0; i < ARRAY_SIZE(eth->ports); i++) {
-+		struct airoha_gdm_port *port = smp_load_acquire(&eth->ports[i]);
-+		struct net_device *dev;
-+		int qdma_id = -1;
++		struct airoha_gdm_port *port = READ_ONCE(eth->ports[i]);
 +		int j;
 +
 +		if (!port)
 +			continue;
 +
-+		dev = port->dev;
-+		if (!dev)
-+			continue;
++		for (j = 0; j < ARRAY_SIZE(port->devs); j++) {
++			struct airoha_gdm_dev *dev = READ_ONCE(port->devs[j]);
++			struct net_device *netdev;
++			struct airoha_qdma *qdma;
++			int qdma_id = -1;
 +
-+		for (j = 0; j < ARRAY_SIZE(eth->qdma); j++) {
-+			if (port->qdma == &eth->qdma[j]) {
-+				qdma_id = j;
-+				break;
-+			}
++			if (!dev)
++				continue;
++
++			netdev = netdev_from_priv(dev);
++			qdma = airoha_qdma_deref(dev);
++			if (qdma)
++				qdma_id = qdma - &eth->qdma[0];
++
++			if (qdma_id < 0 || qdma_id >= ARRAY_SIZE(eth->qdma))
++				seq_printf(m, "%d %s %d %pM unknown %d\n",
++					   port->id, netdev->name, netdev->ifindex,
++					   netdev->dev_addr, dev->nbq);
++			else
++				seq_printf(m, "%d %s %d %pM qdma%d %d\n",
++					   port->id, netdev->name, netdev->ifindex,
++					   netdev->dev_addr, qdma_id, dev->nbq);
 +		}
-+
-+		if (qdma_id < 0)
-+			seq_printf(m, "%d %s %d %pM unknown\n",
-+				   port->id, dev->name, dev->ifindex,
-+				   dev->dev_addr);
-+		else
-+			seq_printf(m, "%d %s %d %pM qdma%d\n",
-+				   port->id, dev->name, dev->ifindex,
-+				   dev->dev_addr, qdma_id);
 +	}
 +	rtnl_unlock();
 +
@@ -68,17 +72,13 @@ removed with the existing PPE debugfs directory during teardown.
 +DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_gdm_ports);
 +
  int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
-@@ -276,2 +321,4 @@
- debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
- 			    &airoha_ppe_debugfs_foe_bind_fops);
+ {
+ 	struct airoha_eth *eth = ppe->eth;
+@@ -372,6 +422,8 @@
+ 			    &airoha_ppe_debugfs_bind_rate_fops);
+ 	debugfs_create_file("entries", 0444, ppe->debugfs_dir, ppe,
+ 			    &airoha_ppe_debugfs_foe_all_fops);
 +	debugfs_create_file("gdm_ports", 0444, ppe->debugfs_dir, ppe,
 +			    &airoha_ppe_debugfs_gdm_ports_fops);
---- a/drivers/net/ethernet/airoha/airoha_eth.c
-+++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -3027,5 +3027,5 @@
- 	port->dev = dev;
- 	port->id = id;
- 	/* XXX: Read nbq from DTS */
- 	port->nbq = id == AIROHA_GDM3_IDX && airoha_is_7581(eth) ? 4 : 0;
--	eth->ports[p] = port;
-+	smp_store_release(&eth->ports[p], port);
+ 	debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
+ 			    &airoha_ppe_debugfs_foe_bind_fops);
