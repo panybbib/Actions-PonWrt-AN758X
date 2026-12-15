@@ -31,26 +31,39 @@ readonly AIROHA_KERNEL_CONFIG="$PWD/target/linux/airoha/an7581/config-6.18"
 [ -f "$AIROHA_KERNEL_CONFIG" ] || die "Missing AN7581 Linux kernel config fragment: $AIROHA_KERNEL_CONFIG"
 flow_stats_entries="$(awk '/^(CONFIG_NET_AIROHA_FLOW_STATS=.*|# CONFIG_NET_AIROHA_FLOW_STATS is not set)$/ { n++ } END { print n+0 }' "$AIROHA_KERNEL_CONFIG")"
 
-# WATCHDOG_SYSFS is a required AN7581 userspace observability feature, but it
-# is not enabled by the pinned ImmortalWrt 6.18 board fragment. Normalize the
-# fragment explicitly instead of aborting before patch preflight/build.
+# The pinned ImmortalWrt board fragment omits required AN7581 runtime
+# observability and ARM64 AES acceleration selections. Normalize all four
+# symbols together before the strict checks; KERNEL_MODE_NEON is def_bool y
+# on arm64, satisfying the AES NEON drivers' Kconfig dependency.
 python3 - "$AIROHA_KERNEL_CONFIG" <<'PY'
 from pathlib import Path
 import re, sys
 
 path = Path(sys.argv[1])
 text = path.read_text(encoding="utf-8")
-pattern = re.compile(r"^(?:CONFIG_WATCHDOG_SYSFS=.*|# CONFIG_WATCHDOG_SYSFS is not set)$", re.M)
-matches = pattern.findall(text)
-if len(matches) > 1:
-    raise SystemExit("duplicate CONFIG_WATCHDOG_SYSFS entries in AN7581 kernel config")
-if matches:
-    text = pattern.sub("CONFIG_WATCHDOG_SYSFS=y", text, count=1)
-else:
-    text = text.rstrip() + chr(10) + "CONFIG_WATCHDOG_SYSFS=y" + chr(10)
+required = (
+    "CONFIG_WATCHDOG_SYSFS",
+    "CONFIG_CRYPTO_AES_ARM64",
+    "CONFIG_CRYPTO_AES_ARM64_BS",
+    "CONFIG_CRYPTO_AES_ARM64_NEON_BLK",
+)
+for symbol in required:
+    pattern = re.compile(
+        rf"^(?:{re.escape(symbol)}=.*|# {re.escape(symbol)} is not set)$",
+        re.M,
+    )
+    matches = pattern.findall(text)
+    if len(matches) > 1:
+        raise SystemExit(f"duplicate {symbol} entries in AN7581 kernel config")
+    if matches:
+        text = pattern.sub(f"{symbol}=y", text, count=1)
+    else:
+        text = text.rstrip() + chr(10) + f"{symbol}=y" + chr(10)
+
 path.write_text(text, encoding="utf-8")
-if len(pattern.findall(text)) != 1 or "CONFIG_WATCHDOG_SYSFS=y" not in text:
-    raise SystemExit("failed to enable CONFIG_WATCHDOG_SYSFS")
+for symbol in required:
+    if len(re.findall(rf"^{re.escape(symbol)}=y$", text, re.M)) != 1:
+        raise SystemExit(f"failed to enable exactly one {symbol}")
 PY
 for option in CONFIG_CRYPTO_AES_ARM64 CONFIG_CRYPTO_AES_ARM64_BS CONFIG_CRYPTO_AES_ARM64_NEON_BLK; do
   grep -Fxq "$option=y" "$AIROHA_KERNEL_CONFIG" || die "$option must be enabled for AN7581"
