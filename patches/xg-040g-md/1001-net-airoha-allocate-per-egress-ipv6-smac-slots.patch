@@ -238,7 +238,6 @@ patch revision. Legacy port-MAC setup remains unchanged.
  	mutex_unlock(&flow_offload_mutex);
  
  	rhashtable_destroy(&eth->ppe->l2_flows);
-
 --- a/drivers/net/ethernet/airoha/airoha_eth.h
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
 @@ -471,6 +471,7 @@
