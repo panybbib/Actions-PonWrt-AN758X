@@ -68,12 +68,8 @@ removed with the existing PPE debugfs directory during teardown.
 +DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_gdm_ports);
  
  int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
-@@ -282,5 +326,7 @@
+@@ -276,2 +320,4 @@
  debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
  			    &airoha_ppe_debugfs_foe_bind_fops);
- 
 +	debugfs_create_file("gdm_ports", 0444, ppe->debugfs_dir, ppe,
 +			    &airoha_ppe_debugfs_gdm_ports_fops);
- 
- 	return 0;
- }
