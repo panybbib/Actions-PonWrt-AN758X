@@ -17,7 +17,12 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -33,6 +33,125 @@
+@@ -28,9 +28,128 @@
+ static const struct rhashtable_params airoha_l2_flow_table_params = {
+ 	.head_offset = offsetof(struct airoha_flow_table_entry, l2_node),
+ 	.key_offset = offsetof(struct airoha_flow_table_entry, data.bridge),
+ 	.key_len = 2 * ETH_ALEN,
+ 	.automatic_shrinking = true,
  };
  
  static DEFINE_MUTEX(updmem_mutex);
