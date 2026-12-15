@@ -137,10 +137,18 @@ done
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_CONFIG="$SCRIPT_DIR/../configs/nokia_xg-040g-md-ubi.config"
 [ -f "$PROFILE_CONFIG" ] || { echo "::error::profile config not found: $PROFILE_CONFIG"; exit 1; }
-grep -Eq '^CONFIG_PACKAGE_kmod-crypto-hw-eip93=y([[:space:]]+#.*)?$' "$PROFILE_CONFIG" || {
-  echo "::error::experimental EIP93 package is not selected in profile config: $PROFILE_CONFIG"
-  exit 1
-}
+# EIP93/cryptodev are deliberately excluded from this AN7581 profile:
+# the userspace-consumer regulator path is used instead, avoiding the experimental
+# EIP93 crypto driver and its OpenSSL devcrypto integration.
+for symbol in \
+  CONFIG_PACKAGE_kmod-crypto-hw-eip93 \
+  CONFIG_PACKAGE_kmod-cryptodev \
+  CONFIG_PACKAGE_libopenssl-devcrypto; do
+  if grep -Eq "^(${symbol}=y|${symbol}=m)$" "$PROFILE_CONFIG"; then
+    echo "::error::Unsupported crypto package selected in profile config: ${symbol}"
+    exit 1
+  fi
+done
 
 echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
