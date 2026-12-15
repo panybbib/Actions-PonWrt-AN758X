@@ -385,17 +385,6 @@
  	}
  
  	mutex_unlock(&flow_offload_mutex);
---- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-+++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-@@ -197,6 +197,8 @@ static int airoha_ppe_debugfs_config_sho
- 	 */
- 	seq_printf(m, "npu_attached: %u\n",
- 		   !!rcu_access_pointer(eth->npu));
-+	seq_printf(m, "ppe_initialized: %u\n",
-+		   READ_ONCE(ppe->hw_initialized));
- 	seq_printf(m, "gdm2_fwd_cfg: %08x\n",
- 		   airoha_fe_rr(eth, REG_GDM_FWD_CFG(AIROHA_GDM2_IDX)));
- 	seq_printf(m, "fe_wan_port: %08x\n",
 --- a/drivers/net/ethernet/airoha/airoha_regs.h
 +++ b/drivers/net/ethernet/airoha/airoha_regs.h
 @@ -257,15 +257,21 @@
