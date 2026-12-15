@@ -312,6 +312,8 @@ grep -Fq 'airoha_ppe_smac_get' "$AIROHA_SMAC_PATCH" || die "Per-egress SMAC allo
 grep -Fq 'airoha_ppe_smac_put' "$AIROHA_SMAC_PATCH" || die "Per-egress SMAC release path missing"
 grep -Fq 'airoha_ppe_smac_cleanup' "$AIROHA_SMAC_PATCH" || die "PPE teardown SMAC cleanup missing"
 grep -Fq 'return -ENOSPC' "$AIROHA_SMAC_PATCH" || die "SMAC pool exhaustion must fail closed"
+grep -Fq 'airoha_ppe_smac_get(eth, egress_dev, odev->dev_addr' "$AIROHA_SMAC_PATCH" || die "IPv6 SMAC allocator must use the egress netdev source MAC"
+! grep -Fq 'data.eth.h_source' "$AIROHA_SMAC_PATCH" || die "IPv6 flow data does not populate eth.h_source; use odev->dev_addr"
 readonly AIROHA_GDM_DEBUGFS_PATCH="$AIROHA_PATCH_DIR/996-zz-net-airoha-export-read-only-gdm-port-map.patch"
 grep -Fq "airoha_ppe_debugfs_gdm_ports_show" "$AIROHA_GDM_DEBUGFS_PATCH" || die "Read-only GDM port mapping debugfs implementation missing"
 grep -Fq 'debugfs_create_file("gdm_ports", 0444' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM port mapping debugfs must be read-only"

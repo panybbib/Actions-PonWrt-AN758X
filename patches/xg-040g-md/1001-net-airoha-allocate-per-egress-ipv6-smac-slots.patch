@@ -17,7 +17,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -18,3 +18,123 @@
+@@ -18,6 +18,125 @@
  static DEFINE_MUTEX(flow_offload_mutex);
  static DEFINE_MUTEX(updmem_mutex);
  static DEFINE_SPINLOCK(ppe_lock);
@@ -52,7 +52,8 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 +	lockdep_assert_held(&flow_offload_mutex);
 +
 +	/* netdev_priv() is untrusted until it matches a registered GDM device. */
-+	if (!eth || !airoha_is_valid_gdm_dev(eth, dev) ||
++	if (!eth || !addr || !is_valid_ether_addr(addr) ||
++	    !airoha_is_valid_gdm_dev(eth, dev) ||
 +	    dev->eth != eth || !dev->port)
 +		return -EINVAL;
 +
@@ -141,6 +142,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 +}
  
  static const struct rhashtable_params airoha_flow_table_params = {
+ 	.head_offset = offsetof(struct airoha_flow_table_entry, node),
 @@ -1020,6 +1130,8 @@
  {
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
@@ -162,7 +164,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 +	if (airoha_is_7581(eth) &&
 +	    offload_type >= PPE_PKT_TYPE_IPV6_ROUTE_3T && odev) {
 +		egress_dev = netdev_priv(odev);
-+		err = airoha_ppe_smac_get(eth, egress_dev, data.eth.h_source,
++		err = airoha_ppe_smac_get(eth, egress_dev, odev->dev_addr,
 +					 &smac_entry);
 +		if (err)
 +			goto free_entry;
@@ -261,9 +263,12 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
  
  	struct airoha_foe_stats64 stats;
  	enum airoha_flow_entry_type type;
-@@ -689,2 +691,5 @@
+@@ -689,5 +691,8 @@
  void airoha_ppe_foe_entry_get_stats(struct airoha_ppe *ppe, u32 hash,
  				    struct airoha_foe_stats64 *stats);
 +int airoha_ppe_init_upd_mem_id(struct airoha_eth *eth,
 +			       struct airoha_gdm_dev *dev, u8 smac_id,
 +			       const u8 *addr);
+ 
+ #ifdef CONFIG_DEBUG_FS
+ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe);
