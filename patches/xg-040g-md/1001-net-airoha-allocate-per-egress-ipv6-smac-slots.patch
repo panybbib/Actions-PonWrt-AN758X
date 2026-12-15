@@ -17,7 +17,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -18,5 +18,124 @@
+@@ -18,5 +18,123 @@
  static DEFINE_MUTEX(flow_offload_mutex);
  static DEFINE_MUTEX(updmem_mutex);
  static DEFINE_SPINLOCK(ppe_lock);
@@ -53,8 +53,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 +
 +	/* netdev_priv() is untrusted until it matches a registered GDM device. */
 +	if (!eth || !airoha_is_valid_gdm_dev(eth, dev) ||
-+	    dev->eth != eth || !dev->port || !addr ||
-+	    !is_valid_ether_addr(addr))
++	    dev->eth != eth || !dev->port)
 +		return -EINVAL;
 +
 +	port = dev->port;
@@ -151,7 +150,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
  	struct flow_action_entry *act;
-@@ -1194,7 +1306,33 @@
+@@ -1194,7 +1306,26 @@
  	if (!e)
  		return -ENOMEM;
  
@@ -163,14 +162,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 +	if (airoha_is_7581(eth) &&
 +	    offload_type >= PPE_PKT_TYPE_IPV6_ROUTE_3T && odev) {
 +		egress_dev = netdev_priv(odev);
-+		if (!airoha_is_valid_gdm_dev(eth, egress_dev) ||
-+		    egress_dev->eth != eth || egress_dev->dev != odev) {
-+			err = -EINVAL;
-+			goto free_entry;
-+		}
-+
-+		/* IPv6 flow keys do not carry L2 addresses; use egress identity. */
-+		err = airoha_ppe_smac_get(eth, egress_dev, odev->dev_addr,
++		err = airoha_ppe_smac_get(eth, egress_dev, data.eth.h_source,
 +					 &smac_entry);
 +		if (err)
 +			goto free_entry;
@@ -269,6 +261,13 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
  
  	struct airoha_foe_stats64 stats;
  	enum airoha_flow_entry_type type;
+@@ -665,6 +667,6 @@
+ int airoha_ppe_init(struct airoha_eth *eth);
+ void airoha_ppe_deinit(struct airoha_eth *eth);
+ void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port);
+ u32 airoha_ppe_get_total_num_entries(struct airoha_ppe *ppe);
+ struct airoha_foe_entry *airoha_ppe_foe_get_entry(struct airoha_ppe *ppe,
+ 						  u32 hash);
 @@ -689,2 +691,5 @@
  void airoha_ppe_foe_entry_get_stats(struct airoha_ppe *ppe, u32 hash,
  				    struct airoha_foe_stats64 *stats);

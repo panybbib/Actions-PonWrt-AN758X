@@ -65,6 +65,13 @@ EXPECTED_FILES = {
     "999-mt7530-trap-frames-to-conduit.patch": {
         "drivers/net/dsa/mt7530.c",
     },
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+    },
 }
 
 EXPECTED_HUNKS = {
@@ -81,6 +88,8 @@ EXPECTED_HUNKS = {
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": 3,
     "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": 4,
     "999-mt7530-trap-frames-to-conduit.patch": 1,
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch": 3,
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": 10,
 }
 
 STRICT_PATCHES = {
@@ -88,6 +97,8 @@ STRICT_PATCHES = {
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch",
     "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch",
     "999-mt7530-trap-frames-to-conduit.patch",
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch",
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch",
 }
 
 EXPECTED_NEW_FILES = {

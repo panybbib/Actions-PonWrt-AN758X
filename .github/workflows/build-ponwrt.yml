@@ -607,6 +607,8 @@ jobs:
              grep -Fq 'Subject: [PATCH] net: airoha: use one skb priority for CPU and PPE QDMA queues' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: synchronize MTU and IPv6 source-MAC memory across PPEs' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: synchronize routed IPv6 source MAC for AN7581' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: serialize PPE UPDMEM source-MAC updates' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: allocate per-egress IPv6 SMAC slots' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: dsa: mt7530: trap frames to conduit in MFC on EN7581 and AN7583' "$patch_input"; then
             subject="$(sed -n 's/^Subject: //p' "$patch_input" | head -n 1)"
              echo "[PATCH WRAPPER] strict fuzz=0: $subject" >&2
