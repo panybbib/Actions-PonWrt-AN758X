@@ -40,7 +40,7 @@ QDMA engine selection, PON T-CONT/LLID channel, NBQ and GEM metadata remain unch
  
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -1465,10 +1465,13 @@
+@@ -1620,10 +1620,13 @@
  
  	if (!is_valid_ether_addr(data.eth.h_source) ||
  	    !is_valid_ether_addr(data.eth.h_dest))
@@ -51,6 +51,6 @@ QDMA engine selection, PON T-CONT/LLID channel, NBQ and GEM metadata remain unch
 +		   rt_tos2priority(dsfield);
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
  					   &data, l4proto, dsfield, priority,
- 					   &egress_dev);
+ 					   &egress_dev, rule->is_bridge);
  	if (err) {
  		if (err == -EOPNOTSUPP && egress_dev &&
