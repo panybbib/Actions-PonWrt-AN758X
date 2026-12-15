@@ -15,7 +15,7 @@ patch revision. Legacy port-MAC setup remains unchanged.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -18,6 +18,116 @@
+@@ -18,5 +18,115 @@
  static DEFINE_MUTEX(flow_offload_mutex);
  static DEFINE_MUTEX(updmem_mutex);
  static DEFINE_SPINLOCK(ppe_lock);
