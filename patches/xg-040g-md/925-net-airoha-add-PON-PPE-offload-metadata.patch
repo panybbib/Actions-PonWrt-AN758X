@@ -337,7 +337,8 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	if (flow_rule_match_key(rule, FLOW_DISSECTOR_KEY_PORTS)) {
  		struct flow_match_ports ports;
-@@ -1221,9 +1361,9 @@
+@@ -1220,10 +1360,10 @@
+ 	struct airoha_ppe_smac_entry *smac_entry = NULL;
  	struct airoha_gdm_dev *egress_dev = NULL;
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
