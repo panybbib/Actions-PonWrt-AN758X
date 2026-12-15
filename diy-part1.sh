@@ -226,8 +226,9 @@ grep -Fq 'airoha_fe_clear(eth, REG_FE_PSE_FC_CFG' "$target_patch" || die "PSE TD
 echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 
 # Sync reviewed AN7581 fixes from the pinned wuziwei/ponwrt-AN7581 snapshot.
-# The newest routed-IPv6 SMAC update and AN7581 LAN fast-path exclusion are
-# rebased locally because PON metadata and shared-QoS call signatures differ.
+# Routed IPv6 source-MAC identity is handled by the earlier 161-01-z
+# per-egress allocator; do not stage the superseded 999-01 selector patch.
+# The AN7581 LAN fast-path exclusion is rebased locally.
 # The pinned official 310-10 patch already disconnects phylink and uses
 # port->lock for MIB stats. The old 310-11/310-12 contexts are already
 # consumed by 310-10, so those duplicate patches must not be staged.
@@ -256,7 +257,6 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"
   "998-05-net-pcs-airoha-propagate-config-errors.patch"
   "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
-  "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
   # 1001 is staged separately between upstream patches 161-01 and 161-02.
