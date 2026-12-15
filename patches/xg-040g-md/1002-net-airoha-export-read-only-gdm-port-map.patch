@@ -15,15 +15,15 @@ removed with the existing PPE debugfs directory during teardown.
 
 --- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
-@@ -5,6 +5,8 @@
- 
+@@ -6,1 +6,3 @@
 +#include <linux/rtnetlink.h>
 +
  #include "airoha_eth.h"
-@@ -274,6 +274,47 @@ DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
+@@ -269,4 +269,48 @@
+ DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
  
 +static int airoha_ppe_debugfs_gdm_ports_show(struct seq_file *m,
-+					     void *private)
++						     void *private)
 +{
 +	struct airoha_ppe *ppe = m->private;
 +	struct airoha_eth *eth = ppe->eth;
@@ -66,12 +66,12 @@ removed with the existing PPE debugfs directory during teardown.
 +	return 0;
 +}
 +DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_gdm_ports);
-+
+ 
  int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
- {
-@@ -282,6 +323,8 @@ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
- 	debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
+@@ -282,6 +323,8 @@
+ debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
  			    &airoha_ppe_debugfs_foe_bind_fops);
+ 
 +	debugfs_create_file("gdm_ports", 0444, ppe->debugfs_dir, ppe,
 +			    &airoha_ppe_debugfs_gdm_ports_fops);
  
