@@ -93,7 +93,7 @@ registers, change queue configuration, or enable PPE/flow offload.
 -	eth->ports[p] = port;
 
  	err = airoha_metadata_dst_alloc(port);
-@@ -3144,1 +3144,6 @@ static int airoha_alloc_gdm_port(struct airoha_eth *eth,
+@@ -4073,1 +4073,6 @@ static int airoha_alloc_gdm_port(struct airoha_eth *eth,
 -	return !d ? airoha_alloc_gdm_device(eth, port, nbq, np) : 0;
 +	err = !d ? airoha_alloc_gdm_device(eth, port, nbq, np) : 0;
 +	if (err)
