@@ -21,14 +21,15 @@ per-egress-identity allocation change.
 
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -16,6 +16,7 @@
- #include "airoha_eth.h"
- 
- static DEFINE_MUTEX(flow_offload_mutex);
+@@ -31,6 +31,8 @@
+ 	.key_len = 2 * ETH_ALEN,
+ 	.automatic_shrinking = true,
+ };
++
 +static DEFINE_MUTEX(updmem_mutex);
- static DEFINE_SPINLOCK(ppe_lock);
  
- static const struct rhashtable_params airoha_flow_table_params = {
+ static int airoha_ppe_get_num_stats_entries(struct airoha_ppe *ppe)
+ {
 @@ -1448,6 +1449,8 @@
  	const u8 *addr = dev->dev_addr;
  	u32 val;

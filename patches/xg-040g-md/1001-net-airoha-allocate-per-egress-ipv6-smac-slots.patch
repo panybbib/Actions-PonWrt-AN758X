@@ -17,11 +17,11 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -18,6 +18,125 @@
- static DEFINE_MUTEX(flow_offload_mutex);
+@@ -33,6 +33,125 @@
+ };
+ 
  static DEFINE_MUTEX(updmem_mutex);
- static DEFINE_SPINLOCK(ppe_lock);
-+
+ 
 +/*
 + * UPDMEM has a 4-bit address, while FOE SMAC_ID is 5 bits wide.
 + * 0xf is the hardware "keep original source MAC" selector. GDM port
@@ -140,9 +140,9 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 +		kfree(entry);
 +	}
 +}
- 
- static const struct rhashtable_params airoha_flow_table_params = {
- 	.head_offset = offsetof(struct airoha_flow_table_entry, node),
++
+ static int airoha_ppe_get_num_stats_entries(struct airoha_ppe *ppe)
+ {
 @@ -1020,6 +1130,8 @@
  {
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
