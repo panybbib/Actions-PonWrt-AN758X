@@ -47,7 +47,7 @@ if len(matches) > 1:
 if matches:
     text = pattern.sub("CONFIG_WATCHDOG_SYSFS=y", text, count=1)
 else:
-    text = text.rstrip() + "\\nCONFIG_WATCHDOG_SYSFS=y\\n"
+    text = text.rstrip() + chr(10) + "CONFIG_WATCHDOG_SYSFS=y" + chr(10)
 path.write_text(text, encoding="utf-8")
 if len(pattern.findall(text)) != 1 or "CONFIG_WATCHDOG_SYSFS=y" not in text:
     raise SystemExit("failed to enable CONFIG_WATCHDOG_SYSFS")
