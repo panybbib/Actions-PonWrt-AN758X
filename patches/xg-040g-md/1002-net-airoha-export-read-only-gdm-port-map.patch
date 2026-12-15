@@ -23,7 +23,7 @@ removed with the existing PPE debugfs directory during teardown.
  DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
  
 +static int airoha_ppe_debugfs_gdm_ports_show(struct seq_file *m,
-+						     void *private)
++					     void *private)
 +{
 +	struct airoha_ppe *ppe = m->private;
 +	struct airoha_eth *eth = ppe->eth;
