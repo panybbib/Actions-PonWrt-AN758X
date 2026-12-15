@@ -19,7 +19,7 @@ removed with the existing PPE debugfs directory during teardown.
 +#include <linux/rtnetlink.h>
 +
  #include "airoha_eth.h"
-@@ -269,3 +269,48 @@
+@@ -264,3 +264,48 @@
  DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
  
 +static int airoha_ppe_debugfs_gdm_ports_show(struct seq_file *m,
@@ -33,7 +33,7 @@ removed with the existing PPE debugfs directory during teardown.
 +
 +	rtnl_lock();
 +	for (i = 0; i < ARRAY_SIZE(eth->ports); i++) {
-+		struct airoha_gdm_port *port = eth->ports[i];
++		struct airoha_gdm_port *port = smp_load_acquire(&eth->ports[i]);
 +		struct net_device *dev;
 +		int qdma_id = -1;
 +		int j;
@@ -73,3 +73,8 @@ removed with the existing PPE debugfs directory during teardown.
  			    &airoha_ppe_debugfs_foe_bind_fops);
 +	debugfs_create_file("gdm_ports", 0444, ppe->debugfs_dir, ppe,
 +			    &airoha_ppe_debugfs_gdm_ports_fops);
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -3030,1 +3030,1 @@
+-	eth->ports[p] = port;
++	smp_store_release(&eth->ports[p], port);
