@@ -199,13 +199,13 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
   "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
   "996-z-net-airoha-count-rx-drop-descriptors.patch"
+  "996-zz-net-airoha-export-read-only-gdm-port-map.patch"
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
   "1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
-  "996-zz-net-airoha-export-read-only-gdm-port-map.patch"
 )
 # Remove a stale copy from a reused build tree as well: 999-02 remains deferred.
 readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
