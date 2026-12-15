@@ -12,7 +12,6 @@ TRANSLATIONS = {
 
 
 def decode_po_string(value):
-    """Decode one PO quoted string using Python's compatible escape syntax."""
     return json.loads(value)
 
 
@@ -21,14 +20,13 @@ def encode_po_string(value):
 
 
 def update_entry(block, msgid, translation):
-    """Replace msgstr (including continued lines) in one existing PO entry."""
+    """Replace msgstr and any continuation lines in one matching PO entry."""
     lines = block.splitlines(keepends=True)
-    msgid_pattern = re.compile(r'^msgid ("(?:\\\\.|[^"\\\\])*")\\s*$')
-    msgstr_pattern = re.compile(r'^msgstr ("(?:\\\\.|[^"\\\\])*")\\s*$')
+    msgid_pattern = re.compile(r'^msgid ("(?:\\.|[^"\\])*")\s*$')
 
     parsed_msgid = None
     for line in lines:
-        match = msgid_pattern.match(line.rstrip("\\r\\n"))
+        match = msgid_pattern.match(line.rstrip("\r\n"))
         if match:
             parsed_msgid = decode_po_string(match.group(1))
             break
@@ -36,22 +34,42 @@ def update_entry(block, msgid, translation):
     if parsed_msgid != msgid:
         return block, False
 
-    msgstr_index = None
-    for index, line in enumerate(lines):
-        if line.startswith("msgstr "):
-            msgstr_index = index
-            break
+    msgstr_index = next(
+        (i for i, line in enumerate(lines) if line.startswith("msgstr ")),
+        None,
+    )
     if msgstr_index is None:
         raise SystemExit(f"PO entry has no msgstr for {msgid!r}")
 
-    # A continued PO string is represented by subsequent quoted lines.
     end = msgstr_index + 1
     while end < len(lines) and lines[end].startswith('"'):
         end += 1
 
-    replacement = "msgstr " + encode_po_string(translation) + "\\n"
-    lines[msgstr_index:end] = [replacement]
+    lines[msgstr_index:end] = [
+        "msgstr " + encode_po_string(translation) + "\n"
+    ]
     return "".join(lines), True
+
+
+def entry_msgid(block):
+    for line in block.splitlines():
+        match = re.match(r'^msgid ("(?:\\.|[^"\\])*")$', line)
+        if match:
+            return decode_po_string(match.group(1))
+    return None
+
+
+def entry_msgstr(block):
+    lines = block.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("msgstr "):
+            value = decode_po_string(line[len("msgstr "):])
+            index += 1
+            while index < len(lines) and lines[index].startswith('"'):
+                value += decode_po_string(lines[index])
+                index += 1
+            return value
+    return None
 
 
 def main():
@@ -63,7 +81,7 @@ def main():
         raise SystemExit(f"missing LuCI Simplified Chinese catalogue: {po}")
 
     original = po.read_text(encoding="utf-8")
-    blocks = re.split(r"(\\n[ \\t]*\\n)", original)
+    blocks = re.split(r"(\n[ \t]*\n)", original)
     seen = {msgid: 0 for msgid in TRANSLATIONS}
     updated = set()
 
@@ -82,43 +100,24 @@ def main():
 
     missing = [msgid for msgid, count in seen.items() if count == 0]
     if missing:
-        additions = []
-        for msgid in missing:
-            additions.append(
-                "msgid " + encode_po_string(msgid) + "\\n" +
-                "msgstr " + encode_po_string(TRANSLATIONS[msgid])
-            )
-        text = "".join(blocks).rstrip() + "\\n\\n" + "\\n\\n".join(additions) + "\\n"
+        additions = [
+            "msgid " + encode_po_string(msgid) + "\n"
+            "msgstr " + encode_po_string(TRANSLATIONS[msgid])
+            for msgid in missing
+        ]
+        text = "".join(blocks).rstrip() + "\n\n" + "\n\n".join(additions) + "\n"
         updated.update(missing)
     else:
         text = "".join(blocks)
 
-    # Verify the complete PO entries after serialization, not merely msgid presence.
-    verify_blocks = re.split(r"\\n[ \\t]*\\n", text)
     verified = {msgid: 0 for msgid in TRANSLATIONS}
-    for block in verify_blocks:
-        lines = block.splitlines()
-        parsed_msgid = None
-        for line in lines:
-            match = re.match(r'^msgid ("(?:\\\\.|[^"\\\\])*")$', line)
-            if match:
-                parsed_msgid = decode_po_string(match.group(1))
-                break
-        if parsed_msgid not in TRANSLATIONS:
+    for block in re.split(r"\n[ \t]*\n", text):
+        msgid = entry_msgid(block)
+        if msgid not in TRANSLATIONS:
             continue
-        values = []
-        for i, line in enumerate(lines):
-            if line.startswith("msgstr "):
-                value = line[len("msgstr "):]
-                values.append(decode_po_string(value))
-                j = i + 1
-                while j < len(lines) and lines[j].startswith('"'):
-                    values[-1] += decode_po_string(lines[j])
-                    j += 1
-                break
-        if len(values) != 1 or values[0] != TRANSLATIONS[parsed_msgid]:
-            raise SystemExit(f"translation verification failed: {parsed_msgid}")
-        verified[parsed_msgid] += 1
+        if entry_msgstr(block) != TRANSLATIONS[msgid]:
+            raise SystemExit(f"translation verification failed: {msgid}")
+        verified[msgid] += 1
 
     invalid = [msgid for msgid, count in verified.items() if count != 1]
     if invalid:
