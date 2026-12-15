@@ -193,7 +193,7 @@ Signed-off-by: HG maintainers <hg@localhost>
  	.alloc_regmap_fields = an7581_pcs_alloc_regmap_fields,
 --- /dev/null
 +++ b/drivers/net/pcs/airoha/pcs-airoha-recovery.c
-@@ -0,0 +1,247 @@
+@@ -0,0 +1,249 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/* Bounded AN7581 Ethernet HSGMII recovery; never runs in the packet path. */
 +#include <linux/delay.h>
@@ -208,6 +208,8 @@ Signed-off-by: HG maintainers <hg@localhost>
 +#define AIROHA_PCS_COOLDOWN_MS	30000
 +#define AIROHA_PCS_RECOVERY_TRIES	3
 +#define AIROHA_PCS_SIGDET_MUX	GENMASK(31, 16)
++#define AIROHA_PCS_MAX_RX_SIGDET_TRY	6
++#define AIROHA_PCS_MAX_RX_SIGDET_PRESENCE_CNT	4
 +
 +/* The caller holds port->lock, including when temporarily using the mux. */
 +static int airoha_pcs_hsgmii_signal(struct airoha_pcs_port *port, bool *present)
