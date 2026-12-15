@@ -88,11 +88,11 @@ registers, change queue configuration, or enable PPE/flow offload.
 @@ -4832,11 +4832,10 @@
  	if (!port)
  		return -ENOMEM;
-
+ 
  	port->id = id;
  	spin_lock_init(&port->lock);
 -	eth->ports[p] = port;
-
+ 
  	err = airoha_metadata_dst_alloc(port);
  	if (err)
  		return err;
@@ -115,3 +115,4 @@ registers, change queue configuration, or enable PPE/flow offload.
  static int airoha_register_gdm_devices(struct airoha_eth *eth)
  {
  	int i;
+ 
