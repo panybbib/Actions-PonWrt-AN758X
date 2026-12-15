@@ -1,0 +1,4 @@
+.DS_Store
+*.log
+.xg040md-backup/
+.openwrt-build/

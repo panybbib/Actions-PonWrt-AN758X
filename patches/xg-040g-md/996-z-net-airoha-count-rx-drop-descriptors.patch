@@ -1,0 +1,18 @@
+Subject: [PATCH] net: airoha: count QDMA RX drops after PON path integration
+
+Keep the non-destructive per-ring RX drop counter in the free_frag path.
+Patch 996's original hunk overlaps the preceding RX data counter hunk after
+the PON-specific drop accounting was added by patches 922 and 923. Apply the
+counter as a separate, ordered follow-up against the post-996 source layout.
+
+---
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -1135,6 +1135,7 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+ free_frag:
+ 		if (dev && !IS_ERR(dev) && test_bit(AIROHA_DEV_F_PON, &dev->flags))
+ 			atomic64_inc(&dev->pon_stats.rx_descriptors_dropped);
++		atomic64_inc(&q->rx_drop_desc);
+ 		if (q->skb) {
+ 			dev_kfree_skb(q->skb);
+ 			q->skb = NULL;

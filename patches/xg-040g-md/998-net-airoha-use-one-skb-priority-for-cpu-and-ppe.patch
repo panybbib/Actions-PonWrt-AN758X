@@ -1,0 +1,56 @@
+Subject: [PATCH] net: airoha: use one skb priority for CPU and PPE QDMA queues
+
+Use the same effective skb priority for CPU-transmitted packets and PPE
+flowtable entries. Explicit skb->priority takes precedence; if it is zero,
+fall back to the IPv4/IPv6 DS-field mapping used by the existing PPE QoS
+path. Both values are reduced to the hardware's eight queues per channel.
+
+For PPE offload, consume the stable priority propagated by patch 997 when
+present. When it is absent, retain the upstream 915-02 behavior and derive
+the QID from the flow's DS field; this is required for packet-local IPv4 TOS
+priority and ordinary IPv6 flows. Keep DSCP metadata separate from the QID.
+QDMA engine selection, PON T-CONT/LLID channel, NBQ and GEM metadata remain unchanged.
+
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -11,10 +11,11 @@
+ #include <linux/slab.h>
+ #include <linux/tcp.h>
+ #include <linux/pcs/pcs.h>
+ #include <linux/u64_stats_sync.h>
+ #include <net/dst_metadata.h>
++#include <net/skb_qos_priority.h>
+ #include <net/ip6_checksum.h>
+ #include <net/page_pool/helpers.h>
+ #include <net/pkt_cls.h>
+ #include <net/tcp.h>
+ #include <uapi/linux/ppp_defs.h>
+@@ -2743,11 +2744,11 @@
+ 	 * index, rely on port id otherwise. Select QoS queue based on the
+ 	 * skb priority.
+ 	 */
+ 	channel = netdev_uses_dsa(netdev) ? skb_get_queue_mapping(skb) : port->id;
+ 	channel = channel % AIROHA_NUM_QOS_CHANNELS;
+-	queue = skb->priority % AIROHA_NUM_QOS_QUEUES;
++	queue = skb_get_effective_qos_priority(skb) % AIROHA_NUM_QOS_QUEUES;
+ 	queue = channel * AIROHA_NUM_QOS_QUEUES + queue;
+ 
+ 	return queue < netdev->num_tx_queues ? queue : 0;
+ }
+ 
+--- a/drivers/net/ethernet/airoha/airoha_ppe.c
++++ b/drivers/net/ethernet/airoha/airoha_ppe.c
+@@ -1465,10 +1465,13 @@
+ 
+ 	if (!is_valid_ether_addr(data.eth.h_source) ||
+ 	    !is_valid_ether_addr(data.eth.h_dest))
+ 		return -EINVAL;
+ 
++	/* Prefer stable flow priority; otherwise preserve 915-02 DS-field QoS. */
++	priority = rule->priority_valid ? rule->priority :
++		   rt_tos2priority(dsfield);
+ 	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
+ 					   &data, l4proto, dsfield, priority,
+ 					   &egress_dev);
+ 	if (err) {
+ 		if (err == -EOPNOTSUPP && egress_dev &&

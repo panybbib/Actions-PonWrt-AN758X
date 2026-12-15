@@ -319,10 +319,20 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  static int
  airoha_ppe_foe_commit_subflow_entry(struct airoha_ppe *ppe,
  				    struct airoha_flow_table_entry *e,
-@@ -1225,1 +1365,1 @@
+@@ -1220,11 +1360,11 @@
+ 	struct airoha_ppe_smac_entry *smac_entry = NULL;
+ 	struct airoha_gdm_dev *egress_dev = NULL;
+ 	struct airoha_flow_data data = {};
+ 	struct net_device *odev = NULL;
+ 	struct flow_action_entry *act;
 -	u8 dsfield = 0, l4proto = 0;
 +	u8 dsfield = 0, l4proto = 0, priority = 0;
-@@ -1330,9 +1468,15 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+ 	struct airoha_foe_entry hwe;
+ 	int err, i, offload_type;
+ 	u16 addr_type = 0;
+ 
+ 	if (rhashtable_lookup(&eth->flow_table, &f->cookie,
+@@ -1328,9 +1469,15 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
  		return -EINVAL;
  
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
