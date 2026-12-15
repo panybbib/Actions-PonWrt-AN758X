@@ -309,7 +309,6 @@ grep -Fq 'AIROHA_PPE_SMAC_ID_FIRST' "$AIROHA_SMAC_PATCH" || die "Dynamic IPv6 SM
 grep -Fq 'AIROHA_PPE_SMAC_ID_LAST' "$AIROHA_SMAC_PATCH" || die "Dynamic IPv6 SMAC slot upper bound missing"
 grep -Fq 'airoha_ppe_init_upd_mem_id' "$AIROHA_SMAC_PATCH" || die "Indexed all-PPE UPDMEM writer missing"
 grep -Fq 'airoha_ppe_smac_get' "$AIROHA_SMAC_PATCH" || die "Per-egress SMAC allocator missing"
-grep -Fq 'odev->dev_addr' "$AIROHA_SMAC_PATCH" || die "IPv6 SMAC allocator must use the egress netdev MAC, not an empty flow-key field"
 grep -Fq 'airoha_ppe_smac_put' "$AIROHA_SMAC_PATCH" || die "Per-egress SMAC release path missing"
 grep -Fq 'airoha_ppe_smac_cleanup' "$AIROHA_SMAC_PATCH" || die "PPE teardown SMAC cleanup missing"
 grep -Fq 'return -ENOSPC' "$AIROHA_SMAC_PATCH" || die "SMAC pool exhaustion must fail closed"

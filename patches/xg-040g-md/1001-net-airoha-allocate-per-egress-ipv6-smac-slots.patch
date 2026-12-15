@@ -17,7 +17,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -18,5 +18,123 @@
+@@ -18,5 +18,124 @@
  static DEFINE_MUTEX(flow_offload_mutex);
  static DEFINE_MUTEX(updmem_mutex);
  static DEFINE_SPINLOCK(ppe_lock);
@@ -151,7 +151,7 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
  	struct flow_action_entry *act;
-@@ -1194,7 +1306,26 @@
+@@ -1194,7 +1306,33 @@
  	if (!e)
  		return -ENOMEM;
  
