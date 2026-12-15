@@ -21,7 +21,7 @@ Signed-off-by: HG maintainers <hg@localhost>
 @@ -1,7 +1,7 @@
  # SPDX-License-Identifier: GPL-2.0
  
- obj-$(CONFIG_PCS_AIROHA)	:= pcs-airoha.o
+ obj-y				:= pcs-airoha.o
 -pcs-airoha-objs			:= pcs-airoha-common.o
 +pcs-airoha-objs			:= pcs-airoha-common.o pcs-airoha-recovery.o
  ifdef CONFIG_PCS_AIROHA_AN7581
@@ -42,10 +42,8 @@ Signed-off-by: HG maintainers <hg@localhost>
  
  /* SCU*/
  #define AIROHA_SCU_PDIDR			0x5c
-@@ -1683,11 +1685,27 @@
- 	u8 pon_eo_peaking;
- };
- 
+@@ -1683,1 +1685,12 @@
+ struct airoha_pcs_port {
 +struct airoha_pcs_recovery {
 +	bool enabled;
 +	bool configured;
@@ -58,18 +56,13 @@ Signed-off-by: HG maintainers <hg@localhost>
 +	int last_error;
 +};
 +
- struct airoha_pcs_port {
- 	struct airoha_pcs_priv *priv;
- 	phy_interface_t interface;
- 	int index;
+@@ -1686,1 +1698,4 @@
  	int config_error;
 +	/* Serializes health recovery with configuration and link callbacks. */
 +	struct mutex lock;
 +	struct delayed_work health_work;
 +	struct airoha_pcs_recovery recovery;
  
- 	struct phylink_pcs pcs;
- };
 @@ -1700,6 +1718,7 @@
  	bool usxgmii_ber_time_fixup;
  	bool usxgmii_rx_gb_out_vld_tweak;
