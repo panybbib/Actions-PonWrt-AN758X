@@ -176,7 +176,7 @@ Signed-off-by: HG maintainers <hg@localhost>
  }
  
  static int airoha_pcs_post_config(struct phylink_pcs *pcs,
-@@ -1196,28 +1244,41 @@
+@@ -1196,29 +1244,42 @@
  	struct airoha_pcs_port *port = to_airoha_pcs_port(pcs);
  	struct airoha_pcs_priv *priv = port->priv;
  	struct airoha_pcs_maps *maps;
