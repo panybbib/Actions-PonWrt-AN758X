@@ -43,7 +43,6 @@ Signed-off-by: HG maintainers <hg@localhost>
  /* SCU*/
  #define AIROHA_SCU_PDIDR			0x5c
 @@ -1683,1 +1685,12 @@
- struct airoha_pcs_port {
 +struct airoha_pcs_recovery {
 +	bool enabled;
 +	bool configured;
@@ -56,7 +55,8 @@ Signed-off-by: HG maintainers <hg@localhost>
 +	int last_error;
 +};
 +
-@@ -1686,1 +1698,4 @@
+ struct airoha_pcs_port {
+@@ -1686,2 +1697,5 @@
  	int config_error;
 +	/* Serializes health recovery with configuration and link callbacks. */
 +	struct mutex lock;
