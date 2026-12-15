@@ -42,7 +42,7 @@ Signed-off-by: HG maintainers <hg@localhost>
  
  /* SCU*/
  #define AIROHA_SCU_PDIDR			0x5c
-@@ -1683,1 +1685,12 @@
+@@ -1683,1 +1685,13 @@
 +struct airoha_pcs_recovery {
 +	bool enabled;
 +	bool configured;
@@ -56,14 +56,14 @@ Signed-off-by: HG maintainers <hg@localhost>
 +};
 +
  struct airoha_pcs_port {
-@@ -1686,2 +1697,5 @@
+@@ -1686,2 +1697,6 @@
  	int config_error;
 +	/* Serializes health recovery with configuration and link callbacks. */
 +	struct mutex lock;
 +	struct delayed_work health_work;
 +	struct airoha_pcs_recovery recovery;
  
-@@ -1700,6 +1718,7 @@
+@@ -1700,6 +1715,7 @@
  	bool usxgmii_ber_time_fixup;
  	bool usxgmii_rx_gb_out_vld_tweak;
  	bool usxgmii_xfi_mode_sel;
@@ -71,7 +71,7 @@ Signed-off-by: HG maintainers <hg@localhost>
  
  	int (*init)(struct airoha_pcs_priv *priv);
  	int (*alloc_regmap_fields)(struct airoha_pcs_priv *priv);
-@@ -1715,6 +1734,10 @@
+@@ -1715,6 +1731,10 @@
  };
  
  #define to_airoha_pcs_port(n) container_of(n, struct airoha_pcs_port, pcs)
