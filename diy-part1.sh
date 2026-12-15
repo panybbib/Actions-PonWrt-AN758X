@@ -204,7 +204,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
-  "1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
+  # 1001 is staged separately between upstream patches 161-01 and 161-02.
 )
 # Remove a stale copy from a reused build tree as well: 999-02 remains deferred.
 readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
@@ -236,6 +236,25 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
       ;;
   esac
 done
+# The SMAC allocator consumes the registered airoha_gdm_dev API introduced
+# by 161-01. Stage it after 161-01 but before 161-02 rewrites the QDMA owner
+# and header prototypes; its indexed writer uses dev->eth and survives 161-02.
+readonly AIROHA_SMAC_SOURCE_PATCH="$AIROHA_LOCAL_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
+readonly AIROHA_SMAC_PATCH_NAME="161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
+readonly AIROHA_SMAC_PATCH="$AIROHA_PATCH_DIR/$AIROHA_SMAC_PATCH_NAME"
+readonly AIROHA_GDM_DEV_PATCH_NAME="161-01-v7.2-net-airoha-Introduce-airoha_gdm_dev-struct.patch"
+readonly AIROHA_GDM_QDMA_PATCH_NAME="161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch"
+[ -s "$AIROHA_SMAC_SOURCE_PATCH" ] || die "Reviewed IPv6 SMAC allocator patch is missing"
+[ -s "$AIROHA_PATCH_DIR/$AIROHA_GDM_DEV_PATCH_NAME" ] || die "Upstream GDM device foundation patch 161-01 is missing"
+[ -s "$AIROHA_PATCH_DIR/$AIROHA_GDM_QDMA_PATCH_NAME" ] || die "Upstream QDMA ownership patch 161-02 is missing"
+[[ "$AIROHA_GDM_DEV_PATCH_NAME" < "$AIROHA_SMAC_PATCH_NAME" &&
+   "$AIROHA_SMAC_PATCH_NAME" < "$AIROHA_GDM_QDMA_PATCH_NAME" ]] || die "IPv6 SMAC patch must apply between upstream 161-01 and 161-02"
+rm -f "$AIROHA_SMAC_PATCH"
+install -m 0644 "$AIROHA_SMAC_SOURCE_PATCH" "$AIROHA_SMAC_PATCH"
+grep -Fq 'airoha_is_valid_gdm_dev' "$AIROHA_SMAC_PATCH" || die "SMAC allocator does not validate GDM netdev private data"
+! grep -Fq 'airoha_is_valid_gdm_port' "$AIROHA_SMAC_PATCH" || die "Obsolete GDM-port validation API remains in SMAC allocator"
+echo "[OK] IPv6 SMAC allocator is staged against the registered GDM-device API."
+
 # The routed IPv6 flow callback and netdev MAC setup both write the shared
 # UPDMEM DATA/CTRL registers. Require the dedicated leaf lock in the staged patch.
 readonly AIROHA_UPDMEM_PATCH="$AIROHA_PATCH_DIR/1000-net-airoha-serialize-updmem-source-mac-writes.patch"
@@ -286,19 +305,19 @@ grep -Fq 'REG_PPE_MTU(i, index)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-
 grep -Fq 'REG_UPDMEM_DATA(i)' "$AIROHA_PATCH_DIR/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch" || die "All-PPE UPDMEM update patch missing"
 grep -Fq 'AIROHA_FOE_STATE_BIND' "$AIROHA_PATCH_DIR/935-net-airoha-reset-cached-state-before-rebinding-flow.patch" || die "PPE flow rebind state repair missing"
 grep -Fq 'ID_EN7581' "$AIROHA_PATCH_DIR/999-mt7530-trap-frames-to-conduit.patch" || die "MT7530 EN7581 conduit trap patch missing"
-grep -Fq 'AIROHA_PPE_SMAC_ID_FIRST' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Dynamic IPv6 SMAC slot allocator missing"
-grep -Fq 'AIROHA_PPE_SMAC_ID_LAST' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Dynamic IPv6 SMAC slot upper bound missing"
-grep -Fq 'airoha_ppe_init_upd_mem_id' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Indexed all-PPE UPDMEM writer missing"
-grep -Fq 'airoha_ppe_smac_get' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Per-egress SMAC allocator missing"
-grep -Fq 'airoha_ppe_smac_put' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "Per-egress SMAC release path missing"
-grep -Fq 'airoha_ppe_smac_cleanup' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "PPE teardown SMAC cleanup missing"
-grep -Fq 'return -ENOSPC' "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" || die "SMAC pool exhaustion must fail closed"
+grep -Fq 'AIROHA_PPE_SMAC_ID_FIRST' "$AIROHA_SMAC_PATCH" || die "Dynamic IPv6 SMAC slot allocator missing"
+grep -Fq 'AIROHA_PPE_SMAC_ID_LAST' "$AIROHA_SMAC_PATCH" || die "Dynamic IPv6 SMAC slot upper bound missing"
+grep -Fq 'airoha_ppe_init_upd_mem_id' "$AIROHA_SMAC_PATCH" || die "Indexed all-PPE UPDMEM writer missing"
+grep -Fq 'airoha_ppe_smac_get' "$AIROHA_SMAC_PATCH" || die "Per-egress SMAC allocator missing"
+grep -Fq 'airoha_ppe_smac_put' "$AIROHA_SMAC_PATCH" || die "Per-egress SMAC release path missing"
+grep -Fq 'airoha_ppe_smac_cleanup' "$AIROHA_SMAC_PATCH" || die "PPE teardown SMAC cleanup missing"
+grep -Fq 'return -ENOSPC' "$AIROHA_SMAC_PATCH" || die "SMAC pool exhaustion must fail closed"
 readonly AIROHA_GDM_DEBUGFS_PATCH="$AIROHA_PATCH_DIR/996-zz-net-airoha-export-read-only-gdm-port-map.patch"
 grep -Fq "airoha_ppe_debugfs_gdm_ports_show" "$AIROHA_GDM_DEBUGFS_PATCH" || die "Read-only GDM port mapping debugfs implementation missing"
 grep -Fq 'debugfs_create_file("gdm_ports", 0444' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM port mapping debugfs must be read-only"
 grep -Fq 'smp_load_acquire(&eth->ports[i])' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM debugfs port pointer must use acquire semantics"
 grep -Fq 'smp_store_release(&eth->ports[p], port)' "$AIROHA_GDM_DEBUGFS_PATCH" || die "GDM port registration must publish initialized state safely"
-python3 - "$AIROHA_PATCH_DIR/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch" <<'PY'
+python3 - "$AIROHA_SMAC_PATCH" <<'PY'
 from pathlib import Path
 import sys
 text = Path(sys.argv[1]).read_text()

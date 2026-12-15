@@ -688,7 +688,9 @@ jobs:
             997-netfilter-carry-skb-priority-through-flowtable.patch \
             998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch \
             999-01-net-airoha-sync-ipv6-source-mac-updmem.patch \
-            999-mt7530-trap-frames-to-conduit.patch; do
+            999-mt7530-trap-frames-to-conduit.patch \
+            1000-net-airoha-serialize-updmem-source-mac-writes.patch \
+            161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch; do
             [ -s "$PATCH_DIR/$name" ] && cp "$PATCH_DIR/$name" "$OUT/patches/"
           done
           if compgen -G "$OUT/patches/*.patch" > /dev/null; then

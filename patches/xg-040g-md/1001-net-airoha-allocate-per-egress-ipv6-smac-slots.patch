@@ -7,15 +7,17 @@ AN7581 IPv6 FOE entries store a 5-bit SMAC selector while UPDMEM has a
 FOE publication, retain a reference for the flow lifetime, and release it
 only after the FOE is invalidated. Exhaustion fails closed.
 
-The current 6.18.60 driver represents GDM egress identity with
-struct airoha_gdm_port; this patch deliberately targets that API and does
-not use the incompatible airoha_gdm_dev/egress_dev layout from an older
-patch revision. Legacy port-MAC setup remains unchanged.
+This patch is staged after upstream patch 161-01, which introduces
+struct airoha_gdm_dev and validates registered GDM netdev private data.
+Keep the allocator key at the shared GDM port, but resolve that port only
+after validating the egress airoha_gdm_dev pointer. The indexed UPDMEM
+writer uses the device's owning airoha_eth, not the QDMA pointer that
+upstream patch 161-02 moves out of struct airoha_gdm_port.
 
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -18,5 +18,115 @@
+@@ -18,5 +18,123 @@
  static DEFINE_MUTEX(flow_offload_mutex);
  static DEFINE_MUTEX(updmem_mutex);
  static DEFINE_SPINLOCK(ppe_lock);
@@ -40,13 +42,21 @@ patch revision. Legacy port-MAC setup remains unchanged.
 +static LIST_HEAD(airoha_ppe_smac_entries);
 +
 +static int
-+airoha_ppe_smac_get(struct airoha_eth *eth, struct airoha_gdm_port *port,
++airoha_ppe_smac_get(struct airoha_eth *eth, struct airoha_gdm_dev *dev,
 +		    const u8 *addr, struct airoha_ppe_smac_entry **result)
 +{
 +	struct airoha_ppe_smac_entry *entry;
++	struct airoha_gdm_port *port;
 +	unsigned int id;
 +
 +	lockdep_assert_held(&flow_offload_mutex);
++
++	/* netdev_priv() is untrusted until it matches a registered GDM device. */
++	if (!eth || !airoha_is_valid_gdm_dev(eth, dev) ||
++	    dev->eth != eth || !dev->port)
++		return -EINVAL;
++
++	port = dev->port;
 +
 +	list_for_each_entry(entry, &airoha_ppe_smac_entries, list) {
 +		if (entry->eth != eth || entry->egress_port != port ||
@@ -85,7 +95,7 @@ patch revision. Legacy port-MAC setup remains unchanged.
 +	entry->refs = 1;
 +
 +	/* Program every PPE before a FOE can reference this selector. */
-+	if (airoha_ppe_init_upd_mem_id(port, id, addr)) {
++	if (airoha_ppe_init_upd_mem_id(eth, dev, id, addr)) {
 +		kfree(entry);
 +		return -EIO;
 +	}
@@ -136,11 +146,11 @@ patch revision. Legacy port-MAC setup remains unchanged.
  	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
  	struct airoha_flow_table_entry *e;
 +	struct airoha_ppe_smac_entry *smac_entry = NULL;
-+	struct airoha_gdm_port *egress_port = NULL;
++	struct airoha_gdm_dev *egress_dev = NULL;
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
  	struct flow_action_entry *act;
-@@ -1194,7 +1306,31 @@
+@@ -1194,7 +1306,26 @@
  	if (!e)
  		return -ENOMEM;
  
@@ -151,13 +161,8 @@ patch revision. Legacy port-MAC setup remains unchanged.
 +	 */
 +	if (airoha_is_7581(eth) &&
 +	    offload_type >= PPE_PKT_TYPE_IPV6_ROUTE_3T && odev) {
-+		egress_port = netdev_priv(odev);
-+		if (!airoha_is_valid_gdm_port(eth, egress_port)) {
-+			err = -EINVAL;
-+			goto free_entry;
-+		}
-+
-+		err = airoha_ppe_smac_get(eth, egress_port, data.eth.h_source,
++		egress_dev = netdev_priv(odev);
++		err = airoha_ppe_smac_get(eth, egress_dev, data.eth.h_source,
 +					 &smac_entry);
 +		if (err)
 +			goto free_entry;
@@ -192,19 +197,19 @@ patch revision. Legacy port-MAC setup remains unchanged.
  	mutex_unlock(&updmem_mutex);
  }
  
-+int airoha_ppe_init_upd_mem_id(struct airoha_gdm_port *port, u8 smac_id,
++int airoha_ppe_init_upd_mem_id(struct airoha_eth *eth,
++			       struct airoha_gdm_dev *dev, u8 smac_id,
 +			       const u8 *addr)
 +{
-+	struct airoha_eth *eth;
 +	u32 val_lo, val_hi;
 +	int i;
 +
-+	if (!port || !addr || !is_valid_ether_addr(addr) ||
++	if (!eth || !airoha_is_valid_gdm_dev(eth, dev) ||
++	    dev->eth != eth || !dev->port || !addr ||
++	    !is_valid_ether_addr(addr) ||
 +	    smac_id < AIROHA_PPE_SMAC_ID_FIRST ||
 +	    smac_id > AIROHA_PPE_SMAC_ID_LAST)
 +		return -EINVAL;
-+
-+	eth = port->qdma->eth;
 +	val_lo = ((u32)addr[2] << 24) | ((u32)addr[3] << 16) |
 +		 ((u32)addr[4] << 8) | addr[5];
 +	val_hi = ((u32)addr[0] << 8) | addr[1];
@@ -256,12 +261,16 @@ patch revision. Legacy port-MAC setup remains unchanged.
  
  	struct airoha_foe_stats64 stats;
  	enum airoha_flow_entry_type type;
-@@ -665,6 +667,8 @@
+@@ -665,6 +667,6 @@
  int airoha_ppe_init(struct airoha_eth *eth);
  void airoha_ppe_deinit(struct airoha_eth *eth);
  void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port);
-+int airoha_ppe_init_upd_mem_id(struct airoha_gdm_port *port, u8 smac_id,
-+			       const u8 *addr);
  u32 airoha_ppe_get_total_num_entries(struct airoha_ppe *ppe);
  struct airoha_foe_entry *airoha_ppe_foe_get_entry(struct airoha_ppe *ppe,
  						  u32 hash);
+@@ -689,2 +691,5 @@
+ void airoha_ppe_foe_entry_get_stats(struct airoha_ppe *ppe, u32 hash,
+ 				    struct airoha_foe_stats64 *stats);
++int airoha_ppe_init_upd_mem_id(struct airoha_eth *eth,
++			       struct airoha_gdm_dev *dev, u8 smac_id,
++			       const u8 *addr);
