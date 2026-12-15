@@ -13,16 +13,16 @@ registers, change queue configuration, or enable PPE/flow offload.
 @@ -4,6 +4,8 @@
   * Author: Lorenzo Bianconi <lorenzo@kernel.org>
   */
-
+ 
 +#include <linux/rtnetlink.h>
 +
  #include "airoha_regs.h"
  #include "airoha_eth.h"
-
+ 
 @@ -360,6 +362,54 @@
  }
  DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
-
+ 
 +
 +static int airoha_ppe_debugfs_gdm_ports_show(struct seq_file *m,
 +					     void *private)
@@ -82,3 +82,4 @@ registers, change queue configuration, or enable PPE/flow offload.
 +			    &airoha_ppe_debugfs_gdm_ports_fops);
  	debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
  			    &airoha_ppe_debugfs_foe_bind_fops);
+ 
