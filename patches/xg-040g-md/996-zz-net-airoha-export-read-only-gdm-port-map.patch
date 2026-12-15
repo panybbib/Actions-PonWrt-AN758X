@@ -87,11 +87,11 @@ registers, change queue configuration, or enable PPE/flow offload.
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
 @@ -4037,7 +4037,6 @@ static int airoha_alloc_gdm_port(struct airoha_eth *eth,
  		return -ENOMEM;
-
+ 
  	port->id = id;
  	spin_lock_init(&port->lock);
 -	eth->ports[p] = port;
-
+ 
  	err = airoha_metadata_dst_alloc(port);
 @@ -4073,1 +4073,6 @@ static int airoha_alloc_gdm_port(struct airoha_eth *eth,
 -	return !d ? airoha_alloc_gdm_device(eth, port, nbq, np) : 0;
