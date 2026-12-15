@@ -264,6 +264,27 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
   # 1001 is staged separately between upstream patches 161-01 and 161-02.
 )
+# The base series applies upstream patch 185 before the AN7581 CPU-init patch 991.
+# Preserve the loop-local err introduced/retained by 185; deleting it leaves an
+# undeclared identifier in airoha_ppe_flush_sram_entries() and breaks kernel build.
+readonly AIROHA_PPE_CPU_INIT_PATCH="$AIROHA_PATCH_DIR/991-net-airoha-ppe-direct-cpu-programming-for-AN7581.patch"
+python3 - "$AIROHA_PPE_CPU_INIT_PATCH" <<'PY'
+from pathlib import Path
+import sys
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+if "-\t\tint err;" in text:
+    raise SystemExit("PPE CPU-init patch must not delete the loop-local SRAM flush err variable")
+marker = "@@ -1629,6 +1632,248 @@ static int airoha_ppe_flush_sram_entries"
+start = text.find(marker)
+if start < 0:
+    raise SystemExit("PPE CPU-init patch is missing the rebased SRAM flush insertion hunk")
+end = text.find("@@ -1666,10 +1911,20", start)
+if end < 0 or "\treturn 0;" not in text[start:end]:
+    raise SystemExit("PPE CPU-init patch must preserve upstream patch 185's return-0 context")
+print("[OK] PPE CPU-init patch preserves upstream 185 SRAM flush error scope.")
+PY
+
 # Remove a stale copy from a reused build tree as well: 999-02 remains deferred.
 readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
 rm -f "$AIROHA_DEFERRED_FAST_PATH_PATCH"
