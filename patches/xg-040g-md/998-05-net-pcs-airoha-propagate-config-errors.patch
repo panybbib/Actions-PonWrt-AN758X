@@ -176,7 +176,7 @@ Signed-off-by: HG maintainers <hg@localhost>
  }
  
  static int airoha_pcs_post_config(struct phylink_pcs *pcs,
-@@ -1196,23 +1244,36 @@
+@@ -1196,28 +1244,41 @@
  	struct airoha_pcs_port *port = to_airoha_pcs_port(pcs);
  	struct airoha_pcs_priv *priv = port->priv;
  	struct airoha_pcs_maps *maps;
@@ -214,6 +214,12 @@ Signed-off-by: HG maintainers <hg@localhost>
 +				 FIELD_PREP(AIROHA_PCS_XFI_IPG_NUM, 10));
 +	if (ret)
 +		goto failed;
+ 
+ 	/* Enable TX/RX flow control */
+ 	regmap_set_bits(maps->pcs_mac, AIROHA_PCS_XFI_MAC_XFI_GIB_CFG,
+ 			AIROHA_PCS_XFI_TX_FC_EN);
+ 	regmap_set_bits(maps->pcs_mac, AIROHA_PCS_XFI_MAC_XFI_GIB_CFG,
+ 			AIROHA_PCS_XFI_RX_FC_EN);
  
  	return 0;
 +
