@@ -253,7 +253,6 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "998-01-net-airoha-fix-an7581-lan-fastpath-and-wed-txfree-irq.patch"
-  "998-02-net-airoha-reset-cached-state-before-rebinding-flow.patch"
   "998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"
   "998-05-net-pcs-airoha-propagate-config-errors.patch"
   "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
