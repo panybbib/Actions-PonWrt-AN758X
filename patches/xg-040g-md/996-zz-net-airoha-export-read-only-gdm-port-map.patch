@@ -96,13 +96,13 @@ registers, change queue configuration, or enable PPE/flow offload.
  	err = airoha_metadata_dst_alloc(port);
  	if (err)
  		return err;
-
+ 
 @@ -4876,11 +4875,16 @@
  			of_node_put(node);
  			return err;
  		}
  	}
-
+ 
 -	return !d ? airoha_alloc_gdm_device(eth, port, nbq, np) : 0;
 +	err = !d ? airoha_alloc_gdm_device(eth, port, nbq, np) : 0;
 +	if (err)
