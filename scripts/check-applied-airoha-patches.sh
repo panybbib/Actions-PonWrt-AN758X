@@ -292,6 +292,19 @@ free_entry = destroy.find("kfree(e);")
 if min(foe_remove, smac_put, free_entry) < 0 or not (foe_remove < smac_put < free_entry):
     raise SystemExit("ERROR: SMAC reference must be released only after FOE invalidation")
 
+remove_egress = function_body(ppe, "void airoha_ppe_remove_egress_flows(")
+remove_foe = remove_egress.find("airoha_ppe_foe_flow_remove_entry(eth->ppe, e);")
+remove_index = remove_egress.find("rhashtable_remove_fast(&eth->flow_table, &e->node,")
+remove_smac = remove_egress.find("airoha_ppe_smac_put(eth, e->smac_entry);")
+remove_free = remove_egress.find("kfree(e);")
+if min(remove_foe, remove_index, remove_smac, remove_free) < 0 or not (remove_foe < remove_index < remove_smac < remove_free):
+    raise SystemExit("ERROR: PON mapping invalidation must remove the FOE and hash entry before releasing its SMAC reference")
+
+replace_gc = replace.find("INIT_LIST_HEAD(&e->gc_node);")
+replace_egress = replace.find("e->egress_dev = egress_dev;")
+if min(replace_gc, replace_egress, commit_pos) < 0 or not (replace_gc < replace_egress < commit_pos):
+    raise SystemExit("ERROR: PON egress-flow GC metadata must be initialized before FOE publication")
+
 upd = function_body(ppe, "int airoha_ppe_init_upd_mem_id(")
 for marker in ("((u32)addr[2] << 24)", "((u32)addr[3] << 16)",
                "for (i = 0; i < eth->soc->num_ppe; i++)",

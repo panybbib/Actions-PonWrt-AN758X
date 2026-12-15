@@ -17,8 +17,9 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -35,4 +35,123 @@
+@@ -35,5 +35,124 @@
  static DEFINE_MUTEX(updmem_mutex);
+ 
  
 +/*
 + * UPDMEM has a 4-bit address, while FOE SMAC_ID is 5 bits wide.
