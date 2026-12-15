@@ -68,6 +68,8 @@ require_marker "$FLOW_IP" 'if (flow_table->type->family != NFPROTO_BRIDGE)' 'bri
 require_marker "$DEBUGFS" 'airoha_ppe_debugfs_bind_rate_show' 'PPE bind-rate debugfs control'
 require_marker "$DEBUGFS" 'airoha_ppe_debugfs_gdm_ports_show' 'read-only GDM port mapping debugfs table'
 require_marker "$DEBUGFS" 'debugfs_create_file("gdm_ports", 0444' 'read-only GDM port mapping debugfs file'
+require_marker "$DEBUGFS" 'smp_load_acquire(&eth->ports[i])' 'acquire-safe GDM port pointer read'
+require_marker "$ETH_FILE" 'smp_store_release(&eth->ports[p], port)' 'release-safe GDM port publication'
 require_marker "$ETH_HEADER" 'atomic64_t rx_desc_done;' 'QDMA per-ring RX descriptor completion counter storage'
 require_marker "$ETH_HEADER" 'atomic64_t rx_drop_desc;' 'QDMA per-ring RX descriptor drop counter storage'
 require_marker "$ETH_HEADER" 'atomic64_t rx_data_packets;' 'QDMA per-ring RX data packet counter storage'
