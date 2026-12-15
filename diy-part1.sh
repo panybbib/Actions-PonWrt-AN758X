@@ -267,7 +267,8 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
 # The base series applies upstream patch 185 before the AN7581 CPU-init patch 991.
 # Preserve the loop-local err introduced/retained by 185; deleting it leaves an
 # undeclared identifier in airoha_ppe_flush_sram_entries() and breaks kernel build.
-readonly AIROHA_PPE_CPU_INIT_PATCH="$AIROHA_PATCH_DIR/991-net-airoha-ppe-direct-cpu-programming-for-AN7581.patch"
+readonly AIROHA_PPE_CPU_INIT_PATCH="$AIROHA_LOCAL_PATCH_DIR/991-net-airoha-ppe-direct-cpu-programming-for-AN7581.patch"
+[ -s "$AIROHA_PPE_CPU_INIT_PATCH" ] || die "Required local PPE CPU-init patch missing: $AIROHA_PPE_CPU_INIT_PATCH"
 python3 - "$AIROHA_PPE_CPU_INIT_PATCH" <<'PY'
 from pathlib import Path
 import sys
