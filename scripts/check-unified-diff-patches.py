@@ -50,6 +50,8 @@ def validate(path: Path) -> int:
         old_start = int(match.group(1))
         old_left = int(match.group(2) or "1")
         new_left = int(match.group(4) or "1")
+        original_old_count = old_left
+        original_new_count = new_left
         header_line = i + 1
         if last_old_end is not None and old_start < last_old_end:
             fail(
@@ -85,6 +87,9 @@ def validate(path: Path) -> int:
             if old_left < 0 or new_left < 0:
                 fail(path, i + 1, "hunk contains more lines than declared")
             i += 1
+
+        if old_left == original_old_count and new_left == original_new_count:
+            fail(path, header_line, "empty hunk contains no additions or deletions")
 
         # Once the declared counts are consumed, another hunk body line is
         # almost always an under-counted hunk. Permit only normal diff section
