@@ -30,6 +30,10 @@ bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
 readonly AIROHA_KERNEL_CONFIG="$PWD/target/linux/airoha/an7581/config-6.18"
 [ -f "$AIROHA_KERNEL_CONFIG" ] || die "Missing AN7581 Linux kernel config fragment: $AIROHA_KERNEL_CONFIG"
 flow_stats_entries="$(awk '/^(CONFIG_NET_AIROHA_FLOW_STATS=.*|# CONFIG_NET_AIROHA_FLOW_STATS is not set)$/ { n++ } END { print n+0 }' "$AIROHA_KERNEL_CONFIG")"
+for option in CONFIG_WATCHDOG_SYSFS CONFIG_CRYPTO_AES_ARM64 CONFIG_CRYPTO_AES_ARM64_BS CONFIG_CRYPTO_AES_ARM64_NEON_BLK; do
+  grep -Fxq "$option=y" "$AIROHA_KERNEL_CONFIG" || die "$option must be enabled for AN7581"
+done
+echo "[OK] AN7581 watchdog sysfs and ARM64 AES/NEON acceleration are enabled."
 [ "$flow_stats_entries" -eq 1 ] || die "Expected exactly one NET_AIROHA_FLOW_STATS entry in $AIROHA_KERNEL_CONFIG; found $flow_stats_entries"
 if grep -Fxq '# CONFIG_NET_AIROHA_FLOW_STATS is not set' "$AIROHA_KERNEL_CONFIG"; then
   echo "[OK] Optional NET_AIROHA_FLOW_STATS counters remain disabled"
@@ -190,18 +194,29 @@ echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
   "935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
+  "940-05-udp-fraglist-propagate-dsfield-and-hop-limit.patch"
   "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "947-net-airoha-initialize-lan-sram-congestion.patch"
   "947-net-airoha-initialize-wan-sram-congestion.patch"
+  "946-04-net-airoha-use-explicit-pse-read-selector.patch"
   "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
   "951-02-net-airoha-preserve-bridge-ttl.patch"
+  "952-net-airoha-wire-rxcsum-feature-in-set-features.patch"
+  "953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"
+  "991-net-airoha-ppe-direct-cpu-programming-for-AN7581.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
   "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
+  "996-net-airoha-fix-ipv6-wed-and-bridge-smac.patch"
   "996-z-net-airoha-count-rx-drop-descriptors.patch"
   "996-zz-net-airoha-export-read-only-gdm-port-map.patch"
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
+  "998-01-net-airoha-fix-an7581-lan-fastpath-and-wed-txfree-irq.patch"
+  "998-02-net-airoha-reset-cached-state-before-rebinding-flow.patch"
+  "998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"
+  "998-05-net-pcs-airoha-propagate-config-errors.patch"
+  "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
   # 1001 is staged separately between upstream patches 161-01 and 161-02.
@@ -236,6 +251,19 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
       ;;
   esac
 done
+# Clamp procd's implicit watchdog timeout to the AN7581 watchdog0 maximum.
+readonly PROCD_WATCHDOG_PATCH_NAME="001-watchdog-clamp-default-to-device-limit.patch"
+readonly PROCD_WATCHDOG_SOURCE="$AIROHA_LOCAL_PATCH_DIR/$PROCD_WATCHDOG_PATCH_NAME"
+readonly PROCD_WATCHDOG_DIR="$PWD/package/system/procd/patches"
+[ -s "$PROCD_WATCHDOG_SOURCE" ] || die "Reviewed procd watchdog timeout patch is missing"
+mkdir -p "$PROCD_WATCHDOG_DIR"
+if [ -e "$PROCD_WATCHDOG_DIR/$PROCD_WATCHDOG_PATCH_NAME" ]; then
+  cmp -s "$PROCD_WATCHDOG_SOURCE" "$PROCD_WATCHDOG_DIR/$PROCD_WATCHDOG_PATCH_NAME" || die "Conflicting procd watchdog patch exists"
+else
+  cp "$PROCD_WATCHDOG_SOURCE" "$PROCD_WATCHDOG_DIR/$PROCD_WATCHDOG_PATCH_NAME"
+fi
+grep -Fq 'watchdog0/max_timeout' "$PROCD_WATCHDOG_DIR/$PROCD_WATCHDOG_PATCH_NAME" || die "procd watchdog max_timeout clamp missing"
+
 # The SMAC allocator consumes the registered airoha_gdm_dev API introduced
 # by 161-01. Stage it after 161-01 but before 161-02 rewrites the QDMA owner
 # and header prototypes; its indexed writer uses dev->eth and survives 161-02.
@@ -262,6 +290,14 @@ grep -Fq "static DEFINE_MUTEX(updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPD
 grep -Fq "mutex_lock(&updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPDMEM lock acquisition missing"
 grep -Fq "mutex_unlock(&updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPDMEM lock release missing"
 echo "[OK] PPE UPDMEM two-word writes are serialized across callers."
+readonly AIROHA_RXCSUM_PATCH="$AIROHA_PATCH_DIR/952-net-airoha-wire-rxcsum-feature-in-set-features.patch"
+readonly AIROHA_SCATTER_RX_PATCH="$AIROHA_PATCH_DIR/953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"
+grep -Fq 'NETIF_F_RXCSUM' "$AIROHA_RXCSUM_PATCH" || die "RX checksum feature switch patch missing"
+grep -Fq 'REG_GDM_FWD_CFG(port->id)' "$AIROHA_RXCSUM_PATCH" || die "GDM hardware checksum mask synchronization missing"
+grep -Fq 'CHECKSUM_NONE' "$AIROHA_RXCSUM_PATCH" || die "Software checksum fallback missing"
+grep -Fq 'netdev = q->skb->dev' "$AIROHA_SCATTER_RX_PATCH" || die "Scattered RX continuation must reuse the active skb device"
+grep -Fq 'pon_control = false' "$AIROHA_SCATTER_RX_PATCH" || die "Scattered RX fallback must not misclassify a continuation as PON control"
+echo "[OK] RX checksum control and scattered RX continuation fallback are staged."
 # Validate the exact staged telemetry patches too; validating only the source
 # overlay would miss a failed or stale copy in the build tree.
 python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" \

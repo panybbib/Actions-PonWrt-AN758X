@@ -18,6 +18,61 @@ uci -q commit system
 exit 0
 EOF
 chmod 0755 files/etc/uci-defaults/99-xg040md-system
+# Disable EIP-93 / cryptodev and retain the regulator-output power fallback.
+if [ -f .config ]; then
+  for package in kmod-crypto-hw-eip93 kmod-cryptodev libopenssl-devcrypto; do
+    sed -i "/^CONFIG_PACKAGE_${package}=/d; /^# CONFIG_PACKAGE_${package} is not set$/d" .config
+    printf '# CONFIG_PACKAGE_%s is not set\n' "$package" >> .config
+  done
+  sed -i '/^CONFIG_PACKAGE_kmod-regulator-userspace-consumer=/d; /^# CONFIG_PACKAGE_kmod-regulator-userspace-consumer is not set$/d' .config
+  printf 'CONFIG_PACKAGE_kmod-regulator-userspace-consumer=y\n' >> .config
+fi
+
+# Default to dual-stack PPE flow offload with fullcone and packet steering off.
+cat > files/etc/uci-defaults/98-xg040md-network-offload <<'EOF'
+#!/bin/sh
+[ -s /etc/config/firewall ] || exit 0
+uci -q set firewall.@defaults[0].flow_offloading='1'
+uci -q set firewall.@defaults[0].flow_offloading_hw='1'
+uci -q set firewall.@defaults[0].fullcone='0'
+uci -q commit firewall
+if [ -s /etc/config/network ]; then
+  uci -q set network.globals.packet_steering='0'
+  uci -q commit network
+fi
+[ -x /usr/sbin/xg040md-net-features ] && {
+  /usr/sbin/xg040md-net-features eth0
+  /usr/sbin/xg040md-net-features pon0
+}
+exit 0
+EOF
+chmod 0755 files/etc/uci-defaults/98-xg040md-network-offload
+
+mkdir -p files/usr/sbin files/etc/hotplug.d/net
+cat > files/usr/sbin/xg040md-net-features <<'EOF'
+#!/bin/sh
+[ -x /usr/sbin/ethtool ] || exit 0
+case "$1" in
+  eth0)
+    [ -d /sys/class/net/eth0 ] || exit 0
+    /usr/sbin/ethtool -K eth0 rx off || logger -t xg040md-net-features "failed to disable eth0 RX checksum offload"
+    ;;
+  pon0)
+    [ -d /sys/class/net/pon0 ] || exit 0
+    /usr/sbin/ethtool -K pon0 gro off || logger -t xg040md-net-features "failed to disable pon0 GRO"
+    ;;
+esac
+exit 0
+EOF
+chmod 0755 files/usr/sbin/xg040md-net-features
+cat > files/etc/hotplug.d/net/99-xg040md-net-features <<'EOF'
+#!/bin/sh
+[ "$ACTION" = add ] || exit 0
+case "$INTERFACE" in
+  eth0|pon0) /usr/sbin/xg040md-net-features "$INTERFACE" ;;
+esac
+EOF
+chmod 0755 files/etc/hotplug.d/net/99-xg040md-net-features
 if [ -f .config ]; then sed -i '/^CONFIG_PACKAGE_zoneinfo-asia=/d; /^# CONFIG_PACKAGE_zoneinfo-asia is not set$/d' .config; echo 'CONFIG_PACKAGE_zoneinfo-asia=y' >> .config; fi
 if [ -f .config ]; then
   for package in luci-app-ramfree luci-i18n-ramfree-zh-cn; do
