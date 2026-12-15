@@ -679,28 +679,31 @@ jobs:
             printf 'Kernel source: unavailable\\n' > "$OUT/SOURCE.txt"
           fi
 
+          # Capture the source overlay even when diy-part1.sh fails before it
+          # can copy patches into the upstream kernel tree.
+          SOURCE_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
+          if [ -d "$SOURCE_PATCH_DIR" ]; then
+            mkdir -p "$OUT/source-patches"
+            find "$SOURCE_PATCH_DIR" -maxdepth 1 -type f -name '*.patch' -print0 |
+              while IFS= read -r -d '' file; do cp "$file" "$OUT/source-patches/"; done
+            if compgen -G "$OUT/source-patches/*.patch" > /dev/null; then
+              (cd "$OUT/source-patches" && sha256sum -- *.patch > SHA256SUMS)
+            fi
+          fi
+
           PATCH_DIR="$BUILD_ROOT/openwrt/target/linux/airoha/patches-6.18"
-          for name in \
-            922-net-airoha-add-AN7581-PON-data-and-control-paths.patch \
-            923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch \
-            934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch \
-            925-net-airoha-add-PON-PPE-offload-metadata.patch \
-            996-net-airoha-export-dual-qdma-runtime-telemetry.patch \
-            996-z-net-airoha-count-rx-drop-descriptors.patch \
-            997-netfilter-carry-skb-priority-through-flowtable.patch \
-            998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch \
-            999-01-net-airoha-sync-ipv6-source-mac-updmem.patch \
-            999-mt7530-trap-frames-to-conduit.patch \
-            1000-net-airoha-serialize-updmem-source-mac-writes.patch \
-            161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch; do
-            [ -s "$PATCH_DIR/$name" ] && cp "$PATCH_DIR/$name" "$OUT/patches/"
-          done
+          if [ -d "$PATCH_DIR" ]; then
+            find "$PATCH_DIR" -maxdepth 1 -type f -name '*.patch' -print0 |
+              while IFS= read -r -d '' file; do cp "$file" "$OUT/patches/"; done
+          fi
           if compgen -G "$OUT/patches/*.patch" > /dev/null; then
             (cd "$OUT/patches" && sha256sum -- *.patch > SHA256SUMS)
           else
-            printf 'No staged kernel patches were available; inspect the preflight failure above.\\n' > "$OUT/PATCHES_UNAVAILABLE.txt"
-            echo "::warning::No staged kernel patches captured; this is a secondary diagnostic condition, not the original build failure."
+            printf 'Upstream kernel patch tree unavailable or not yet staged; see source-patches and the preflight log.\\n' > "$OUT/PATCHES_UNAVAILABLE.txt"
+            echo "::warning::Upstream staged kernel patches unavailable; source overlay captured separately."
           fi
+          cp "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" "$OUT/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE/scripts/check-applied-airoha-patches.sh" "$OUT/" 2>/dev/null || true
           if [ -f "$RUNNER_TEMP/an7581-kernel-patch-apply.log" ]; then
             cp "$RUNNER_TEMP/an7581-kernel-patch-apply.log" "$OUT/"
           fi
