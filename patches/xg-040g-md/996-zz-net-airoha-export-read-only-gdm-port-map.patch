@@ -97,7 +97,7 @@ registers, change queue configuration, or enable PPE/flow offload.
  	if (err)
  		return err;
  
-@@ -4876,11 +4875,16 @@
+@@ -4876,12 +4875,17 @@
  			of_node_put(node);
  			return err;
  		}
