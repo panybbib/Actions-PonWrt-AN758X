@@ -256,6 +256,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"
   "998-05-net-pcs-airoha-propagate-config-errors.patch"
   "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
+  "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "1000-net-airoha-serialize-updmem-source-mac-writes.patch"
   # 1001 is staged separately between upstream patches 161-01 and 161-02.
