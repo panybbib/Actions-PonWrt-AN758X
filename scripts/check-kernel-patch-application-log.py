@@ -59,7 +59,7 @@ EXPECTED_FILES = {
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": {
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": {
+    # Superseded by 161-01-z per-egress SMAC allocator; not staged or applied.: {
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
     "999-mt7530-trap-frames-to-conduit.patch": {
@@ -86,7 +86,7 @@ EXPECTED_HUNKS = {
     "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": 3,
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": 4,
+    # Superseded by 161-01-z per-egress SMAC allocator; not staged or applied.: 4,
     "999-mt7530-trap-frames-to-conduit.patch": 1,
     "1000-net-airoha-serialize-updmem-source-mac-writes.patch": 3,
     "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": 10,
@@ -95,7 +95,7 @@ EXPECTED_HUNKS = {
 STRICT_PATCHES = {
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch",
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch",
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch",
+    # Superseded by 161-01-z per-egress SMAC allocator; not staged or applied.,
     "999-mt7530-trap-frames-to-conduit.patch",
     "1000-net-airoha-serialize-updmem-source-mac-writes.patch",
     "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch",
