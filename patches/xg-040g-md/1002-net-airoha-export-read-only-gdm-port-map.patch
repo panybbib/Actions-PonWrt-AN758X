@@ -75,6 +75,10 @@ removed with the existing PPE debugfs directory during teardown.
 +			    &airoha_ppe_debugfs_gdm_ports_fops);
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -3031,1 +3031,1 @@
+@@ -3027,5 +3027,5 @@
+ 	port->dev = dev;
+ 	port->id = id;
+ 	/* XXX: Read nbq from DTS */
+ 	port->nbq = id == AIROHA_GDM3_IDX && airoha_is_7581(eth) ? 4 : 0;
 -	eth->ports[p] = port;
 +	smp_store_release(&eth->ports[p], port);
