@@ -97,7 +97,7 @@ Signed-off-by: HG maintainers <hg@localhost>
 +		return port->config_error;
 +
  	maps = &priv->maps[port->index];
- 	port->interface = interface;
+ 	priv->interface = interface;
  	data = priv->data;
 @@ -757,7 +787,7 @@
  	if (data->bringup) {
