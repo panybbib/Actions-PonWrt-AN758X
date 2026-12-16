@@ -24,6 +24,41 @@ python3 "$GITHUB_WORKSPACE/scripts/patch-luci-nftables-legacy-detection.py" --so
 python3 "$GITHUB_WORKSPACE/scripts/patch-luci-dashboard-temperature-zh.py" "$PWD/feeds/luci/modules/luci-mod-dashboard/po/zh_Hans/dashboard.po"
 bash "$GITHUB_WORKSPACE/scripts/prepare-luci-app-pon-status.sh"
 
+# Apply the reviewed CTC multi-VLAN and Huawei vendor-OMCI fixes against the
+# exact pinned pon-userspace feed snapshot. These patches are independent of
+# the kernel/PPE series and are idempotent on reused build trees.
+readonly PON_USERSPACE_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
+readonly PON_USERSPACE_PATCHES=(
+  "07-pon-userspace-ctc-preserve-all-vlans.patch"
+  "08-pon-userspace-huawei-omci-me.patch"
+)
+[ -d "$PWD/feeds/pon_userspace" ] || die "Pinned pon_userspace feed is missing"
+pon_userspace_head="$(git -C "$PWD/feeds/pon_userspace" rev-parse HEAD)"
+[ "$pon_userspace_head" = "$PON_USERSPACE_COMMIT" ] || die "pon_userspace feed revision mismatch: expected $PON_USERSPACE_COMMIT, got $pon_userspace_head"
+for name in "${PON_USERSPACE_PATCHES[@]}"; do
+  source_patch="$PON_USERSPACE_PATCH_DIR/$name"
+  [ -s "$source_patch" ] || die "Required PON userspace patch missing: $source_patch"
+  case "$name" in
+    07-pon-userspace-ctc-preserve-all-vlans.patch)
+      marker_file="$PWD/feeds/pon_userspace/airoha-pon-daemons/src/src/oam/ctc.rs"
+      marker_text="MAX_VLAN_OBJECTS"
+      ;;
+    08-pon-userspace-huawei-omci-me.patch)
+      marker_file="$PWD/feeds/pon_userspace/airoha-pon-daemons/src/src/omci/schema.rs"
+      marker_text="CLASS_VENDOR_65346"
+      ;;
+  esac
+  [ -f "$marker_file" ] || die "PON userspace patch target missing: $marker_file"
+  if grep -Fq "$marker_text" "$marker_file"; then
+    echo "[OK] PON userspace patch already applied: $name"
+  else
+    git -C "$PWD/feeds/pon_userspace" apply --check "$source_patch" || die "PON userspace patch does not apply cleanly: $name"
+    git -C "$PWD/feeds/pon_userspace" apply "$source_patch" || die "Failed to apply PON userspace patch: $name"
+    grep -Fq "$marker_text" "$marker_file" || die "PON userspace patch postcondition failed: $name"
+    echo "[OK] Applied PON userspace patch: $name"
+  fi
+done
+
 # NET_AIROHA_FLOW_STATS enables optional PPE flow counters; it is not the
 # software/hardware flow-offload switch. Keep it disabled for the first PPE
 # offload experiment so PPE initialization does not depend on NPU stats support.
