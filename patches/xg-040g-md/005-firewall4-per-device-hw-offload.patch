@@ -91,7 +91,7 @@ devices that fail. Fall back to software offload only when no device passes.
  
  	return devs;
  }
-@@ -530,14 +555,30 @@
+@@ -530,14 +561,30 @@
  function nft_try_hw_offload(devices) {
 -	let nft_test = `
 -		add table inet fw4-hw-offload-test;
@@ -131,7 +131,7 @@ devices that fail. Fall back to software offload only when no device passes.
 -	return (rc == 0);
 +	return supported;
  }
-@@ -600,9 +641,17 @@
+@@ -600,9 +647,17 @@
 -		// the same devices serve a hardware flowtable: the software path
 -		// takes the flows the hardware does not
 -		if (this.default_option("flow_offloading_hw") &&
