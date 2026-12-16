@@ -31,8 +31,9 @@ grep -Fq 'Hardware flow offload probe failed for' "$FIREWALL4_PATCH_TARGET" || d
 echo "[OK] Staged firewall4 patch 005 for pinned source 3722eadc088c."
 
 # Rebase the upstream fullcone patch 001 against the pinned firewall4 source.
-# This snapshot added zone.related_l3devs between related_physdevs and the
-# fullcone/masquerade flags; the old patch context otherwise fails before 005.
+# Keep the final fw4.uc hunk anchored only on the exact changed code. The old
+# broad context spans zone.related_l3devs, which changed in this pinned source;
+# trimming it prevents GNU patch from silently accepting fuzz.
 readonly FIREWALL4_FULLCONE_PATCH_TARGET="$FIREWALL4_DIR/patches/001-firewall4-add-support-for-fullcone-nat.patch"
 [ -s "$FIREWALL4_FULLCONE_PATCH_TARGET" ] || die "Required upstream firewall4 fullcone patch 001 is missing"
 python3 - "$FIREWALL4_FULLCONE_PATCH_TARGET" <<'PY'
@@ -41,41 +42,35 @@ import sys
 
 path = Path(sys.argv[1])
 text = path.read_text(encoding="utf-8")
-old_context = (
-    " \t\tzone.related_subnets = related_subnets;\n"
-    " \t\tzone.related_physdevs = related_physdevs;\n"
-    " \n"
-)
-new_context = (
-    " \t\tzone.related_subnets = related_subnets;\n"
-    " \t\tzone.related_physdevs = related_physdevs;\n"
-    " \t\tzone.related_l3devs = related_l3devs;\n"
-    " \n"
-)
-if new_context not in text:
-    if old_context not in text:
-        raise SystemExit("firewall4 patch 001 context changed; manual rebase required")
-    text = text.replace(old_context, new_context, 1)
-
-headers = {
-    "@@ -503,6 +505,25 @@ function nft_try_hw_offload(devices) {": "@@ -542,6 +544,25 @@ function nft_try_hw_offload(devices) {",
-    "@@ -911,6 +932,18 @@ return {": "@@ -944,6 +965,18 @@ return {",
-    "@@ -1094,6 +1127,21 @@ return {": "@@ -1127,6 +1160,21 @@ return {",
-    "@@ -1533,6 +1581,7 @@ return {": "@@ -1632,6 +1680,7 @@ return {",
-    "@@ -2020,6 +2069,8 @@ return {": "@@ -2122,6 +2171,8 @@ return {",
-    "@@ -2054,6 +2105,11 @@ return {": "@@ -2156,6 +2207,11 @@ return {",
-    "@@ -2299,10 +2355,23 @@ return {": "@@ -2405,11 +2461,24 @@ return {",
-}
-for old, new in headers.items():
-    if old in text:
-        text = text.replace(old, new, 1)
-    elif new not in text:
-        raise SystemExit(f"firewall4 patch 001 hunk header changed: {old}")
+old_header = "@@ -2299,10 +2355,23 @@ return {"
+new_header = "@@ -2409,7 +2465,20 @@ return {"
+if new_header not in text:
+    if old_header not in text:
+        raise SystemExit("firewall4 patch 001 hunk header changed; manual rebase required")
+    old = (
+        " \t\tzone.related_subnets = related_subnets;\n"
+        " \t\tzone.related_physdevs = related_physdevs;\n"
+        " \n"
+        "-\t\tif (zone.masq || zone.masq6)\n"
+        "+\t\tif (zone.masq) {\n"
+    )
+    new = (
+        "-\t\tif (zone.masq || zone.masq6)\n"
+        "+\t\tif (zone.masq) {\n"
+    )
+    if old not in text:
+        raise SystemExit("firewall4 patch 001 final hunk context changed; manual rebase required")
+    text = text.replace(old, new, 1)
+    text = text.replace(old_header, new_header, 1)
 path.write_text(text, encoding="utf-8")
-print("[OK] Rebased firewall4 patch 001 hunk contexts and line coordinates.")
+if new_header not in text:
+    raise SystemExit("firewall4 patch 001 final hunk was not normalized")
+if "zone.related_subnets = related_subnets;" in text[text.index(new_header):]:
+    raise SystemExit("firewall4 patch 001 final hunk still carries unstable zone context")
+print("[OK] Normalized firewall4 patch 001 final hunk to exact, minimal zero-fuzz context.")
 PY
-grep -Fq 'zone.related_l3devs = related_l3devs;' "$FIREWALL4_FULLCONE_PATCH_TARGET" || die "firewall4 patch 001 lacks related_l3devs context"
-echo "[OK] Rebased upstream firewall4 fullcone patch 001 for pinned source."
+grep -Fq '@@ -2409,7 +2465,20 @@ return {' "$FIREWALL4_FULLCONE_PATCH_TARGET" || die "firewall4 patch 001 zero-fuzz hunk header missing"
+echo "[OK] Rebased upstream firewall4 fullcone patch 001 with minimal context for pinned source."
 
 # Patch only the pinned odhcpd revision used by this ImmortalWrt baseline.
 bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
