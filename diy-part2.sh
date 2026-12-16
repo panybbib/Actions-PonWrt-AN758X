@@ -49,6 +49,8 @@ EOF
 chmod 0755 files/etc/uci-defaults/98-xg040md-network-offload
 
 mkdir -p files/usr/sbin files/etc/hotplug.d/net
+mkdir -p files/etc/hotplug.d/iface
+chmod 0755 files/usr/sbin/fw4-offload-check.sh files/etc/hotplug.d/iface/99-fw4-offload-check
 cat > files/usr/sbin/xg040md-net-features <<'EOF'
 #!/bin/sh
 [ -x /usr/sbin/ethtool ] || exit 0

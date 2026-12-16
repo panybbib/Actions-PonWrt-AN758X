@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "${ACTION:-}" = "ifup" ] || exit 0
+[ "${INTERFACE:-}" = "wan" ] || exit 0
+exec /usr/sbin/fw4-offload-check.sh

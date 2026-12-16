@@ -12,6 +12,24 @@ die() { echo "::error::$*" >&2; exit 1; }
 # Pin the generated APK distfeeds.list to the six supported Vsean feeds.
 python3 "$GITHUB_WORKSPACE/scripts/patch-distfeeds-list.py" --source "$PWD"
 
+# Stage the reviewed firewall4 per-device hardware-offload patch against the
+# exact firewall4 source revision pinned by the official ImmortalWrt base.
+readonly FIREWALL4_DIR="$PWD/package/network/config/firewall4"
+readonly FIREWALL4_PATCH_SOURCE="$GITHUB_WORKSPACE/patches/xg-040g-md/005-firewall4-per-device-hw-offload.patch"
+readonly FIREWALL4_PATCH_TARGET="$FIREWALL4_DIR/patches/005-firewall4-per-device-hw-offload.patch"
+[ -f "$FIREWALL4_DIR/Makefile" ] || die "Missing firewall4 package source directory"
+grep -Fq 'PKG_SOURCE_VERSION:=3722eadc088c3ab81389596ca9796112b436583a' "$FIREWALL4_DIR/Makefile" || die "firewall4 source revision changed; rebase patch 005 before building"
+[ -s "$FIREWALL4_PATCH_SOURCE" ] || die "Required firewall4 patch 005 is missing"
+mkdir -p "$FIREWALL4_DIR/patches"
+if [ -e "$FIREWALL4_PATCH_TARGET" ]; then
+  cmp -s "$FIREWALL4_PATCH_SOURCE" "$FIREWALL4_PATCH_TARGET" || die "Conflicting firewall4 patch 005 already exists"
+else
+  cp "$FIREWALL4_PATCH_SOURCE" "$FIREWALL4_PATCH_TARGET"
+fi
+grep -Fq 'resolve_offload_devtype' "$FIREWALL4_PATCH_TARGET" || die "firewall4 patch 005 sysfs devtype fallback is missing"
+grep -Fq 'Hardware flow offload probe failed for' "$FIREWALL4_PATCH_TARGET" || die "firewall4 patch 005 per-device isolation is missing"
+echo "[OK] Staged firewall4 patch 005 for pinned source 3722eadc088c."
+
 # Patch only the pinned odhcpd revision used by this ImmortalWrt baseline.
 bash "$GITHUB_WORKSPACE/scripts/prepare-odhcpd-dynamic-pd-pool.sh"
 

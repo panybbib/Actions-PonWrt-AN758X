@@ -1,0 +1,140 @@
+From: PonWrt AN7581 Maintainers
+Subject: [PATCH] firewall4: isolate unsupported devices during HW flowtable probing
+
+The stock firewall4 implementation probes the complete flowtable device
+list in one nft -c transaction. A single unsupported or transiently invalid
+netdev therefore disables hardware offload for the entire table, even when
+other Ethernet devices are capable of PPE offload.
+
+Resolve missing device types using sysfs ARPHRD values, whitelist Ethernet
+and PPP netdevs, and probe each candidate independently. Keep hardware
+offload active for devices that pass; explicitly warn and isolate only
+devices that fail. Fall back to software offload only when no device passes.
+
+---
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -476,25 +476,50 @@
++function resolve_offload_devtype(devstatus, devname) {
++	let devtype = devstatus[devname]?.devtype ??
++		match(fs.readfile(`/sys/class/net/${devname}/uevent`), /DEVTYPE=([^\n]+)/)?.[1];
++
++	if (devtype)
++		return devtype;
++
++	/* Some netdevs omit DEVTYPE from uevent and ubus status. Fall back to
++	   the sysfs ARPHRD type, but only whitelist Ethernet and PPP devices. */
++	switch (trim(fs.readfile(`/sys/class/net/${devname}/type`) || "")) {
++	case "1":
++		return "ether";
++	case "512":
++		return "ppp";
++	default:
++		return null;
++	}
++}
++
+ function resolve_lower_devices(devstatus, devname, use_prefix) {
+ 	let dir = fs.opendir(`/sys/class/net/${devname}`);
+ 	let devs = [];
+ 
+ 	if (dir) {
+-		let devtype = devstatus[devname]?.devtype ??
+-			match(fs.readfile(`/sys/class/net/${devname}/uevent`), /DEVTYPE=([^\n]+)/)?.[1];
++		let devtype = resolve_offload_devtype(devstatus, devname);
++		let lowers = [];
++		let e;
++
++		while ((e = dir.read()) != null)
++			if (index(e, "lower_") == 0)
++				push(lowers, substr(e, 6));
+ 
+ 		switch (devtype) {
+ 		case 'vlan':
+ 		case 'bridge':
+-			let e;
+-
+-			while ((e = dir.read()) != null)
+-				if (index(e, "lower_") === 0)
+-					push(devs, ...resolve_lower_devices(devstatus, substr(e, 6), use_prefix));
++			for (let lower in lowers)
++				push(devs, ...resolve_lower_devices(devstatus, lower, use_prefix));
+ 
+ 			break;
+ 
++		case 'ether':
++		case 'ppp':
++			push(devs, ...resolve_offload_port(devname, use_prefix));
++			break;
++
+ 		default:
+-			push(devs, ...resolve_offload_port(devname, use_prefix));
+-
++			warn(`Skipping unsupported flow offload device '${devname}' (devtype=${devtype ?? "unknown"})\n`);
+ 			break;
+ 		}
+ 
+@@ -530,14 +555,30 @@
+ function nft_try_hw_offload(devices) {
+-	let nft_test = `
+-		add table inet fw4-hw-offload-test;
+-		add flowtable inet fw4-hw-offload-test ft {
+-			hook ingress priority 0;
+-			devices = { "${join('\", \"', devices)}" };
+-			flags offload;
++	let supported = [];
++
++	for (let devname in devices) {
++		/* Interface names are kernel-provided, but keep the generated nft
++		   probe and shell command strictly within a safe character set. */
++		if (!match(devname, /^[A-Za-z0-9_.:-]{1,15}$/)) {
++			warn(`Skipping unsafe flow offload device name '${devname}'\n`);
++			continue;
+ 		}
+-	`;
+ 
+-	let rc = system(`/usr/sbin/nft -c '${replace(nft_test, "'", "'\\''")}' 2>/dev/null`);
++		let nft_test = `
++			add table inet fw4-hw-offload-test;
++			add flowtable inet fw4-hw-offload-test ft {
++				hook ingress priority 0;
++				devices = { "${devname}" };
++				flags offload;
++			}
++		`;
++
++		let rc = system(`/usr/sbin/nft -c '${replace(nft_test, "'", "'\\''")}' 2>/dev/null`);
++
++		if (rc == 0)
++			push(supported, devname);
++		else
++			warn(`Hardware flow offload probe failed for '${devname}'; isolating this device from the hardware flowtable\n`);
++	}
+ 
+-	return (rc == 0);
++	return supported;
+ }
+@@ -600,9 +641,17 @@
+-		// the same devices serve a hardware flowtable: the software path
+-		// takes the flows the hardware does not
+-		if (this.default_option("flow_offloading_hw") &&
+-		    length(devices) && !nft_try_hw_offload(devices)) {
+-			this.warn('Hardware flow offloading unavailable, falling back to software offloading');
+-			this.state.defaults.flow_offloading_hw = false;
++		// Probe devices independently: one unsupported interface must not
++		// silently disable hardware offload for every other eligible device.
++		if (this.default_option("flow_offloading_hw") && length(devices)) {
++			let hw_devices = nft_try_hw_offload(devices);
++
++			if (length(hw_devices)) {
++				if (length(hw_devices) != length(devices))
++					this.warn(`Hardware flow offload enabled on ${join(", ", hw_devices)}; unsupported devices isolated from flowtable`);
++				devices = hw_devices;
++			}
++			else {
++				this.warn('No eligible devices passed the hardware flow offload probe; explicitly falling back to software offloading');
++				this.state.defaults.flow_offloading_hw = false;
++			}
+ 		}
+ 
+ 		return devices;
