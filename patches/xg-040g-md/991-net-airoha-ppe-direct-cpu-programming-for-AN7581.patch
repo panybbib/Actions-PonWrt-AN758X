@@ -10,7 +10,7 @@
  struct airoha_eth_soc_data {
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -161,10 +161,15 @@ static int airoha_ppe_get_num_stats_entries(struct airoha_ppe *ppe)
+@@ -161,9 +161,14 @@ static int airoha_ppe_get_num_stats_entries(struct airoha_ppe *ppe)
 +static bool airoha_ppe_use_cpu_init(struct airoha_eth *eth)
 +{
 +	return airoha_is_7581(eth);
