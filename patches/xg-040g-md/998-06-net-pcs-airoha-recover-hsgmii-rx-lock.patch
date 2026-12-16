@@ -80,7 +80,7 @@ Signed-off-by: HG maintainers <hg@localhost>
 +void airoha_pcs_recovery_stop(struct airoha_pcs_port *port, bool disable);
 +void airoha_pcs_recovery_arm(struct airoha_pcs_port *port);
  
- #if IS_ENABLED(CONFIG_PCS_AIROHA_AN7581)
+ #ifdef CONFIG_PCS_AIROHA_AN7581
  int an7581_pcs_alloc_regmap_fields(struct airoha_pcs_priv *priv);
 --- a/drivers/net/pcs/airoha/pcs-airoha-common.c
 +++ b/drivers/net/pcs/airoha/pcs-airoha-common.c
@@ -183,7 +183,7 @@ Signed-off-by: HG maintainers <hg@localhost>
  
  		switch (data->port_type) {
  		case AIROHA_PCS_ETH:
-@@ -1691,6 +1726,7 @@
+@@ -1691,7 +1726,8 @@
  static const struct airoha_pcs_match_data an7581_pcs_eth = {
  	.num_port = 1,
  	.port_type = AIROHA_PCS_ETH,
