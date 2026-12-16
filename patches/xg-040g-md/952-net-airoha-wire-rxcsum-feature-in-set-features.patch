@@ -32,7 +32,12 @@ Wire NETIF_F_RXCSUM properly:
  			skb_record_rx_queue(q->skb, qid);
  
  			if (airoha_qdma_lro_rx_skb(q, desc, msg1, len)) {
-@@ -2568,18 +2569,45 @@ static netdev_features_t airoha_dev_fix_
+@@ -2960,29 +2961,56 @@
+ {
+ 	struct airoha_gdm_dev *dev = netdev_priv(netdev);
+ 	struct airoha_qdma *qdma;
+ 
+ 	qdma = airoha_qdma_deref(dev);
  	if (qdma->users > 1)
  		features &= ~NETIF_F_LRO;
  
@@ -78,3 +83,9 @@ Wire NETIF_F_RXCSUM properly:
 +
  	return 0;
  }
+ 
+ static void airoha_pon_skb_vlan(struct sk_buff *skb, u16 *vlan_id,
+ 				 u8 *pbit)
+ {
+ 	struct vlan_ethhdr vlan_header;
+ 	const struct vlan_ethhdr *header;
