@@ -20,7 +20,7 @@ Reference: OpenONU/AN758x (920-16-net-airoha-reuse-skb-dev-on-scattered-rx-fragm
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -1009,13 +1009,20 @@
+@@ -1009,13 +1009,27 @@
  			goto free_frag;
  
  		dev = airoha_qdma_get_gdm_dev(eth, desc);
