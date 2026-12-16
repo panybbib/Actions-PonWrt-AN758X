@@ -1,13 +1,14 @@
 From: PonWrt Maintainers <dev@ponwrt.local>
-Subject: [PATCH] net: airoha: fix IPv6 SMAC selection and dynamic UPDMEM sync
+Subject: [PATCH] net: airoha: fix wired IPv6 bridge and LAN SMAC selection
 
-Rebase the IPv6 SMAC selection changes on the prepared Linux 6.18.60
-source, retaining the newer priority argument and bridge-flow context.
+Retain only the wired LAN/bridge SMAC selection changes on the prepared
+Linux 6.18.60 source. The WED-only branch is excluded for the wired-only
+Nokia XG-040G-MD profile.
 
 ---
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -582,18 +582,64 @@
+@@ -582,18 +582,60 @@
  	}
  	rcu_read_unlock();
  
@@ -80,10 +81,6 @@ source, retaining the newer priority argument and bridge-flow context.
  						info.idx) |
  				     FIELD_PREP(AIROHA_FOE_MAC_WDMA_WCID,
  						info.wcid);
-+			if (!is_bridge && type != PPE_PKT_TYPE_BRIDGE)
-+				smac_id = airoha_ppe_get_lan_smac_id(
-+					eth, data->eth.h_source,
-+					type >= PPE_PKT_TYPE_IPV6_ROUTE_3T);
  		} else {
  			struct airoha_gdm_dev *dev = netdev_priv(netdev);
  			struct airoha_gdm_port *port;
