@@ -342,6 +342,7 @@ jobs:
 
           # git 可能在 checkout 时丢掉 exec bit，rpcd 就执行不了 tempinfo
           [ -d files/sbin ] && chmod +x files/sbin/* 2>/dev/null
+          PONWRT_DIR="$PWD" bash "$GITHUB_WORKSPACE/scripts/patch-luci-cpuusage.sh"
           [ -d files/etc/init.d ] && chmod +x files/etc/init.d/* 2>/dev/null
           [ -d files/etc/hotplug.d/net ] && chmod +x files/etc/hotplug.d/net/* 2>/dev/null
           [ -d files/usr/sbin ] && chmod +x files/usr/sbin/* 2>/dev/null
