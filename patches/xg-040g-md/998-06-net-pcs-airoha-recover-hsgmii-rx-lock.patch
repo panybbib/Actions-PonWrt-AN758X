@@ -183,7 +183,7 @@ Signed-off-by: HG maintainers <hg@localhost>
  
  		switch (data->port_type) {
  		case AIROHA_PCS_ETH:
-@@ -1691,7 +1726,8 @@
+@@ -1682,6 +1682,7 @@
  static const struct airoha_pcs_match_data an7581_pcs_eth = {
  	.num_port = 1,
  	.port_type = AIROHA_PCS_ETH,
