@@ -32,12 +32,19 @@ Reference: OpenONU/AN758x (920-16-net-airoha-reuse-skb-dev-on-scattered-rx-fragm
 -		netdev = netdev_from_priv(dev);
 -		pon_control = airoha_qdma_is_pon_control(dev, msg0);
 +		if (IS_ERR(dev)) {
-+			if (!q->skb)
++			msg1 = le32_to_cpu(READ_ONCE(desc->msg1));
++			/*
++			 * Only a metadata-less continuation may inherit the head
++			 * descriptor's device. Reject unknown non-zero source ports:
++			 * they must not be misattributed to an unrelated in-flight skb.
++			 */
++			if (!q->skb || FIELD_GET(QDMA_ETH_RXMSG_SPORT_MASK, msg1))
 +				goto free_frag;
 +			netdev = q->skb->dev;
++			if (WARN_ON_ONCE(!netdev))
++				goto free_frag;
 +			dev = netdev_priv(netdev);
 +			msg0 = le32_to_cpu(READ_ONCE(desc->msg0));
-+			msg1 = le32_to_cpu(READ_ONCE(desc->msg1));
 +			pon_control = false;
 +		} else {
 +			msg0 = le32_to_cpu(READ_ONCE(desc->msg0));
