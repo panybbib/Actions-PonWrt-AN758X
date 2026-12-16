@@ -28,11 +28,29 @@ status="$(ubus call network.interface "$INTERFACE" status 2>/dev/null)" || {
 }
 proto="$(printf '%s' "$status" | jsonfilter -e '@.proto' 2>/dev/null)"
 l3dev="$(printf '%s' "$status" | jsonfilter -e '@.l3_device' 2>/dev/null)"
+wan_device="$(printf '%s' "$status" | jsonfilter -e '@.device' 2>/dev/null)"
 [ "$proto" = "pppoe" ] || exit 0
 [ -n "$l3dev" ] || {
 	log "PPPoE is not ready after ifup; waiting for the next WAN ifup event"
 	exit 0
 }
+[ -n "$wan_device" ] || {
+	log "PPPoE status has no lower device; cannot verify the WAN flowtable path"
+	exit 1
+}
+
+# Resolve VLAN/bridge lower links to the physical WAN port (e.g. pon0.69 -> pon0).
+wan_root="$wan_device"
+while [ -d "/sys/class/net/$wan_root" ]; do
+	lower_dev=""
+	for lower in /sys/class/net/"$wan_root"/lower_*; do
+		[ -e "$lower" ] || continue
+		lower_dev="${lower##*/lower_}"
+		break
+	done
+	[ -n "$lower_dev" ] || break
+	wan_root="$lower_dev"
+done
 
 # A PPPoE redial creates a new L3 netdev/session. Re-render fw4 only after
 # netifd reports the new L3 device, so the device resolver probes live links.
@@ -46,6 +64,10 @@ if ! printf '%s\n' "$table" | grep -Eq 'flags[[:space:]]+offload'; then
 	log "WARNING: flowtable inet fw4 ft is missing flags offload after PPPoE calibration (l3_device=$l3dev)"
 	exit 1
 fi
+if ! printf '%s\n' "$table" | grep -Fq "$wan_root"; then
+	log "WARNING: flowtable ft has flags offload but omits WAN lower device $wan_root (l3_device=$l3dev)"
+	exit 1
+fi
 
-log "PPPoE calibration complete: flowtable ft retains flags offload (l3_device=$l3dev)"
+log "PPPoE calibration complete: flowtable ft includes WAN device $wan_root and retains flags offload (l3_device=$l3dev)"
 exit 0
