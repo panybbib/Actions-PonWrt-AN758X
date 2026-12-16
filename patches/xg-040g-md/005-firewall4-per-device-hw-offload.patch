@@ -14,23 +14,25 @@ devices that fail. Fall back to software offload only when no device passes.
 ---
 --- a/root/usr/share/ucode/fw4.uc
 +++ b/root/usr/share/ucode/fw4.uc
-@@ -476,25 +476,50 @@
+@@ -476,26 +476,57 @@
 +function resolve_offload_devtype(devstatus, devname) {
 +	let devtype = devstatus[devname]?.devtype ??
 +		match(fs.readfile(`/sys/class/net/${devname}/uevent`), /DEVTYPE=([^\n]+)/)?.[1];
 +
-+	if (devtype)
++	if (devtype == 'vlan' || devtype == 'bridge' ||
++	    devtype == 'wlan' || devtype == 'wireless')
 +		return devtype;
 +
-+	/* Some netdevs omit DEVTYPE from uevent and ubus status. Fall back to
-+	   the sysfs ARPHRD type, but only whitelist Ethernet and PPP devices. */
++	/* PPP netdevs may be reported as generic tunnels by netifd. Prefer the
++	   sysfs ARPHRD type for PPP and untyped Ethernet devices. */
 +	switch (trim(fs.readfile(`/sys/class/net/${devname}/type`) || "")) {
 +	case "1":
-+		return "ether";
++		return (!devtype || devtype == "ether" || devtype == "ethernet")
++			? "ether" : devtype;
 +	case "512":
 +		return "ppp";
 +	default:
-+		return null;
++		return devtype;
 +	}
 +}
 +
@@ -46,34 +48,49 @@ devices that fail. Fall back to software offload only when no device passes.
 +		let e;
 +
 +		while ((e = dir.read()) != null)
-+			if (index(e, "lower_") == 0)
++			if (index(e, "lower_") === 0)
 +				push(lowers, substr(e, 6));
  
- 		switch (devtype) {
- 		case 'vlan':
- 		case 'bridge':
+-		switch (devtype) {
+-		case 'vlan':
+-		case 'bridge':
 -			let e;
--
++		if (length(lowers)) {
++			for (let lower in lowers)
++				push(devs, ...resolve_lower_devices(devstatus, lower, use_prefix));
++		}
++		else {
++			switch (devtype) {
++			case 'vlan':
++			case 'bridge':
++				break;
+ 
 -			while ((e = dir.read()) != null)
 -				if (index(e, "lower_") === 0)
 -					push(devs, ...resolve_lower_devices(devstatus, substr(e, 6), use_prefix));
-+			for (let lower in lowers)
-+				push(devs, ...resolve_lower_devices(devstatus, lower, use_prefix));
++			case 'ether':
++			case 'ethernet':
++			case 'ppp':
++				push(devs, ...resolve_offload_port(devname, use_prefix));
++				break;
  
- 			break;
- 
-+		case 'ether':
-+		case 'ppp':
-+			push(devs, ...resolve_offload_port(devname, use_prefix));
-+			break;
-+
- 		default:
+-			break;
+-
+-		default:
 -			push(devs, ...resolve_offload_port(devname, use_prefix));
 -
-+			warn(`Skipping unsupported flow offload device '${devname}' (devtype=${devtype ?? "unknown"})\n`);
- 			break;
+-			break;
++			default:
++				warn(`Skipping unsupported flow offload device '${devname}' (devtype=${devtype ?? "unknown"})\n`);
++				break;
++			}
  		}
  
+ 		dir.close();
+ 	}
+ 
+ 	return devs;
+ }
 @@ -530,14 +555,30 @@
  function nft_try_hw_offload(devices) {
 -	let nft_test = `
