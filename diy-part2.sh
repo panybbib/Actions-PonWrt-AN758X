@@ -28,12 +28,12 @@ if [ -f .config ]; then
   printf 'CONFIG_PACKAGE_kmod-regulator-userspace-consumer=y\n' >> .config
 fi
 
-# Default to dual-stack PPE flow offload with fullcone and packet steering off.
+# Default to software flow offload only; keep PPE hardware flow offload disabled.
 cat > files/etc/uci-defaults/98-xg040md-network-offload <<'EOF'
 #!/bin/sh
 [ -s /etc/config/firewall ] || exit 0
 uci -q set firewall.@defaults[0].flow_offloading='1'
-uci -q set firewall.@defaults[0].flow_offloading_hw='1'
+uci -q set firewall.@defaults[0].flow_offloading_hw='0'
 uci -q set firewall.@defaults[0].fullcone='0'
 uci -q commit firewall
 if [ -s /etc/config/network ]; then

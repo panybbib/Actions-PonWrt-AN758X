@@ -1036,6 +1036,21 @@ jobs:
           find dl -size -1024c -type f -exec rm -f {} \; 2>/dev/null
           echo "dl 目录共 $(ls -1 dl 2>/dev/null | wc -l) 个文件"
 
+      # Reproduce firewall4's exact patch/prepare stage before the full build.
+      # V=s -j1 preserves the first actionable patch error in the job log.
+      - name: Preflight firewall4 patch series
+        if: env.BUILD_SCOPE != 'toolchain-only'
+        run: |
+          set -Eeuo pipefail
+          cd "$BUILD_ROOT/openwrt"
+          FIREWALL4_MAKEFILE="package/network/config/firewall4/Makefile"
+          grep -Fq 'PKG_SOURCE_VERSION:=3722eadc088c3ab81389596ca9796112b436583a' "$FIREWALL4_MAKEFILE" || {
+            echo "::error::firewall4 source revision changed; rebase patches 001/005 before building"
+            exit 1
+          }
+          make package/network/config/firewall4/prepare V=s -j1
+          echo "[OK] firewall4 upstream patch 001 and local patch 005 applied."
+
       # =========================================================
       # 18. 编译固件
       #     并发数按可用内存动态计算：每个 cc1 约 1.5-2G RSS，
