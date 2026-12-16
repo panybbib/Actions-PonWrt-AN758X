@@ -74,7 +74,7 @@ Nokia XG-040G-MD profile.
  	struct airoha_foe_mac_info_common *l2;
  	int wlan_etype = -EINVAL, dsa_port;
  	u32 pon_tag = 0;
-@@ -627,12 +673,12 @@
+@@ -627,11 +673,11 @@
  					  FE_PSE_PORT_CDM4);
  			qdata |= FIELD_PREP(AIROHA_FOE_ACTDP, info.bss);
  			wlan_etype = FIELD_PREP(AIROHA_FOE_MAC_WDMA_BAND,
@@ -86,7 +86,6 @@ Nokia XG-040G-MD profile.
  			struct airoha_gdm_port *port;
  			int err;
  			u8 pse_port, channel;
- 
 @@ -690,13 +736,30 @@
  				val |= FIELD_PREP(AIROHA_FOE_IB2_NBQ,
  						  dsa_port);
