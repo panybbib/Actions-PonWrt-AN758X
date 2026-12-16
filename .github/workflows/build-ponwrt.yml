@@ -640,7 +640,11 @@ jobs:
           p161 = patch_dir / "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch"
           text = p161.read_text()
           start = text.index("@@ -1479,11 +1479,12")
-          end = text.index("\n---", start)
+          # This is the final file hunk in 161-02 (airoha_ppe.c), so it has
+          # no following "--- a/..." file header. Use EOF as the replacement bound.
+          end = text.find("\n---", start)
+          if end < 0:
+              end = len(text)
           hunk = """@@ -1479,6 +1479,7 @@
           -void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
           +void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev)
