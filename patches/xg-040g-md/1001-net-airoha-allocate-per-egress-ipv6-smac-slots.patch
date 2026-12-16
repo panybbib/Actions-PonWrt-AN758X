@@ -160,9 +160,8 @@ upstream patch 161-02 moves out of struct airoha_gdm_port.
 +	 * every PPE before the FOE entry can become visible to hardware.
 +	 */
 +	if (airoha_is_7581(eth) &&
-+	    offload_type >= PPE_PKT_TYPE_IPV6_ROUTE_3T && odev) {
-+		egress_dev = netdev_priv(odev);
-+		err = airoha_ppe_smac_get(eth, egress_dev, odev->dev_addr,
++	    offload_type >= PPE_PKT_TYPE_IPV6_ROUTE_3T && egress_dev) {
++		err = airoha_ppe_smac_get(eth, egress_dev, data.eth.h_source,
 +					 &smac_entry);
 +		if (err)
 +			goto free_entry;

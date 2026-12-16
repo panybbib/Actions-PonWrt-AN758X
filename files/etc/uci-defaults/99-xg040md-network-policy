@@ -1,11 +1,12 @@
 #!/bin/sh
-# Enable software flowtable only; keep Airoha PPE hardware flow offload disabled.
+# Enable software flowtable and AN7581 PPE hardware offload; keep FullCone and packet steering disabled.
 # Keep packet steering disabled; LLDP forwarding remains an independent bridge policy.
 uci -q batch <<'EOF'
 set network.globals.packet_steering='0'
 commit network
 set firewall.@defaults[0].flow_offloading='1'
-set firewall.@defaults[0].flow_offloading_hw='0'
+set firewall.@defaults[0].flow_offloading_hw='1'
+set firewall.@defaults[0].fullcone='0'
 commit firewall
 EOF
 

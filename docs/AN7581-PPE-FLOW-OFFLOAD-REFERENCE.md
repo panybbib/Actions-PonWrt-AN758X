@@ -57,7 +57,7 @@ The source commit cites vendor SDK revision `lotusmomo/airoha_sdk@32b5aa356c2406
 
 - Patches 990 and 992–994 add WED/MT7916 WLAN integration or firmware compatibility. XG-040G-MD has no Wi-Fi device, so these are not selected.
 - Patch 995 addresses a mailbox doorbell race reported with the vendor MT7916 98K Wi-Fi firmware. Do not apply it to the generic XG-040G-MD NPU firmware without reproducing the same mailbox failure.
-- Patch 991 replaces AN7581 NPU PPE initialization with a large direct-CPU register-programming sequence and changes PPE lifecycle handling. It is a materially different hardware initialization strategy, not a small compatibility fix. It is deferred until the 931/932 series has been built and tested on XG-040G-MD and a specific NPU/PPE initialization failure justifies evaluating it.
+- Patch 991 is now staged for the AN7581 profile. It replaces NPU-dependent PPE initialization with direct CPU register programming and adds explicit PPE initialized/deinitialized lifecycle gating. This is a hardware-specific initialization path; it must pass a clean full-series apply and kernel build before runtime use. The XG-040G-MD profile keeps optional NPU flow statistics disabled.
 
 ## Routed IPv6 ACK stalls: UPDMEM / SMAC audit (2026-12-14)
 
@@ -72,7 +72,7 @@ The routed IPv6 flow path is distinct from the IPv4 HNAPT path:
 This exposes two separate correctness requirements:
 
 - **Writer serialization:** `airoha_ppe_init_upd_mem()` writes two words through shared per-PPE DATA/CTRL registers. The flowtable callback and netdev address setup can call this helper from different execution paths. They must not interleave the two-word update. Patch `1000` adds a dedicated leaf mutex around the complete all-PPE sequence; it deliberately does not acquire `flow_offload_mutex`, avoiding recursive lock ordering from QoS/open paths.
-- **SMAC identity uniqueness:** `999-01` originally reused `port->id` for PON egress, allowing different source MACs on the same GDM port to overwrite one UPDMEM slot. Patch `1001` now implements per-egress identity allocation for AN7581 routed IPv6 GDM egress: `(eth, egress GDM device, source MAC)` maps to one ID, identical identities share it with a reference count, and different MAC identities cannot overwrite one another. It reserves GDM slots 0..4 and the `0xf` keep-original selector, using dynamic IDs 5..14. The indexed writer programs every PPE before FOE commit. References are released on failed replace, flow destroy, PON mapping invalidation, and committed netdev MAC changes. Pool exhaustion fails closed with `-ENOSPC` rather than reusing a live slot. Patch `1000` remains the separate register-sequence serialization prerequisite.
+- **SMAC identity uniqueness:** `999-01` originally reused `port->id` for PON egress, allowing different source MACs on the same GDM port to overwrite one UPDMEM slot. Patch `1001` now implements per-egress identity allocation for AN7581 routed IPv6 GDM egress: `(eth, resolved GDM egress port, flow's actual egress source MAC from data.eth.h_source)` maps to one ID, identical identities share it with a reference count, and different MAC identities cannot overwrite one another. It reserves GDM slots 0..4 and the `0xf` keep-original selector, using dynamic IDs 5..14. The indexed writer programs every PPE before FOE commit. References are released on failed replace, flow destroy, PON mapping invalidation, and committed netdev MAC changes. Pool exhaustion fails closed with `-ENOSPC` rather than reusing a live slot. Patch `1000` remains the separate register-sequence serialization prerequisite.
 
 The October 2026 upstream discussion for Nokia XG-040G-MD / AN7581 / GPON / PPPoE service-VLAN traffic reports the same broad symptom and identifies stale IPv6 egress source-MAC resolution as a cause. The discussion also rejects a naive per-port rewrite as a complete multi-VLAN solution because separate VLAN identities can overwrite the shared slot. This is strong corroborating evidence, not proof that every packet in the 2026-12-14 capture was lost for this exact reason.
 
@@ -82,10 +82,10 @@ A packet absent from `br-lan` and `pppoe-wan` captures may have bypassed those C
 
 ### Patch 1000/1001 validation
 
-Patches `1000` and `1001` are now staged together. Static hunk-count validation is not a substitute for applying the full Linux 6.18 series, compiling, and exercising the device. Validate them independently:
+Patches `1000` and `1001` are staged together. Patch `1001` uses the resolved `egress_dev` returned by `airoha_ppe_foe_entry_prepare()` and the flow's `data.eth.h_source`; it must not cast a PPPoE/VLAN `odev` private area to `struct airoha_gdm_dev`. Static hunk-count validation is not a substitute for applying the full Linux 6.18 series, compiling, and exercising the device. Validate them independently:
 
 - Confirm the full Linux 6.18 patch series applies cleanly and the kernel compiles.
-- Keep `flow_offloading_hw=0` as the default/rollback state.
+- The XG-040G-MD policy now requests `flow_offloading=1`, `flow_offloading_hw=1`, `fullcone=0`, and `packet_steering=0`. Keep mode B (`flow_offloading_hw=0`) as the immediate rollback profile if the device test detects loss or instability.
 - With a test image, run repeated IPv6 downloads under HW=1 while repeatedly bringing the PON netdev up/down and exercising its MAC-address setup path; compare results against the unpatched image.
 - Capture physical PON egress L2 headers and verify the source MAC is stable across all PPE-bound IPv6 flows.
 - Test two simultaneous IPv6 egress identities with different source MACs on the same GDM port and confirm distinct SMAC IDs. Test identical identities sharing one ID, destroy flows one at a time, and confirm the slot is reusable only after the last reference is released.
