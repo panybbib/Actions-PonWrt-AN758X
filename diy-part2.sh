@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # XG-040G-MD / AN7581 only: no MF sysctl, USB /opt automount, proxy or EIP93.
 set -Eeuo pipefail
-FW_AUTHOR="${FW_AUTHOR:-panybbib}"
+FW_AUTHOR="${FW_AUTHOR:-Pany}"
 TZ="${TZ:-Asia/Shanghai}"
 FW_BUILD_TIME="${FW_BUILD_TIME:-$(TZ="$TZ" date '+%Y-%m-%d %H:%M')}"
 FW_DESC_SUFFIX="${FW_DESC_SUFFIX:-}"
@@ -85,8 +85,8 @@ RAMFREE_PKG_DIR="package/feeds/luci/luci-app-ramfree"
 [ -f "$RAMFREE_PKG_DIR/Makefile" ] || { echo "::error::luci-app-ramfree source is missing from the LuCI feed"; exit 1; }
 [ -f "$RAMFREE_PKG_DIR/po/zh_Hans/ramfree.po" ] || { echo "::error::Simplified Chinese ramfree catalog is missing"; exit 1; }
 echo "[OK] luci-app-ramfree and luci-i18n-ramfree-zh-cn selected."
-VER_CODE="$(sed -n 's/^CONFIG_VERSION_CODE="\(.*\)"$/\1/p' .config 2>/dev/null || true)"
-if [ -n "$VER_CODE" ]; then DESC_BODY='%D %V %C'; else DESC_BODY='%D %V'; fi
+# Omit the rolling SNAPSHOT token from the displayed firmware release name.
+DESC_BODY='%D'
 if [ -z "$FW_DESC_SUFFIX" ]; then FW_DESC_SUFFIX="· $FW_AUTHOR · $FW_BUILD_TIME"; fi
 export FW_DESC_LINE="DISTRIB_DESCRIPTION='$DESC_BODY $FW_DESC_SUFFIX'"
 export OSREL_LINE="OPENWRT_RELEASE=\"$DESC_BODY $FW_DESC_SUFFIX\""
