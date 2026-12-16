@@ -663,14 +663,18 @@ jobs:
           p165 = patch_dir / "165-05-v7.2-net-airoha-Support-multiple-LAN-WAN-interfaces-for-h.patch"
           text = p165.read_text()
           start = text.index("@@ -1493,12 +1493,10")
-          hunk = """@@ -1493,7 +1493,5 @@
-           void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev)
+          hunk = """@@ -1639,10 +1639,8 @@
+           
+          -void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev)
+          +void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
            {
           -\tstruct net_device *netdev = netdev_from_priv(dev);
            \tstruct airoha_gdm_port *port = dev->port;
            \tstruct airoha_eth *eth = dev->eth;
           -\tconst u8 *addr = netdev->dev_addr;
-           \tu32 val;"""
+           \tu32 val;
+           
+           \tmutex_lock(&updmem_mutex);"""
           p165.write_text(text[:start] + hunk + "\n")
           PY
 
