@@ -91,13 +91,14 @@ devices that fail. Fall back to software offload only when no device passes.
  
  	return devs;
  }
-@@ -531,11 +564,35 @@
+@@ -531,12 +564,35 @@
 -	let nft_test = `
 -		add table inet fw4-hw-offload-test;
 -		add flowtable inet fw4-hw-offload-test ft {
 -			hook ingress priority 0;
 -			devices = { "${join('", "', devices)}" };
 -			flags offload;
+-		}
 -	`;
 -
 -	let rc = system(`/usr/sbin/nft -c '${replace(nft_test, "'", "'\\''")}' 2>/dev/null`);
