@@ -9,6 +9,12 @@ readonly PKG_COMMIT="$AIROHA_NPU_UI_COMMIT"
 die() { echo "::error::$*" >&2; exit 1; }
 [ -f include/toplevel.mk ] || die "Run from ImmortalWrt source root"
 
+readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
+[ -d "$AIROHA_LOCAL_PATCH_DIR" ] || die "Missing local Airoha patch directory: $AIROHA_LOCAL_PATCH_DIR"
+# Fail fast on malformed patches before package preparation and kernel staging.
+python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" "$AIROHA_LOCAL_PATCH_DIR"
+echo "[OK] Validated local Airoha patch series before staging."
+
 # Pin the generated APK distfeeds.list to the six supported Vsean feeds.
 python3 "$GITHUB_WORKSPACE/scripts/patch-distfeeds-list.py" --source "$PWD"
 
@@ -28,6 +34,8 @@ else
 fi
 grep -Fq 'resolve_offload_devtype' "$FIREWALL4_PATCH_TARGET" || die "firewall4 patch 005 sysfs devtype fallback is missing"
 grep -Fq 'Hardware flow offload probe failed for' "$FIREWALL4_PATCH_TARGET" || die "firewall4 patch 005 per-device isolation is missing"
+grep -Fq 'nft -f -' "$FIREWALL4_PATCH_TARGET" || die "firewall4 patch 005 must exercise real TC flowtable binding"
+! grep -Eq '^\+.*nft -c' "$FIREWALL4_PATCH_TARGET" || die "firewall4 patch 005 must not use syntax-only checks as hardware capability probes"
 echo "[OK] Staged firewall4 patch 005 for pinned source 3722eadc088c."
 
 # Rebase the upstream fullcone patch 001 against the pinned firewall4 source.
@@ -212,9 +220,7 @@ grep -Fq 'From e84b89f17a12a7cfc526eb1c18ac02e8777e18c9 ' "$AIROHA_RING_PATCH" |
 
 # The official ImmortalWrt base carries generic AN7581 drivers. Vendor only
 # the reviewed XG-040G-MD PON / PPE deltas from the pinned PON reference snapshot.
-readonly AIROHA_LOCAL_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
-# Reject malformed local unified diffs before copying them into the kernel patch series.
-python3 "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" "$AIROHA_LOCAL_PATCH_DIR"
+# The local Airoha patch series was validated at script entry, before package preparation.
 readonly AIROHA_PON_PATCHES=(
   "202-28-pinctrl-airoha-an7581-split-pon-tx-disable-gpio.patch"
   "608-net-pcs-airoha-add-AN7581-PON-line-modes.patch"

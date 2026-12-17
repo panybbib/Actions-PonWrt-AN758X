@@ -91,7 +91,7 @@ devices that fail. Fall back to software offload only when no device passes.
  
  	return devs;
  }
-@@ -532,14 +563,30 @@
+@@ -532,11 +563,37 @@
  function nft_try_hw_offload(devices) {
 -	let nft_test = `
 -		add table inet fw4-hw-offload-test;
@@ -99,6 +99,9 @@ devices that fail. Fall back to software offload only when no device passes.
 -			hook ingress priority 0;
 -			devices = { "${join('", "', devices)}" };
 -			flags offload;
+-	`;
+-	let rc = system(`/usr/sbin/nft -c '${replace(nft_test, "'", "'\\''")}' 2>/dev/null`);
+-	return (rc == 0);
 +	let supported = [];
 +
 +	for (let devname in devices) {
@@ -107,28 +110,32 @@ devices that fail. Fall back to software offload only when no device passes.
 +		if (!match(devname, /^[A-Za-z0-9_.:-]{1,15}$/)) {
 +			warn(`Skipping unsafe flow offload device name '${devname}'\n`);
 +			continue;
- 		}
--	`;
- 
--	let rc = system(`/usr/sbin/nft -c '${replace(nft_test, "'", "'\\''")}' 2>/dev/null`);
++		}
++
++		/* A check-only nft transaction does not commit the flowtable or
++		   exercise the device's ndo_setup_tc / TC_SETUP_FT callback.
++		   Bind a temporary real flowtable so unsupported virtual devices
++		   cannot pass this hardware-capability probe. */
++		let table = `fw4_hw_probe_${replace(devname, /[^A-Za-z0-9_]/g, "_")}`;
 +		let nft_test = `
-+			add table inet fw4-hw-offload-test;
-+			add flowtable inet fw4-hw-offload-test ft {
++			add table inet ${table};
++			add flowtable inet ${table} ft {
 +				hook ingress priority 0;
 +				devices = { "${devname}" };
 +				flags offload;
 +			}
 +		`;
 +
-+		let rc = system(`/usr/sbin/nft -c '${replace(nft_test, "'", "'\\''")}' 2>/dev/null`);
++		system(`/usr/sbin/nft delete table inet ${table} 2>/dev/null`);
++		let rc = system(`/usr/sbin/nft -f - <<'EOF'\n${nft_test}\nEOF`);
++		system(`/usr/sbin/nft delete table inet ${table} 2>/dev/null`);
 +
 +		if (rc == 0)
 +			push(supported, devname);
 +		else
 +			warn(`Hardware flow offload probe failed for '${devname}'; isolating this device from the hardware flowtable\n`);
 +	}
- 
--	return (rc == 0);
++
 +	return supported;
  }
 @@ -617,9 +664,17 @@

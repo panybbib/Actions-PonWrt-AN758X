@@ -124,3 +124,17 @@ The helper records UCI settings, nft flowtables, conntrack offload flags, PPE de
 Do not promote the configuration to the stable branch based on CI success or a single speed test. Require a successful full firmware build, successful XG-040G-MD boot, PPPoE/PON stability, repeatable bidirectional throughput, no material IPv6 loss, correct bridge egress binding, and clean VoIP/IPTV/IGMP behavior. If mode C regresses IPv6, VoIP, IPTV or packet ordering, revert to mode B while preserving the 931/932 source fixes for further diagnosis.
 
 No reference-repository benchmark is a substitute for these XG-040G-MD measurements.
+
+
+## Current `wuziwei/ponwrt-AN7581` cross-check (2026-12-17)
+
+Reviewed the current AN7581 reference snapshot `80fcf6da838d11742a3f0ca2ccfe48ff1f418140` and compared its PPE patches with `fix/an7581-ppe-updmem-serialization`.
+
+- The target branch already carries the routed IPv6 PPPoE fix (931), bridge-slave egress resolution (932), AN7581 direct CPU PPE initialization (991), all-PPE MTU/UPDMEM synchronization (local 934), cached FOE BIND-state restoration (local 935, equivalent to reference 998-02), AN7581 LAN fast-path correction (998-01), QDMA0 WRED (998-03), PCS fixes (998-05/06), and RX checksum / split-descriptor fixes (952/953).
+- Reference 998-07 handles cross-ingress collisions in bridged L2 subflows. It is not a demonstrated cause of missing routed IPv4/IPv6 PPPoE FOE entries; defer it until a wired bridge collision is reproduced. The Wi-Fi roaming example in its description does not apply to the Wi-Fi-free XG-040G-MD.
+- Reference 998-08 changes fallback MAC allocation when DT/NVMEM supplies no usable MAC. The observed XG-040G-MD GDM MAC addresses share the same OUI, so this condition is not currently indicated.
+- The physical GDM TC callback chain is present in the Linux 6.18 driver and in the running kernel symbols: `ndo_setup_tc` → `TC_SETUP_FT` → `airoha_dev_setup_tc_block` → `airoha_ppe_setup_tc_block_cb` → `airoha_ppe_flow_offload_replace`. No missing physical-GDM callback has been established.
+- The firewall4 patch 005 previously used `nft -c` as a per-device hardware probe. That only validates a check-mode nftables transaction and does not prove the driver accepts a committed TC flowtable bind. It could therefore admit virtual PPP/overlay devices such as `pppoe-wan` and `ztwfubezav`. The revised probe creates and immediately deletes a temporary flowtable per device, exercising the actual kernel bind/unbind path. Only devices whose driver accepts the bind remain in the hardware flowtable.
+- This corrects a verified capability-probe defect, but it is not yet proof that it is the sole cause of the empty PPE table. The next device check must confirm that the production flowtable contains the physical GDM ports only, then observe callback/FOE binding under fresh IPv4 and IPv6 traffic.
+
+Build #573 also exposed an incorrect new-line count in patch 1001's second SMAC hunk. Its header is corrected from `+1306,26` to `+1306,27`; the local patch validator is now run at the beginning of `diy-part1.sh` so malformed patch files fail before the rest of the preparation work.
