@@ -20,6 +20,8 @@ required_files=(
   "package/local/luci-app-pppoe-relay/po/zh_Hans/pppoe-relay.po"
   "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
   "patches/xg-040g-md/README.md"
+  "patches/xg-040g-md/996-net-airoha-fix-ipv6-bridge-smac.patch"
+  "patches/xg-040g-md/998-01-net-airoha-disable-an7581-lan-fast-path.patch"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
   "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch"
@@ -125,7 +127,7 @@ grep -Fq 'CONFIG_PACKAGE_luci-i18n-ramfree-zh-cn=y' configs/nokia_xg-040g-md-ubi
 ! grep -Eq '^CONFIG_PACKAGE_MAC80211_(DEBUGFS|MESH)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
 ! grep -Eq 'WIFI_5G_(COUNTRY|CHANNEL|HTMODE|FALLBACK)' .github/workflows/build-ponwrt.yml
 ! grep -Eq '^CONFIG_PACKAGE_(kmod-(mac80211|cfg80211|mt76[^=]*|mt79[^=]*|ath[^=]*)|wpad[^=]*|hostapd[^=]*|wireless-regdb|iw|iwinfo|mt7916[^=]*|znxt-zn515-mt7916-eeprom)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
-grep -Fq '998-01-net-airoha-fix-an7581-lan-fastpath-and-wed-txfree-irq.patch' diy-part1.sh
+grep -Fq '998-01-net-airoha-disable-an7581-lan-fast-path.patch' diy-part1.sh
 ! grep -Fq '"998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"' diy-part1.sh
 grep -Fq 'AIROHA_DEFERRED_QDMA0_WRED_PATCH' diy-part1.sh
 [ "$AIROHA_PSE_TDMA_SHARED_BUFFER_FIX_COMMIT" = "a3eb91fc593a50ea5b65c11213079618add7667e" ]
