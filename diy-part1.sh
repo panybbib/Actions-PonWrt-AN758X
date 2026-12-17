@@ -358,7 +358,6 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "998-01-net-airoha-fix-an7581-lan-fastpath-and-wed-txfree-irq.patch"
-  "998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"
   "998-05-net-pcs-airoha-propagate-config-errors.patch"
   "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
@@ -391,6 +390,10 @@ PY
 readonly AIROHA_DEFERRED_FAST_PATH_PATCH="$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch"
 rm -f "$AIROHA_DEFERRED_FAST_PATH_PATCH"
 [ ! -e "$AIROHA_DEFERRED_FAST_PATH_PATCH" ] || die "Deferred AN7581 LAN fast-path patch must not enter the active kernel series"
+# Keep the unvalidated AN7581 QDMA0 WRED enablement out of reused build trees.
+readonly AIROHA_DEFERRED_QDMA0_WRED_PATCH="$AIROHA_PATCH_DIR/998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"
+rm -f "$AIROHA_DEFERRED_QDMA0_WRED_PATCH"
+[ ! -e "$AIROHA_DEFERRED_QDMA0_WRED_PATCH" ] || die "Deferred AN7581 QDMA0 WRED patch must not enter the active kernel series"
 [ -s "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" ] || die "Required AN7581 phylink foundation patch 310-10 is missing"
 grep -Fq 'phylink_disconnect_phy(dev->phylink);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer disconnects phylink during device stop"
 grep -Fq 'spin_lock(&port->lock);' "$AIROHA_PATCH_DIR/310-10-net-airoha-add-phylink-support.patch" || die "Official 310-10 no longer provides the shared MIB port lock"
