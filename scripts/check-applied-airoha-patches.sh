@@ -277,7 +277,7 @@ for marker in ("entry->egress_port != port", "ether_addr_equal(entry->addr, addr
         raise SystemExit(f"ERROR: per-egress SMAC allocator invariant missing: {marker}")
 
 replace = function_body(ppe, "static int airoha_ppe_flow_offload_replace(")
-smac_pos = replace.find("airoha_ppe_smac_get(eth, egress_dev, odev->dev_addr,")
+smac_pos = replace.find("airoha_ppe_smac_get(eth, egress_dev, data.eth.h_source,")
 store_pos = replace.find("e->smac_entry = smac_entry;")
 commit_pos = replace.find("airoha_ppe_foe_flow_commit_entry(eth->ppe, e);")
 if min(smac_pos, store_pos, commit_pos) < 0 or not (smac_pos < store_pos < commit_pos):
