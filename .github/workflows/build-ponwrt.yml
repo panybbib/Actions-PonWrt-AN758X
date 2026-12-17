@@ -580,7 +580,7 @@ jobs:
       #     Any Hunk failure or missing postcondition stops before toolchain
       #     compilation and before the full firmware build.
       # =========================================================
-# Final validation: require the rebased upstream 161-02 hunk to apply with zero fuzz.
+# Final build validation: require the rebased upstream 161-02 hunk to apply with zero fuzz.
       - name: Preflight complete Linux 6.18 kernel patch series
         if: env.BUILD_SCOPE != 'toolchain-only'
         run: |
