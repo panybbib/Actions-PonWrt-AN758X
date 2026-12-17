@@ -42,7 +42,7 @@ The two QDMA congestion patches are guarded by SoC, QDMA instance and descriptor
 
 The PSE shared-buffer fix is already present locally as `933`; its content matches the current reference `948` patch. The LuCI package is already pinned to the current `luanmuc/luci-app-airoha-npu` v1.3.1 commit `56febd36be0789b8f2f1fcb46041a3e82cd88ec3`; this sync connects its NPU identity panel to the new 941-01 sysfs attributes rather than fetching a duplicate package.
 
-The broad `991` direct-CPU PPE initialization change and Wi-Fi/WED/98K-specific patches (`990`, `992`-`994`, plus 98K firmware changes) are deliberately not imported. They change PPE/NPU initialization architecture or require wireless hardware and need separate AN7581/PON regression review.
+The `991` direct-CPU PPE initialization patch is currently staged by `diy-part1.sh` and gated to AN7581. It changes PPE/NPU initialization architecture, so it remains a high-risk, explicitly reviewed exception requiring dedicated AN7581/PON hardware regression. Wi-Fi/WED/98K-specific patches (`990`, `992`-`994`, plus 98K firmware changes) are not imported because they require hardware or datapaths absent from the wired-only Nokia MD profile.
 
 ## Multicast safety
 

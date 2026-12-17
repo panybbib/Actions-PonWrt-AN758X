@@ -350,8 +350,8 @@ jobs:
 
           # =========================================================
           # 关键：先用源码自带的 configs/<soc>.config 基座打底
-          # 精简配置只写差异，很多符号（如 LUCI_LANG_zh_Hans、TAR_*、
-          # MAC80211_*）是 tristate 且无 default，默认 n。若直接拿精简
+          # 精简配置只写差异，很多符号（如 LUCI_LANG_zh_Hans、TAR_*）
+          # 是 tristate 且无 default，默认 n。若直接拿精简
           # 配置当 .config，defconfig 会把它们重置成 n，导致中文包丢失。
           # 先铺基座再追加差异，基座所有非默认值都保留，后写的覆盖先写的。
           # =========================================================
@@ -402,8 +402,6 @@ jobs:
           cd "$BUILD_ROOT/openwrt"
           chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
           FW_AUTHOR="$FW_AUTHOR" FW_BUILD_TIME="$FW_BUILD_TIME" FW_DESC_SUFFIX="$FW_DESC_SUFFIX" \
-          WIFI_5G_COUNTRY="$WIFI_5G_COUNTRY" WIFI_5G_CHANNEL="$WIFI_5G_CHANNEL" \
-          WIFI_5G_HTMODE="$WIFI_5G_HTMODE" WIFI_5G_FALLBACK="$WIFI_5G_FALLBACK" \
             "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
       # =========================================================
