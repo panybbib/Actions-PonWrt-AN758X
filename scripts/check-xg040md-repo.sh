@@ -124,7 +124,7 @@ grep -Fq 'CONFIG_PACKAGE_luci-app-ramfree=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'CONFIG_PACKAGE_luci-i18n-ramfree-zh-cn=y' configs/nokia_xg-040g-md-ubi.config
 ! grep -Eq '^CONFIG_PACKAGE_MAC80211_(DEBUGFS|MESH)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
 ! grep -Eq 'WIFI_5G_(COUNTRY|CHANNEL|HTMODE|FALLBACK)' .github/workflows/build-ponwrt.yml
-! grep -Eq '^CONFIG_PACKAGE_(kmod-(mac80211|cfg80211|mt76[^=]*)|wpad[^=]*|hostapd[^=]*|wireless-regdb|iw|iwinfo|znxt-zn515-mt7916-eeprom)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
+! grep -Eq '^CONFIG_PACKAGE_(kmod-(mac80211|cfg80211|mt76[^=]*|mt79[^=]*|ath[^=]*)|wpad[^=]*|hostapd[^=]*|wireless-regdb|iw|iwinfo|mt7916[^=]*|znxt-zn515-mt7916-eeprom)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
 [ "$AIROHA_PSE_TDMA_SHARED_BUFFER_FIX_COMMIT" = "a3eb91fc593a50ea5b65c11213079618add7667e" ]
 [ "$AIROHA_REFERENCE_KERNEL_FIXES_COMMIT" = "06d1a07eb36fcb9e733b07c617cf718fe0fb1237" ]
 [ "$AIROHA_NPU_MAILBOX_ORDERING_FIX_COMMIT" = "ca676912a9fc9cd012e5ba3e15406736505263c2" ]
