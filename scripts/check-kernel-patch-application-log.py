@@ -69,6 +69,11 @@ EXPECTED_FILES = {
         "drivers/net/ethernet/airoha/airoha_ppe.c",
         "drivers/net/ethernet/airoha/airoha_eth.h",
     },
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
 }
 
 EXPECTED_HUNKS = {
@@ -86,6 +91,7 @@ EXPECTED_HUNKS = {
     "999-mt7530-trap-frames-to-conduit.patch": 1,
     "1000-net-airoha-serialize-updmem-source-mac-writes.patch": 3,
     "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": 10,
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch": 33,
 }
 
 STRICT_PATCHES = {
@@ -94,6 +100,7 @@ STRICT_PATCHES = {
     "999-mt7530-trap-frames-to-conduit.patch",
     "1000-net-airoha-serialize-updmem-source-mac-writes.patch",
     "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch",
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch",
 }
 
 EXPECTED_NEW_FILES = {
@@ -167,7 +174,7 @@ def main() -> int:
             )
 
         if re.search(
-            r"(?:malformed patch|unexpected end of file|can't find file to patch|"
+            r"(?:malformed patch|unexpected end of file|unexpectedly ends in middle of line|can't find file to patch|"
             r"saving rejects to file|"
             r"ignoring the trailing garbage)",
             line,

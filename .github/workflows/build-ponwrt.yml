@@ -597,7 +597,7 @@ jobs:
           patch_input="$(mktemp)"
           cat > "$patch_input"
           status=0
-          if grep -Fq 'Subject: [PATCH 2/6] net: airoha: Move airoha_qdma pointer in airoha_gdm_dev struct' "$patch_input" ||
+          if grep -Fq 'Subject: [PATCH 2/6] net: airoha: Move airoha_qdma pointer in airoha_gdm_dev' "$patch_input" ||
              grep -Fq 'Subject: [PATCH 5/5] net: airoha: Support multiple LAN/WAN interfaces for hw' "$patch_input" ||
              grep -Fq 'Subject: [PATCH] net: airoha: wire NETIF_F_RXCSUM in ndo_set_features and RX path' "$patch_input" ||
              grep -Fq 'airoha_ppe_use_cpu_init' "$patch_input" ||
@@ -655,7 +655,8 @@ jobs:
           +\tstruct net_device *netdev = dev->dev;
           +\tstruct airoha_eth *eth = dev->eth;
           +\tconst u8 *addr = netdev->dev_addr;
-          \tu32 val;"""
+           \tu32 val;
+          """
           p161.write_text(text[:start] + hunk + text[end:])
 
           p165 = patch_dir / "165-05-v7.2-net-airoha-Support-multiple-LAN-WAN-interfaces-for-h.patch"
