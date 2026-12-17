@@ -52,7 +52,7 @@ The official ImmortalWrt source already supplies the reviewed RX ring-size backp
 
 ## Deliberately not imported
 
-The branch does not copy the entire PonWrt patch series. Parallel-NAND, ESMT SPI-NAND variants, RTL8261/RTL8221 PHYs, AN7583 eFUSE, Wi-Fi/WED and unrelated-board changes are excluded. The large alternative direct-CPU PPE initialization patch is also deferred pending separate hardware review.
+The branch does not copy the entire PonWrt patch series. Parallel-NAND, ESMT SPI-NAND variants, RTL8261/RTL8221 PHYs, AN7583 eFUSE, Wi-Fi/WED and unrelated-board changes are excluded. The AN7581-specific `991` direct-CPU PPE initialization patch is the explicitly staged exception described above; other alternative PPE initialization variants remain deferred pending separate hardware review.
 
 These are source-level patches. Full Linux 6.18 patch application, package compilation, a firmware build and device runtime validation are still required. They are not proof by themselves of working PON registration, stable PPPoE or hardware-offload throughput.
 
