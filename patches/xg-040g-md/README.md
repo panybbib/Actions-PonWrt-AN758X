@@ -113,3 +113,6 @@ Reference snapshot: `wuziwei/ponwrt-AN7581` `e8c1216dfd451893aef9419641418c26f53
 - Hardware flow offload defaults on, fullcone and packet steering default off. PPPoE hotplug validates flowtable membership and hardware offload flags. RXCSUM is disabled only on `eth0`; GRO is disabled only on `pon0`.
 
 These settings request PPE offload but do not prove it. Full patch replay, PON package compilation, firewall4 compilation, full firmware build and device validation remain mandatory.
+
+- Kernel patch `998-03`: enable AN7581 QDMA0 SRAM hardware WRED after programming normal/DEI bands and moderate drop probabilities. The WRED patch is layered after the existing 947 LAN/WAN SRAM congestion initialization; patch replay must validate that combined context.
+- Upstream `998-02` is represented by the already integrated local `935` flow-cache rebind reset. Upstream `998-01`'s AN7581 LAN fast-path guard is represented by local `999-02`; its remaining WED TX-free IRQ hunk is WiFi/WED-only and is deliberately not imported for this wired target.

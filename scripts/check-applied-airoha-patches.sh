@@ -104,6 +104,8 @@ require_marker "$IPMR" 'skb_gso_validate_network_len(skb, mtu - encap)' 'IPv4 mu
 require_marker "$CLK" 'mdelay(2)' 'AN7581 PCI clock disable does not sleep in atomic context'
 require_marker "$PPE" 'airoha_ppe_an7581_hw_init' 'AN7581 direct CPU PPE initialization'
 require_marker "$PPE" 'airoha_ppe_foe_l2_claim' 'cross-ingress L2 collision guard'
+require_marker "$REGS" 'TXQ_CNGST_WRED_EN' 'AN7581 QDMA0 hardware WRED enable'
+require_marker "$ETH_FILE" 'REG_TXQ_WRED_NORM_CFG' 'AN7581 QDMA0 WRED threshold configuration'
 if grep -Fq 'airoha_ppe_debugfs_config_show' "$DEBUGFS"; then
   die "Temporary PPE register-dump debugfs node must not be present"
 fi

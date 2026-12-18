@@ -287,6 +287,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "998-05-net-pcs-airoha-propagate-config-errors.patch"
   "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
+  "998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"
   "998-07-net-airoha-refuse-HW-programming-on-cross-ingress-L2-collision.patch"
   "998-08-net-airoha-share-fallback-mac-base-across-gdms.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
@@ -350,6 +351,7 @@ grep -Fq 'AIROHA_PCS_RECOVERY_TRIES' "$AIROHA_PATCH_DIR/998-06-net-pcs-airoha-re
 grep -Fq 'fallback_mac_base_valid' "$AIROHA_PATCH_DIR/998-08-net-airoha-share-fallback-mac-base-across-gdms.patch" || die "Shared per-controller fallback MAC state missing"
 grep -Fq 'mdelay(2)' "$AIROHA_PATCH_DIR/609-03-clk-en7523-pci-gate-disable-must-not-sleep.patch" || die "PCI clock atomic-context fix missing"
 grep -Fq 'airoha_ppe_an7581_hw_init' "$AIROHA_PATCH_DIR/991-net-airoha-ppe-direct-cpu-programming-for-AN7581.patch" || die "AN7581 direct PPE initialization missing"
+grep -Fq 'TXQ_CNGST_WRED_EN' "$AIROHA_PATCH_DIR/998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch" || die "AN7581 QDMA0 hardware WRED enable missing"
 grep -Fq 'airoha_ppe_foe_l2_claim' "$AIROHA_PATCH_DIR/998-07-net-airoha-refuse-HW-programming-on-cross-ingress-L2-collision.patch" || die "Cross-ingress L2 collision guard missing"
 echo "[OK] Added AN7581 direct PPE init, cross-ingress L2 guard and atomic PCI clock disable fixes."
 
