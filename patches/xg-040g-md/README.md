@@ -65,12 +65,36 @@ These are source-level patches. Full Linux 6.18 patch application, package compi
 
 
 
-## Latest AN7581 reference sync
+## Latest AN7581 reference sync (2026-12-18)
 
-Pinned source reference: [wuziwei/ponwrt-AN7581](https://github.com/wuziwei/ponwrt-AN7581) at `f3c09fa03243b697a74cc2e2acf0b4dbd53ece65`. This is a patch reference only; the build base remains the pinned official ImmortalWrt snapshot.
+Pinned patch-reference snapshot: [wuziwei/ponwrt-AN7581](https://github.com/wuziwei/ponwrt-AN7581) at `e8c1216dfd451893aef9419641418c26f536dbcb`. This repository is used as a patch reference only; the firmware build base remains the pinned official ImmortalWrt commit `73bc086a62f951d96e5d7404f04c4d73e141cad2`.
 
-- `934`: all-PPE MTU and UPDMEM synchronization, rebased to preserve the local `VLAN_ETH_HLEN + 16` PPPoE/VLAN frame headroom.
-- `935`: reset cached PPE flow state to BIND before committing a re-learned flow.
-- `999`: program MT7530 MFC CPU-conduit bits for EN7581/AN7583 trapped LLDP/BPDU traffic.
+### Imported AN7581 / XG-040G-MD kernel fixes
 
-The upstream IPv6 SMAC-selection patch overlaps local `932` bridge resolution and `998` priority flow handling and is not copied without a combined rebase. WED/SER is Wi-Fi-specific; LAN fast-path and QDMA0 WRED changes remain deferred pending device-side A/B validation.
+- `745`: include AN7581 E2 silicon in the guarded manual Ethernet PCS RX calibration path.
+- `746`: deassert MT7530 child-PHY reset GPIOs before MDIO bus scanning; the XG-040G-MD DTS declares the external EN8811H reset line.
+- `748`: select the shared USB1 SerDes HSGMII lane for Ethernet PCS SGMII/1000BASE-X/2500BASE-X modes while retaining USB selection for USB operation.
+- `939-01`: reserve QDMA TX ring descriptors before DSA/TSO skb header mutation so `NETDEV_TX_BUSY` leaves qdisc retry state intact.
+- `940-05` and `940-06`: preserve IPv4/IPv6 DS-field and hop-limit values across UDP fraglist segmentation and validate multicast GSO segments against each egress MTU.
+- `946-04`: use an explicit PSE queue read selector rather than replaying command bits through read-modify-write.
+- `950`: report software TX failures through the netdev core per-CPU drop counter.
+- `952`: wire `NETIF_F_RXCSUM` through feature changes and RX checksum metadata. A device hotplug rule disables RX checksum only on `eth0` (GDM1 / MT7530 conduit); it does not alter `pon0` or the external EN8811H LAN1.
+- `953`: preserve the original skb netdev identity while completing scattered RX fragments.
+- `998-05` and `998-06`: propagate PCS configuration errors and add bounded lane-local AN7581 HSGMII RX-lock recovery for the external 2.5G path.
+- `998-08`: allocate fallback GDM MAC addresses from one controller-scoped base so multiple GDMs share the required OUI.
+
+### PON userspace, watchdog and board wiring
+
+- `07-pon-userspace-ctc-preserve-all-vlans.patch`: retain up to 32 independently provisioned CTC VLAN object instances instead of replacing the prior rule on each Set.
+- `08-pon-userspace-huawei-omci-me.patch`: add Huawei vendor managed entities, ONU capability replies and an ANI-G instance. Both patches are based on the exact pinned `openwrt-pon-userspace` source revision in `upstream.lock`.
+- The board patcher adds the EN8811H `lan1` LED rule for the UBI board. A migration default retains any existing user LED selection.
+- The procd watchdog backport clamps only the default timeout to the AN7581 watchdog's reported 28-second maximum; explicit user timeout requests and devices without a sysfs maximum remain unchanged.
+- ARM64 AES/NEON acceleration and watchdog sysfs support are enabled in the AN7581 kernel fragment. `kmod-regulator-userspace-consumer` exposes the board's existing USB 5 V regulator.
+
+### NPU UI pin and deliberate exclusions
+
+`luci-app-airoha-npu` is already pinned to current upstream `main` commit `a4a1f20a01718f9cda99ffbba0095866ff2c7772`; the existing dashboard patcher already applies the XG-040G-MD GDM1/2/4 topology and NPU/PPE telemetry, so no duplicate package copy is required.
+
+No MT7916 firmware or `mt76` driver, mac80211/cfg80211/wpad/hostapd package, WED/SER patch, wireless IRQ/RPS tuning, WiFi temperature probe, or 5 GHz setup script is imported. The WiFi-oriented cross-ingress roaming safeguard `998-07`, the reverted external-GDM PAUSE change `998-04`, and unrelated PCI clock-gating patch `609-03` are excluded. The existing `pon0` GRO-off hotplug policy and conntrack liberal fallback remain unchanged.
+
+These changes update source integration and static postconditions only. A complete Linux 6.18 patch-series replay, PON userspace package build, full firmware build, PON registration, 2.5G link negotiation, traffic-loss, PPPoE redial and device-side performance validation are still required.

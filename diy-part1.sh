@@ -65,6 +65,39 @@ path.write_text(text, encoding="utf-8")
 PY
 echo "[OK] AN7581 cpufreq default set to conservative; ondemand remains available."
 
+# AN7581 ARM64 acceleration and watchdog max-timeout sysfs support.
+python3 - "$AIROHA_KERNEL_CONFIG" <<'PY'
+from pathlib import Path
+import re
+import sys
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+required = (
+    "CONFIG_CRYPTO_AES_ARM64=y",
+    "CONFIG_CRYPTO_AES_ARM64_BS=y",
+    "CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y",
+    "CONFIG_WATCHDOG_SYSFS=y",
+)
+for line in required:
+    symbol = line.split("=", 1)[0]
+    pattern = re.compile(
+        rf"^(?:{re.escape(symbol)}=.*|# {re.escape(symbol)} is not set)$",
+        re.MULTILINE,
+    )
+    matches = list(pattern.finditer(text))
+    if len(matches) > 1:
+        raise SystemExit(f"duplicate {symbol} entries in {path}")
+    if matches:
+        text = pattern.sub(line, text, count=1)
+    else:
+        text = text.rstrip() + "\n" + line + "\n"
+path.write_text(text, encoding="utf-8")
+for line in required:
+    if line not in path.read_text(encoding="utf-8").splitlines():
+        raise SystemExit(f"failed to select {line}")
+print("[OK] AN7581 AES/NEON acceleration and watchdog sysfs enabled.")
+PY
+
 # Require the reviewed upstream RX-ring sizing backport.
 # The official ImmortalWrt base carries commit e84b89f17a12; do not inject the
 # later-withdrawn RX_NO_CPU_DSCP interrupt patch.
@@ -186,18 +219,31 @@ echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 # port->lock for MIB stats. The old 310-11/310-12 contexts are already
 # consumed by 310-10, so those duplicate patches must not be staged.
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
+  "745-net-pcs-airoha-extend-manual-rx-calib-to-E2-silicon.patch"
+  "746-net-dsa-mt7530-pre-deassert-phy-reset-gpios-before-mdio-scan.patch"
+  "748-phy-airoha-an7581-select-usb-hsgmii-for-ethernet.patch"
   "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
   "935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
+  "939-01-net-airoha-preserve-tx-retry-frames.patch"
+  "940-05-udp-fraglist-propagate-dsfield-and-hop-limit.patch"
+  "940-06-ipmr-validate-gso-mtu.patch"
   "941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "941-02-net-airoha-decode-ipv6-smac-metadata.patch"
+  "946-04-net-airoha-use-explicit-pse-read-selector.patch"
   "947-net-airoha-initialize-lan-sram-congestion.patch"
   "947-net-airoha-initialize-wan-sram-congestion.patch"
+  "950-net-airoha-report-software-tx-drops.patch"
   "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch"
   "951-02-net-airoha-preserve-bridge-ttl.patch"
+  "952-net-airoha-wire-rxcsum-feature-in-set-features.patch"
+  "953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"
   "995-net-airoha-npu-fix-mailbox-doorbell-ordering.patch"
   "996-net-airoha-export-dual-qdma-runtime-telemetry.patch"
   "997-netfilter-carry-skb-priority-through-flowtable.patch"
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
+  "998-05-net-pcs-airoha-propagate-config-errors.patch"
+  "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
+  "998-08-net-airoha-share-fallback-mac-base-across-gdms.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "999-02-net-airoha-disable-an7581-lan-fast-path.patch"
   "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch"
@@ -243,7 +289,78 @@ grep -Fq 'airoha_ppe_init_upd_mem' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv
 grep -Fq 'rule->is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch does not preserve bridge flow semantics"
 grep -Fq 'bool is_bridge' "$AIROHA_PATCH_DIR/999-01-net-airoha-sync-ipv6-source-mac-updmem.patch" || die "IPv6 SMAC patch is not rebased on the bridge-flow API"
 grep -Fq '!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_PATCH_DIR/999-02-net-airoha-disable-an7581-lan-fast-path.patch" || die "AN7581 LAN fast-path exclusion missing"
+grep -Fq 'q->queued + nr_frags >= q->ndesc' "$AIROHA_PATCH_DIR/939-01-net-airoha-preserve-tx-retry-frames.patch" || die "QDMA TX ring reservation before skb header mutation missing"
+grep -Fq 'ipv4_change_dsfield(iph2, 0, iph->tos)' "$AIROHA_PATCH_DIR/940-05-udp-fraglist-propagate-dsfield-and-hop-limit.patch" || die "UDP IPv4 DS-field propagation missing"
+grep -Fq 'ipv6_change_dsfield(iph2, 0, ipv6_get_dsfield(iph))' "$AIROHA_PATCH_DIR/940-05-udp-fraglist-propagate-dsfield-and-hop-limit.patch" || die "UDP IPv6 DS-field propagation missing"
+grep -Fq 'skb_gso_validate_network_len(skb, mtu - encap)' "$AIROHA_PATCH_DIR/940-06-ipmr-validate-gso-mtu.patch" || die "IPv4 multicast GSO MTU validation missing"
+grep -Fq 'airoha_fe_wr(eth, REG_FE_PSE_QUEUE_CFG_WR' "$AIROHA_PATCH_DIR/946-04-net-airoha-use-explicit-pse-read-selector.patch" || die "PSE read-only selector write missing"
+grep -Fq 'dev_core_stats_tx_dropped_inc(owner_netdev);' "$AIROHA_PATCH_DIR/950-net-airoha-report-software-tx-drops.patch" || die "Core netdev TX-drop accounting missing"
+grep -Fq 'CHECKSUM_NONE' "$AIROHA_PATCH_DIR/952-net-airoha-wire-rxcsum-feature-in-set-features.patch" || die "RXCSUM software-validation fallback missing"
+grep -Fq 'netdev = q->skb->dev;' "$AIROHA_PATCH_DIR/953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch" || die "Scattered RX skb device ownership fix missing"
+grep -Fq 'FIELD_GET(AIROHA_SCU_PRODUCT_ID, val) < 0x3' "$AIROHA_PATCH_DIR/745-net-pcs-airoha-extend-manual-rx-calib-to-E2-silicon.patch" || die "AN7581 E2 RX calibration guard missing"
+grep -Fq 'mt7530_mdio_predeassert_phy_resets' "$AIROHA_PATCH_DIR/746-net-dsa-mt7530-pre-deassert-phy-reset-gpios-before-mdio-scan.patch" || die "MT7530 child-PHY reset pre-deassert hook missing"
+grep -Fq 'AIROHA_SCU_SSUSB_HSGMII_SEL' "$AIROHA_PATCH_DIR/748-phy-airoha-an7581-select-usb-hsgmii-for-ethernet.patch" || die "AN7581 USB1/HSGMII SerDes selection missing"
+grep -Fq 'airoha_pcs_config_failed' "$AIROHA_PATCH_DIR/998-05-net-pcs-airoha-propagate-config-errors.patch" || die "PCS configuration error propagation missing"
+grep -Fq 'AIROHA_PCS_RECOVERY_TRIES' "$AIROHA_PATCH_DIR/998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch" || die "Bounded AN7581 HSGMII recovery policy missing"
+grep -Fq 'fallback_mac_base_valid' "$AIROHA_PATCH_DIR/998-08-net-airoha-share-fallback-mac-base-across-gdms.patch" || die "Shared per-controller fallback MAC state missing"
 echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
+
+# Apply the two reviewed PON userspace fixes against the exact locked feed revision.
+readonly PON_USERSPACE_SOURCE="$PWD/feeds/pon_userspace"
+readonly PON_USERSPACE_PATCH_DIR="$GITHUB_WORKSPACE/patches/pon-userspace"
+[ -d "$PON_USERSPACE_SOURCE/.git" ] || die "Pinned pon_userspace feed checkout missing: $PON_USERSPACE_SOURCE"
+[ "$(git -C "$PON_USERSPACE_SOURCE" rev-parse HEAD)" = "$PON_USERSPACE_COMMIT" ] || die "pon_userspace feed does not match upstream.lock"
+for name in "07-pon-userspace-ctc-preserve-all-vlans.patch" "08-pon-userspace-huawei-omci-me.patch"; do
+  patch_file="$PON_USERSPACE_PATCH_DIR/$name"
+  [ -s "$patch_file" ] || die "Reviewed PON userspace patch missing: $patch_file"
+  case "$name" in
+    07-*) marker="$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/oam/ctc.rs"; expected="MAX_VLAN_OBJECTS: usize = 32;" ;;
+    08-*) marker="$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/omci/schema.rs"; expected="CLASS_VENDOR_65346: u16 = 0xff42;" ;;
+  esac
+  if grep -Fq "$expected" "$marker"; then
+    echo "[OK] $name already applied."
+  else
+    git -C "$PON_USERSPACE_SOURCE" apply --check "$patch_file" || die "PON userspace patch does not apply cleanly: $name"
+    git -C "$PON_USERSPACE_SOURCE" apply "$patch_file" || die "Failed to apply PON userspace patch: $name"
+  fi
+done
+grep -Fq 'MAX_VLAN_OBJECTS: usize = 32;' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/oam/ctc.rs" || die "CTC multi-instance VLAN retention is missing"
+grep -Fq 'CLASS_VENDOR_65346: u16 = 0xff42' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/omci/schema.rs" || die "Huawei vendor OMCI entity definitions are missing"
+grep -Fq 'mib.insert(CLASS_ANI_G, 1, ani_g);' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/omci/mib.rs" || die "ANI-G instance and local T-CONT capacity are missing"
+./scripts/feeds install -f -p pon_userspace airoha-pon-daemons
+
+# Clamp procd's default watchdog timeout to the AN7581 hardware maximum (28 seconds).
+readonly PROCD_PATCH_NAME="001-watchdog-clamp-default-to-device-limit.patch"
+readonly PROCD_PATCH_SOURCE="$AIROHA_LOCAL_PATCH_DIR/$PROCD_PATCH_NAME"
+readonly PROCD_PATCH_DIR="$PWD/package/system/procd/patches"
+readonly PROCD_PATCH_TARGET="$PROCD_PATCH_DIR/$PROCD_PATCH_NAME"
+[ -s "$PROCD_PATCH_SOURCE" ] || die "AN7581 watchdog procd patch missing: $PROCD_PATCH_SOURCE"
+mkdir -p "$PROCD_PATCH_DIR"
+if [ -e "$PROCD_PATCH_TARGET" ]; then
+  cmp -s "$PROCD_PATCH_SOURCE" "$PROCD_PATCH_TARGET" || die "Conflicting procd watchdog patch already exists"
+else
+  cp "$PROCD_PATCH_SOURCE" "$PROCD_PATCH_TARGET"
+fi
+python3 - "$PWD/package/system/procd/Makefile" <<'PY'
+from pathlib import Path
+import re
+import sys
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+match = re.findall(r"^PKG_RELEASE:=(\d+)$", text, re.MULTILINE)
+if match == ["4"]:
+    pass
+elif match == ["3"]:
+    text, count = re.subn(r"^PKG_RELEASE:=3$", "PKG_RELEASE:=4", text, count=1, flags=re.MULTILINE)
+    if count != 1:
+        raise SystemExit("failed to bump procd PKG_RELEASE")
+    path.write_text(text, encoding="utf-8")
+else:
+    raise SystemExit(f"unexpected procd PKG_RELEASE in {path}: {match}")
+print("[OK] procd package release bumped for the AN7581 watchdog fix.")
+PY
+grep -Fq 'watchdog_limit_default_timeout' "$PROCD_PATCH_TARGET" || die "AN7581 watchdog timeout clamp missing"
+grep -Fq 'wdt_drv_timeout = max_timeout' "$PROCD_PATCH_TARGET" || die "AN7581 watchdog maximum timeout clamp missing"
 
 # Add the SkyHigh SPI-NAND robust-read workaround.
 # Linux 6.18 already has the SkyHigh device driver; this patch only improves

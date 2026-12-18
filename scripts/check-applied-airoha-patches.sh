@@ -23,7 +23,14 @@ NFT_FLOW="$KERNEL_DIR/net/netfilter/nft_flow_offload.c"
 QOS_HEADER="$KERNEL_DIR/include/net/skb_qos_priority.h"
 FLOW_OFFLOAD="$KERNEL_DIR/net/netfilter/nf_flow_table_offload.c"
 FLOW_IP="$KERNEL_DIR/net/netfilter/nf_flow_table_ip.c"
-for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP"; do
+ETH_HEADER="$DRIVER_DIR/airoha_eth.h"
+PCS_COMMON="$KERNEL_DIR/drivers/net/pcs/airoha/pcs-airoha-common.c"
+PCS_RECOVERY="$KERNEL_DIR/drivers/net/pcs/airoha/pcs-airoha-recovery.c"
+MT7530="$KERNEL_DIR/drivers/net/dsa/mt7530.c"
+USB_PHY="$KERNEL_DIR/drivers/phy/airoha/phy-airoha-usb.c"
+UDP_OFFLOAD="$KERNEL_DIR/net/ipv4/udp_offload.c"
+IPMR="$KERNEL_DIR/net/ipv4/ipmr.c"
+for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP" "$ETH_HEADER" "$PCS_COMMON" "$PCS_RECOVERY" "$MT7530" "$USB_PHY" "$UDP_OFFLOAD" "$IPMR"; do
   [ -s "$file" ] || die "Expected patched kernel source file is missing: $file"
 done
 require_marker "$ETH_FILE" 'phylink_disconnect_phy(dev->phylink);' 'official 310-10 phylink teardown'
@@ -78,9 +85,35 @@ require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_IB2_NBQ, channel)' 'PPE PON NBQ rem
 require_marker "$PPE" 'FIELD_GET(AIROHA_PON_QDMA_GEM_MASK, pon_tag)' 'PPE GEM metadata remains bearer-derived'
 require_marker "$PPE" 'FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)' 'PPE DSCP metadata remains separate from shared QID priority'
 require_marker "$ETH_FILE" 'nboq = channel;' 'CPU PON descriptor NBOQ remains bearer-derived'
+require_marker "$ETH_FILE" 'if (airoha_get_dsa_tag(skb, owner_netdev, &tag))' 'QDMA TX preserves DSA skb state on ring backpressure'
+require_marker "$ETH_FILE" 'dev_core_stats_tx_dropped_inc(owner_netdev);' 'software TX drops reach netdev core statistics'
+require_marker "$ETH_FILE" 'CHECKSUM_NONE' 'RXCSUM-disabled traffic uses software checksum validation'
+require_marker "$ETH_FILE" 'netdev = q->skb->dev;' 'scattered RX fragments retain original skb netdev'
+require_marker "$ETH_FILE" 'airoha_fe_wr(eth, REG_FE_PSE_QUEUE_CFG_WR' 'PSE queue reads use an explicit selector'
+require_marker "$ETH_HEADER" 'fallback_mac_base_valid' 'multi-GDM fallback MAC base is controller-scoped'
+require_marker "$PCS_COMMON" 'FIELD_GET(AIROHA_SCU_PRODUCT_ID, val) < 0x3' 'AN7581 E2 silicon manual RX calibration'
+require_marker "$MT7530" 'mt7530_mdio_predeassert_phy_resets' 'MT7530 external PHY reset lines are released before MDIO scan'
+require_marker "$USB_PHY" 'AIROHA_SCU_SSUSB_HSGMII_SEL' 'USB1 SerDes selects HSGMII for Ethernet PCS modes'
+require_marker "$PCS_COMMON" 'airoha_pcs_config_failed' 'PCS configuration errors remain visible to phylink'
+require_marker "$PCS_COMMON" 'airoha_pcs_recovery_init' 'AN7581 HSGMII recovery worker initialization'
+require_marker "$PCS_RECOVERY" 'AIROHA_PCS_RECOVERY_TRIES' 'bounded HSGMII recovery retry/cooldown'
+require_marker "$UDP_OFFLOAD" 'ipv4_change_dsfield(iph2, 0, iph->tos)' 'UDP fraglist IPv4 DS-field propagation'
+require_marker "$UDP_OFFLOAD" 'ipv6_change_dsfield(iph2, 0, ipv6_get_dsfield(iph))' 'UDP fraglist IPv6 DS-field propagation'
+require_marker "$IPMR" 'skb_gso_validate_network_len(skb, mtu - encap)' 'IPv4 multicast GSO MTU validation'
 if grep -Fq 'airoha_ppe_debugfs_config_show' "$DEBUGFS"; then
   die "Temporary PPE register-dump debugfs node must not be present"
 fi
+PON_SOURCE="$OPENWRT_DIR/feeds/pon_userspace/airoha-pon-daemons/src/src"
+PON_CTC="$PON_SOURCE/oam/ctc.rs"
+PON_MIB="$PON_SOURCE/omci/mib.rs"
+PON_SCHEMA="$PON_SOURCE/omci/schema.rs"
+for file in "$PON_CTC" "$PON_MIB" "$PON_SCHEMA"; do
+  [ -s "$file" ] || die "Prepared PON userspace source file missing: $file"
+done
+require_marker "$PON_CTC" 'MAX_VLAN_OBJECTS: usize = 32;' 'CTC multi-instance VLAN retention'
+require_marker "$PON_MIB" 'CLASS_VENDOR_65346' 'Huawei OMCI vendor managed entities'
+require_marker "$PON_MIB" 'mib.insert(CLASS_ANI_G, 1, ani_g);' 'ANI-G instance with local T-CONT capacity'
+require_marker "$PON_SCHEMA" 'CLASS_CUC_ONU_CAPABILITY' 'Huawei/CTC ONU capability entities'
 python3 - "$NPU" "$FLOW_IP" "$ETH_FILE" "$NFT_FLOW" "$PPE" "$FLOW_OFFLOAD" "$QOS_HEADER" <<'PY'
 from pathlib import Path
 import sys
