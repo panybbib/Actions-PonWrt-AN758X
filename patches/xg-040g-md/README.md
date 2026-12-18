@@ -95,6 +95,21 @@ Pinned patch-reference snapshot: [wuziwei/ponwrt-AN7581](https://github.com/wuzi
 
 `luci-app-airoha-npu` is already pinned to current upstream `main` commit `a4a1f20a01718f9cda99ffbba0095866ff2c7772`; the existing dashboard patcher already applies the XG-040G-MD GDM1/2/4 topology and NPU/PPE telemetry, so no duplicate package copy is required.
 
-No MT7916 firmware or `mt76` driver, mac80211/cfg80211/wpad/hostapd package, WED/SER patch, wireless IRQ/RPS tuning, WiFi temperature probe, or 5 GHz setup script is imported. The WiFi-oriented cross-ingress roaming safeguard `998-07`, the reverted external-GDM PAUSE change `998-04`, and unrelated PCI clock-gating patch `609-03` are excluded. The existing `pon0` GRO-off hotplug policy and conntrack liberal fallback remain unchanged.
+No MT7916 firmware or `mt76` driver, mac80211/cfg80211/wpad/hostapd package, WED/SER patch, wireless IRQ/RPS tuning, WiFi temperature probe, or 5 GHz setup script is imported. The cross-ingress L2 collision safeguard `998-07` and AN7581 atomic PCI clock-disable fix `609-03` are included. The reverted external-GDM PAUSE change `998-04` remains excluded. The `pon0` GRO-off policy and conntrack liberal fallback remain unchanged. No WiFi driver, firmware, WED/SER, radio IRQ or radio temperature tuning is imported.
 
 These changes update source integration and static postconditions only. A complete Linux 6.18 patch-series replay, PON userspace package build, full firmware build, PON registration, 2.5G link negotiation, traffic-loss, PPPoE redial and device-side performance validation are still required.
+
+
+## XG-040G-MD PON recovery and PPE flow-offload hardening
+
+Reference snapshot: `wuziwei/ponwrt-AN7581` `e8c1216dfd451893aef9419641418c26f536dbcb`.
+
+- PON driver `01`: EN7572 cold-start TX-ready debounce, EPON LLID epoch diagnostics and asynchronous line reopen recovery.
+- PON driver `05`: XG-PON O5 RX MBI overrun storm recovery: 5-second window, at least 10 events, 60-second cooldown and runtime `xgpon_rx_overrun_recovery` module parameter.
+- PON userspace `02`: configurable leading/trailing zero padding of 24-byte LOID, actual wire-byte reporting and LuCI controls; apply before `07` CTC VLAN and `08` Huawei OMCI patches.
+- Kernel `609-03`: atomic-context-safe PCI clock disable; `991`: AN7581 direct PPE initialization; `998-07`: 10-second cross-ingress same-MAC L2 collision guard.
+- Existing local `934` is the rebased all-PPE MTU/UPDMEM equivalent of upstream `997`; local `999-01` is the current IPv6 SMAC/UPDMEM rebase of upstream `996`. Do not apply duplicate upstream copies.
+- Firewall4 `003`–`006` are explicitly staged: TUN exclusion, generic bridge/control traffic handling, sysfs devtype and per-device hardware offload isolation, and macvlan lower-device resolution. Patch 004's bridge handling is generic; no WiFi drivers, firmware, WED/SER or radio tuning are selected.
+- Hardware flow offload defaults on, fullcone and packet steering default off. PPPoE hotplug validates flowtable membership and hardware offload flags. RXCSUM is disabled only on `eth0`; GRO is disabled only on `pon0`.
+
+These settings request PPE offload but do not prove it. Full patch replay, PON package compilation, firewall4 compilation, full firmware build and device validation remain mandatory.

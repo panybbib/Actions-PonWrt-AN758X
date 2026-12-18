@@ -30,7 +30,8 @@ MT7530="$KERNEL_DIR/drivers/net/dsa/mt7530.c"
 USB_PHY="$KERNEL_DIR/drivers/phy/airoha/phy-airoha-usb.c"
 UDP_OFFLOAD="$KERNEL_DIR/net/ipv4/udp_offload.c"
 IPMR="$KERNEL_DIR/net/ipv4/ipmr.c"
-for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP" "$ETH_HEADER" "$PCS_COMMON" "$PCS_RECOVERY" "$MT7530" "$USB_PHY" "$UDP_OFFLOAD" "$IPMR"; do
+CLK="$KERNEL_DIR/drivers/clk/clk-en7523.c"
+for file in "$NPU" "$PPE" "$DEBUGFS" "$REGS" "$OFFLOAD" "$PON_API" "$FLOW_RULE" "$FLOWTABLE" "$NFT_FLOW" "$QOS_HEADER" "$FLOW_OFFLOAD" "$FLOW_IP" "$ETH_HEADER" "$PCS_COMMON" "$PCS_RECOVERY" "$MT7530" "$USB_PHY" "$UDP_OFFLOAD" "$IPMR" "$CLK"; do
   [ -s "$file" ] || die "Expected patched kernel source file is missing: $file"
 done
 require_marker "$ETH_FILE" 'phylink_disconnect_phy(dev->phylink);' 'official 310-10 phylink teardown'
@@ -100,6 +101,9 @@ require_marker "$PCS_RECOVERY" 'AIROHA_PCS_RECOVERY_TRIES' 'bounded HSGMII recov
 require_marker "$UDP_OFFLOAD" 'ipv4_change_dsfield(iph2, 0, iph->tos)' 'UDP fraglist IPv4 DS-field propagation'
 require_marker "$UDP_OFFLOAD" 'ipv6_change_dsfield(iph2, 0, ipv6_get_dsfield(iph))' 'UDP fraglist IPv6 DS-field propagation'
 require_marker "$IPMR" 'skb_gso_validate_network_len(skb, mtu - encap)' 'IPv4 multicast GSO MTU validation'
+require_marker "$CLK" 'mdelay(2)' 'AN7581 PCI clock disable does not sleep in atomic context'
+require_marker "$PPE" 'airoha_ppe_an7581_hw_init' 'AN7581 direct CPU PPE initialization'
+require_marker "$PPE" 'airoha_ppe_foe_l2_claim' 'cross-ingress L2 collision guard'
 if grep -Fq 'airoha_ppe_debugfs_config_show' "$DEBUGFS"; then
   die "Temporary PPE register-dump debugfs node must not be present"
 fi

@@ -2,7 +2,10 @@
 # AN7581 GDM1 is the MT7530 conduit; disable only its unreliable RX checksum offload.
 # The 952 driver patch makes NETIF_F_RXCSUM runtime toggles effective.
 [ "$ACTION" = add ] || [ "$ACTION" = bind ] || exit 0
-[ "$DEVICENAME" = "eth0" ] || exit 0
 command -v ethtool >/dev/null 2>&1 || exit 0
-ethtool -K eth0 rx off 2>/dev/null || true
+case "$DEVICENAME" in
+  eth0) ethtool -K eth0 rx off 2>/dev/null || true ;;
+  pon0) ethtool -K pon0 gro off 2>/dev/null || true ;;
+  *) exit 0 ;;
+esac
 exit 0

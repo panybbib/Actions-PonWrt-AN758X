@@ -135,6 +135,23 @@ for name in "${AIROHA_PON_PATCHES[@]}"; do
   fi
 done
 
+# Vendor firewall4 flowtable hardening into the pinned source.
+readonly FW4_PATCH_SOURCE="$GITHUB_WORKSPACE/patches/firewall4"
+readonly FW4_PATCH_TARGET="$PWD/package/network/config/firewall4/patches"
+mkdir -p "$FW4_PATCH_TARGET"
+for name in "003-firewall4-exclude-tun-from-flowtable.patch" "004-firewall4-bridge-flowtable-wifi-offload-and-control-bypass.patch" "005-firewall4-harden-hw-offload-device-filtering.patch" "006-firewall4-flowtable-macvlan-lowers.patch"; do
+  source_patch="$FW4_PATCH_SOURCE/$name"
+  target_patch="$FW4_PATCH_TARGET/$name"
+  [ -s "$source_patch" ] || die "Required firewall4 patch missing: $source_patch"
+  if [ -e "$target_patch" ]; then
+    cmp -s "$source_patch" "$target_patch" || die "Conflicting firewall4 patch: $target_patch"
+  else
+    cp "$source_patch" "$target_patch"
+  fi
+done
+grep -Fq 'sysfs_devtype' "$FW4_PATCH_TARGET/005-firewall4-harden-hw-offload-device-filtering.patch" || die "firewall4 sysfs devtype fallback missing"
+grep -Fq "case 'macvlan':" "$FW4_PATCH_TARGET/006-firewall4-flowtable-macvlan-lowers.patch" || die "firewall4 macvlan lower-device support missing"
+
 # The pinned series applies 191 first and 915-02 afterward. Patch 925 must
 # retain 915-02's DSCP metadata input while carrying the shared skb priority
 # as a separate argument for the FOE QID.
@@ -219,7 +236,9 @@ echo "[OK] Added EN7581 PSE Port 7 / CDM4 TDMA shared-buffer fix."
 # port->lock for MIB stats. The old 310-11/310-12 contexts are already
 # consumed by 310-10, so those duplicate patches must not be staged.
 readonly AIROHA_REFERENCE_SYNC_PATCHES=(
+  "609-03-clk-en7523-pci-gate-disable-must-not-sleep.patch"
   "745-net-pcs-airoha-extend-manual-rx-calib-to-E2-silicon.patch"
+  "991-net-airoha-ppe-direct-cpu-programming-for-AN7581.patch"
   "746-net-dsa-mt7530-pre-deassert-phy-reset-gpios-before-mdio-scan.patch"
   "748-phy-airoha-an7581-select-usb-hsgmii-for-ethernet.patch"
   "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
@@ -243,6 +262,7 @@ readonly AIROHA_REFERENCE_SYNC_PATCHES=(
   "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch"
   "998-05-net-pcs-airoha-propagate-config-errors.patch"
   "998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch"
+  "998-07-net-airoha-refuse-HW-programming-on-cross-ingress-L2-collision.patch"
   "998-08-net-airoha-share-fallback-mac-base-across-gdms.patch"
   "999-mt7530-trap-frames-to-conduit.patch"
   "999-02-net-airoha-disable-an7581-lan-fast-path.patch"
@@ -303,17 +323,43 @@ grep -Fq 'AIROHA_SCU_SSUSB_HSGMII_SEL' "$AIROHA_PATCH_DIR/748-phy-airoha-an7581-
 grep -Fq 'airoha_pcs_config_failed' "$AIROHA_PATCH_DIR/998-05-net-pcs-airoha-propagate-config-errors.patch" || die "PCS configuration error propagation missing"
 grep -Fq 'AIROHA_PCS_RECOVERY_TRIES' "$AIROHA_PATCH_DIR/998-06-net-pcs-airoha-recover-hsgmii-rx-lock.patch" || die "Bounded AN7581 HSGMII recovery policy missing"
 grep -Fq 'fallback_mac_base_valid' "$AIROHA_PATCH_DIR/998-08-net-airoha-share-fallback-mac-base-across-gdms.patch" || die "Shared per-controller fallback MAC state missing"
-echo "[OK] Added selected AN7581 multi-PPE MTU/UPDMEM, flow rebind and MT7530 conduit fixes."
+grep -Fq 'mdelay(2)' "$AIROHA_PATCH_DIR/609-03-clk-en7523-pci-gate-disable-must-not-sleep.patch" || die "PCI clock atomic-context fix missing"
+grep -Fq 'airoha_ppe_an7581_hw_init' "$AIROHA_PATCH_DIR/991-net-airoha-ppe-direct-cpu-programming-for-AN7581.patch" || die "AN7581 direct PPE initialization missing"
+grep -Fq 'airoha_ppe_foe_l2_claim' "$AIROHA_PATCH_DIR/998-07-net-airoha-refuse-HW-programming-on-cross-ingress-L2-collision.patch" || die "Cross-ingress L2 collision guard missing"
+echo "[OK] Added AN7581 direct PPE init, cross-ingress L2 guard and atomic PCI clock disable fixes."
 
-# Apply the two reviewed PON userspace fixes against the exact locked feed revision.
+# Apply EPON/XG-PON driver recovery patches against the exact locked driver feed.
+readonly PON_DRIVERS_SOURCE="$PWD/feeds/pon_drivers"
+readonly PON_DRIVERS_PATCH_DIR="$GITHUB_WORKSPACE/patches/pon-drivers"
+[ -d "$PON_DRIVERS_SOURCE/.git" ] || die "Pinned pon_drivers feed checkout missing"
+[ "$(git -C "$PON_DRIVERS_SOURCE" rev-parse HEAD)" = "$PON_DRIVERS_COMMIT" ] || die "pon_drivers feed does not match upstream.lock"
+for name in "01-pon-drivers-epon-laser-recovery.patch" "05-pon-drivers-xgpon-rx-mbi-recovery.patch"; do
+  patch_file="$PON_DRIVERS_PATCH_DIR/$name"
+  [ -s "$patch_file" ] || die "Reviewed PON driver patch missing: $patch_file"
+  case "$name" in
+    01-*) marker="$PON_DRIVERS_SOURCE/airoha-pon-frontends/src/airoha-en7572.c"; expected="EN7572_READY_CONFIRM" ;;
+    05-*) marker="$PON_DRIVERS_SOURCE/airoha-xpon/src/airoha-xpon-xgpon.c"; expected="xgpon_rx_overrun_recovery" ;;
+  esac
+  if grep -Fq "$expected" "$marker"; then
+    echo "[OK] $name already applied."
+  else
+    git -C "$PON_DRIVERS_SOURCE" apply --check "$patch_file" || die "PON driver patch does not apply cleanly: $name"
+    git -C "$PON_DRIVERS_SOURCE" apply "$patch_file" || die "Failed to apply PON driver patch: $name"
+  fi
+done
+grep -Fq 'reopen_holding' "$PON_DRIVERS_SOURCE/airoha-xpon/src/airoha-xpon-private.h" || die "EPON LLID reopen recovery missing"
+grep -Fq 'xgpon_rx_overrun_recovery' "$PON_DRIVERS_SOURCE/airoha-xpon/src/airoha-xpon-xgpon.c" || die "XG-PON O5 recovery parameter missing"
+
+# Apply LOID wire-format controls before the CTC and Huawei OMCI extensions.
 readonly PON_USERSPACE_SOURCE="$PWD/feeds/pon_userspace"
 readonly PON_USERSPACE_PATCH_DIR="$GITHUB_WORKSPACE/patches/pon-userspace"
 [ -d "$PON_USERSPACE_SOURCE/.git" ] || die "Pinned pon_userspace feed checkout missing: $PON_USERSPACE_SOURCE"
 [ "$(git -C "$PON_USERSPACE_SOURCE" rev-parse HEAD)" = "$PON_USERSPACE_COMMIT" ] || die "pon_userspace feed does not match upstream.lock"
-for name in "07-pon-userspace-ctc-preserve-all-vlans.patch" "08-pon-userspace-huawei-omci-me.patch"; do
+for name in "02-pon-userspace-loid-padding-wire-view.patch" "07-pon-userspace-ctc-preserve-all-vlans.patch" "08-pon-userspace-huawei-omci-me.patch"; do
   patch_file="$PON_USERSPACE_PATCH_DIR/$name"
   [ -s "$patch_file" ] || die "Reviewed PON userspace patch missing: $patch_file"
   case "$name" in
+    02-*) marker="$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/config.rs"; expected="pub enum LoidPadding" ;;
     07-*) marker="$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/oam/ctc.rs"; expected="MAX_VLAN_OBJECTS: usize = 32;" ;;
     08-*) marker="$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/omci/schema.rs"; expected="CLASS_VENDOR_65346: u16 = 0xff42;" ;;
   esac
@@ -324,6 +370,8 @@ for name in "07-pon-userspace-ctc-preserve-all-vlans.patch" "08-pon-userspace-hu
     git -C "$PON_USERSPACE_SOURCE" apply "$patch_file" || die "Failed to apply PON userspace patch: $name"
   fi
 done
+grep -Fq 'pub enum LoidPadding' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/config.rs" || die "LOID padding-side support missing"
+grep -Fq 'loid_sent' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/oam/control.rs" || die "LOID wire-byte telemetry missing"
 grep -Fq 'MAX_VLAN_OBJECTS: usize = 32;' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/oam/ctc.rs" || die "CTC multi-instance VLAN retention is missing"
 grep -Fq 'CLASS_VENDOR_65346: u16 = 0xff42' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/omci/schema.rs" || die "Huawei vendor OMCI entity definitions are missing"
 grep -Fq 'mib.insert(CLASS_ANI_G, 1, ani_g);' "$PON_USERSPACE_SOURCE/airoha-pon-daemons/src/src/omci/mib.rs" || die "ANI-G instance and local T-CONT capacity are missing"
