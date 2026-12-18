@@ -212,7 +212,7 @@ index e0ecc17..f34b34e 100644
  include $(INCLUDE_DIR)/kernel.mk
  
  PKG_NAME:=airoha-xpon
--PKG_RELEASE:=69
+-PKG_RELEASE:=70
 +PKG_RELEASE:=71
  PKG_LICENSE:=GPL-2.0-only
  
@@ -387,7 +387,7 @@ index 27d39db..9d70b91 100644
  	xpon->epon.mpcp_state = AIROHA_EPON_MPCP_DENIED;
  	xpon->epon.denied_until =
  		jiffies + msecs_to_jiffies(AIROHA_EPON_NACK_SILENT_MS);
-@@ -523,7 +539,7 @@ static int airoha_xpon_epon_start_mac(struct airoha_xpon *xpon)
+@@ -548,7 +564,7 @@ static int airoha_xpon_epon_start_mac(struct airoha_xpon *xpon)
  	if (ret)
  		return ret;
  	xpon->epon.channel = 0;
