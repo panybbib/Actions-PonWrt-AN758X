@@ -135,6 +135,31 @@ for name in "${AIROHA_PON_PATCHES[@]}"; do
   fi
 done
 
+# Ensure AN7581 uses the in-tree ARM64 AES/NEON implementations and watchdog sysfs.
+python3 - "$PWD/target/linux/airoha/an7581/config-6.18" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit(f"AN7581 Linux 6.18 config fragment missing: {path}")
+text = path.read_text(encoding="utf-8")
+required = (
+    "CONFIG_CRYPTO_AES_ARM64=y",
+    "CONFIG_CRYPTO_AES_ARM64_BS=y",
+    "CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y",
+    "CONFIG_WATCHDOG_SYSFS=y",
+    "CONFIG_REGULATOR_USERSPACE_CONSUMER=y",
+)
+lines = text.splitlines()
+for entry in required:
+    key = entry.split("=", 1)[0]
+    lines = [line for line in lines if not line.startswith(key + "=") and line != f"# {key} is not set"]
+    lines.append(entry)
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+print("[OK] AN7581 ARM64 AES/NEON, watchdog sysfs and regulator userspace config enabled.")
+PY
+
 # Vendor firewall4 flowtable hardening into the pinned source.
 readonly FW4_PATCH_SOURCE="$GITHUB_WORKSPACE/patches/firewall4"
 readonly FW4_PATCH_TARGET="$PWD/package/network/config/firewall4/patches"
