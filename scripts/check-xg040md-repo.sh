@@ -25,6 +25,12 @@ required_files=(
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
   "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch"
+  "patches/xg-040g-md/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
+  "patches/xg-040g-md/935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
+  "patches/xg-040g-md/952-net-airoha-wire-rxcsum-feature-in-set-features.patch"
+  "patches/xg-040g-md/953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"
+  "patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch"
+  "patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
   "patches/xg-040g-md/941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "patches/xg-040g-md/941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "patches/xg-040g-md/947-net-airoha-initialize-lan-sram-congestion.patch"
@@ -118,9 +124,21 @@ grep -Fq 'QDMA Hardware QoS' scripts/patch-airoha-npu-dashboard.py || { echo "::
 [ "$PON_STATUS_UI_COMMIT" = "3cb13560459f1d51136dac662baa1f399028b2b4" ]
 [ "$PONWRT_REFERENCE_COMMIT" = "f6977f2947eb355b106470354feae3d14868fbdd" ]
 [ "$AIROHA_NPU_UI_COMMIT" = "a4a1f20a01718f9cda99ffbba0095866ff2c7772" ]
-[ "$AIROHA_AN7581_REFERENCE_COMMIT" = "f3c09fa03243b697a74cc2e2acf0b4dbd53ece65" ]
+[ "$AIROHA_AN7581_REFERENCE_COMMIT" = "80fcf6da838d11742a3f0ca2ccfe48ff1f418140" ]
 grep -Fq '934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch' diy-part1.sh
 grep -Fq '935-net-airoha-reset-cached-state-before-rebinding-flow.patch' diy-part1.sh
+grep -Fq '"952-net-airoha-wire-rxcsum-feature-in-set-features.patch"' diy-part1.sh
+grep -Fq '"953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"' diy-part1.sh
+grep -Fq '"1000-net-airoha-serialize-updmem-source-mac-writes.patch"' diy-part1.sh
+grep -Fq '"1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"' diy-part1.sh
+grep -Fq "ethtool -K eth0 rx off" diy-part2.sh
+! grep -Eq "ethtool -K (pon0|lan1) rx off" diy-part2.sh
+grep -Fq "static DEFINE_MUTEX(updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
+grep -Fq "mutex_lock(&updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
+grep -Fq "mutex_unlock(&updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
+grep -Fq "airoha_ppe_smac_get(" patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch
+grep -Fq "airoha_ppe_smac_put(" patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch
+grep -Fq "airoha_ppe_init_upd_mem_id" patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch
 grep -Fq '999-mt7530-trap-frames-to-conduit.patch' diy-part1.sh
 grep -Fq 'CONFIG_PACKAGE_luci-app-ramfree=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'CONFIG_PACKAGE_luci-i18n-ramfree-zh-cn=y' configs/nokia_xg-040g-md-ubi.config
