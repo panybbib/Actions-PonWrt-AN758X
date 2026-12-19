@@ -48,7 +48,6 @@ require_marker "$ETH_FILE" 'dev->pon_link_ops->stop(dev->pon_link_priv);' 'PON c
 require_marker "$ETH_FILE" 'if (of_property_read_bool(np, "airoha,pon-data-path"))' 'GDM2 PON device-tree selection'
 require_marker "$ETH_FILE" 'set_bit(AIROHA_DEV_F_PON, &dev->flags);' 'PON GDM device flag initialization'
 require_marker "$ETH_FILE" 'airoha_eth_pon_commit_config(' 'serialized PON bearer replacement and FOE invalidation'
-require_marker "$ETH_FILE" 'airoha_ppe_remove_egress_flows(dev);' 'PON egress FOE invalidation'
 require_marker "$NPU" 'dmam_alloc_coherent' 'coherent NPU mailbox buffer from upstream 924'
 require_marker "$NPU" 'AIROHA_NPU_MBOX_TIMEOUT_US' 'bounded NPU mailbox wait from 926'
 require_marker "$NPU" 'fw_version_show' 'NPU firmware sysfs attribute'
@@ -59,6 +58,10 @@ require_marker "$OFFLOAD" 'fw_version_valid' 'cached NPU firmware-version state'
 require_marker "$DEBUGFS" 'smac_id=%u' 'IPv6 source-MAC selector display'
 require_marker "$DEBUGFS" 'pppoe_sid=%u' 'IPv6 PPPoE session-ID display'
 require_marker "$PPE" 'AIROHA_FOE_MAC_PPPOE_ID' 'IPv6 PPPoE metadata preservation'
+require_marker "$PPE" 'airoha_ppe_smac_get(' 'per-egress IPv6 SMAC slot allocator'
+require_marker "$PPE" 'airoha_ppe_smac_put(eth, e->smac_entry);' 'flow-lifetime SMAC reference release'
+require_marker "$PPE" 'airoha_ppe_smac_cleanup(eth);' 'PPE teardown SMAC allocator cleanup'
+require_marker "$PPE" 'airoha_ppe_init_upd_mem_id(' 'indexed UPDMEM writer'
 require_marker "$PPE" 'airoha_ppe_resolve_bridge_port' 'lockless bridge port resolver'
 require_marker "$PPE" 'dev_fill_forward_path' 'bridge forwarding-path lookup'
 require_marker "$PPE" 'rule->is_bridge || offload_type == PPE_PKT_TYPE_BRIDGE' 'PPE bridge-originated TTL handling'
@@ -66,6 +69,10 @@ require_marker "$FLOW_RULE" 'is_bridge;' 'bridge provenance in flow_rule'
 require_marker "$FLOW_OFFLOAD" 'flow_rule->rule->is_bridge = true;' 'bridge flow-rule provenance assignment'
 require_marker "$FLOW_IP" 'if (flow_table->type->family != NFPROTO_BRIDGE)' 'bridge software hop-limit guard'
 require_marker "$DEBUGFS" 'airoha_ppe_debugfs_bind_rate_show' 'PPE bind-rate debugfs control'
+require_marker "$DEBUGFS" 'airoha_ppe_debugfs_gdm_ports_show' 'read-only GDM port mapping debugfs table'
+require_marker "$DEBUGFS" 'debugfs_create_file("gdm_ports", 0444' 'read-only GDM port mapping debugfs file'
+require_marker "$DEBUGFS" 'smp_load_acquire(&eth->ports[i])' 'acquire-safe GDM port pointer read'
+require_marker "$ETH_FILE" 'smp_store_release(&eth->ports[p], port)' 'release-safe GDM port publication'
 require_marker "$ETH_HEADER" 'atomic64_t rx_desc_done;' 'QDMA per-ring RX descriptor completion counter storage'
 require_marker "$ETH_HEADER" 'atomic64_t rx_drop_desc;' 'QDMA per-ring RX descriptor drop counter storage'
 require_marker "$ETH_HEADER" 'atomic64_t rx_data_packets;' 'QDMA per-ring RX data packet counter storage'
@@ -262,23 +269,48 @@ def function_body(source, signature):
         raise SystemExit(f"ERROR: cannot delimit {signature}")
     return source[start:end + 2]
 
-foe = function_body(ppe, "static int airoha_ppe_foe_entry_prepare(")
-wdma = foe.find("wlan_etype = FIELD_PREP(AIROHA_FOE_MAC_WDMA_BAND,")
-expr_end = foe.find("info.wcid);", wdma)
-resolver = foe.find("smac_id = airoha_ppe_get_lan_smac_id(", wdma)
-wdma_else = foe.find("\n\t\t} else {", expr_end)
-guard = foe.rfind("if (!is_bridge && type != PPE_PKT_TYPE_BRIDGE)", wdma, resolver)
-if min(wdma, expr_end, resolver, wdma_else, guard) < 0:
-    raise SystemExit("ERROR: WDMA wlan_etype/SMAC resolver structure is incomplete")
-if not (wdma < expr_end < resolver < wdma_else and guard < resolver):
-    raise SystemExit("ERROR: routed IPv6 SMAC resolver must follow the complete WDMA FIELD_PREP expression inside its success branch")
+smac_get = function_body(ppe, "airoha_ppe_smac_get(")
+for marker in ("entry->egress_port != port", "ether_addr_equal(entry->addr, addr)",
+               "airoha_ppe_init_upd_mem_id(eth, dev, id, addr)",
+               "list_add_tail(&entry->list, &airoha_ppe_smac_entries)"):
+    if marker not in smac_get:
+        raise SystemExit(f"ERROR: per-egress SMAC allocator invariant missing: {marker}")
 
-upd = function_body(ppe, "void airoha_ppe_init_upd_mem(")
+replace = function_body(ppe, "static int airoha_ppe_flow_offload_replace(")
+smac_pos = replace.find("airoha_ppe_smac_get(eth, egress_dev, data.eth.h_source,")
+store_pos = replace.find("e->smac_entry = smac_entry;")
+commit_pos = replace.find("airoha_ppe_foe_flow_commit_entry(eth->ppe, e);")
+if min(smac_pos, store_pos, commit_pos) < 0 or not (smac_pos < store_pos < commit_pos):
+    raise SystemExit("ERROR: SMAC slot must be programmed and retained before FOE commit")
+if "FIELD_PREP(AIROHA_FOE_MAC_SMAC_ID, smac_entry->id)" not in replace:
+    raise SystemExit("ERROR: routed IPv6 FOE does not use its allocated SMAC selector")
+
+destroy = function_body(ppe, "static int airoha_ppe_flow_offload_destroy(")
+foe_remove = destroy.find("airoha_ppe_foe_flow_remove_entry(eth->ppe, e);")
+smac_put = destroy.find("airoha_ppe_smac_put(eth, e->smac_entry);")
+free_entry = destroy.find("kfree(e);")
+if min(foe_remove, smac_put, free_entry) < 0 or not (foe_remove < smac_put < free_entry):
+    raise SystemExit("ERROR: SMAC reference must be released only after FOE invalidation")
+
+remove_egress = function_body(ppe, "void airoha_ppe_remove_egress_flows(")
+remove_foe = remove_egress.find("airoha_ppe_foe_flow_remove_entry(eth->ppe, e);")
+remove_index = remove_egress.find("rhashtable_remove_fast(&eth->flow_table, &e->node,")
+remove_smac = remove_egress.find("airoha_ppe_smac_put(eth, e->smac_entry);")
+remove_free = remove_egress.find("kfree(e);")
+if min(remove_foe, remove_index, remove_smac, remove_free) < 0 or not (remove_foe < remove_index < remove_smac < remove_free):
+    raise SystemExit("ERROR: PON mapping invalidation must remove the FOE and hash entry before releasing its SMAC reference")
+
+replace_gc = replace.find("INIT_LIST_HEAD(&e->gc_node);")
+replace_egress = replace.find("e->egress_dev = egress_dev;")
+if min(replace_gc, replace_egress, commit_pos) < 0 or not (replace_gc < replace_egress < commit_pos):
+    raise SystemExit("ERROR: PON egress-flow GC metadata must be initialized before FOE publication")
+
+upd = function_body(ppe, "int airoha_ppe_init_upd_mem_id(")
 for marker in ("((u32)addr[2] << 24)", "((u32)addr[3] << 16)",
                "for (i = 0; i < eth->soc->num_ppe; i++)",
                "REG_UPDMEM_DATA(i)", "REG_UPDMEM_CTRL(i)"):
     if marker not in upd:
-        raise SystemExit(f"ERROR: UPDMEM all-PPE/unsigned packing invariant missing: {marker}")
+        raise SystemExit(f"ERROR: indexed UPDMEM all-PPE/unsigned packing invariant missing: {marker}")
 
 mt_start = mt7530.find("mt753x_conduit_state_change(")
 if mt_start < 0:
@@ -299,7 +331,7 @@ if brace < 0 or mt_end < 0:
 mt_body = mt7530[brace:mt_end]
 if "ID_EN7581" not in mt_body or "ID_AN7583" not in mt_body:
     raise SystemExit("ERROR: MT7530 conduit MFC condition omits EN7581 or AN7583")
-print("[OK] WDMA IPv6 SMAC placement, all-PPE UPDMEM packing and MT7530 conduit IDs verified")
+print("[OK] Per-egress SMAC lifetime, FOE commit ordering, all-PPE UPDMEM packing and MT7530 conduit IDs verified")
 PY
 
 echo "[OK] Pinned Linux 6.18 kernel patch series applied; AN7581 PON/PPE/NPU postconditions verified."

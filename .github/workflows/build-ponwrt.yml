@@ -10,7 +10,7 @@ env:
   # 唯一真相源：固件版本后缀的作者名（LuCI 概览页「固件版本」）
   # https://github.com/jzhou404gmail/ponwrt/
   #https://github.com/yveming/openwrt-pon
-  FW_AUTHOR: 'panybbib'
+  FW_AUTHOR: 'Pany'
 # https://github.com/wuziwei/ponwrt-ZN504-HG5585F
 # https://github.com/ztb666ai/ponwrt
   REPO_URL: https://github.com/immortalwrt/immortalwrt
@@ -37,6 +37,7 @@ on:
     branches:
       - immortalwrt-XG-040G-MD
       - fix/an7581-flow-priority-patch-rebase
+      - fix/an7581-ppe-updmem-serialization
   repository_dispatch:
   workflow_dispatch:
     inputs:
@@ -88,11 +89,11 @@ on:
         options:
           - 'false'
           - 'true'
-      # 覆盖口：不填即为 env.FW_AUTHOR 的 "PP"。保留输入项仅为临时指定其他作者。
+      # 覆盖口：不填即为 env.FW_AUTHOR 的 "Pany"。保留输入项仅为临时指定其他作者。
       fw_author:
-        description: '覆盖固件版本后缀的作者名（LuCI 概览页「固件版本」）。留空 = PP'
+        description: '覆盖固件版本后缀的作者名（LuCI 概览页「固件版本」）。留空 = Pany'
         required: false
-        default: 'PP'
+        default: 'Pany'
       upload_release:
         description: '固件发布到 Release（false 则只传 Artifact）'
         required: false
@@ -240,7 +241,7 @@ jobs:
           git -C openwrt checkout --detach FETCH_HEAD
           test "$(git -C openwrt rev-parse HEAD)" = "$IMMORTALWRT_COMMIT"
           ln -s "$BUILD_ROOT/openwrt" "$GITHUB_WORKSPACE/openwrt"
-          echo "FW_AUTHOR=${FW_AUTHOR:-panybbib}" >> "$GITHUB_ENV"
+          echo "FW_AUTHOR=${FW_AUTHOR:-Pany}" >> "$GITHUB_ENV"
           echo "commit=$(git -C openwrt rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git -C openwrt log -1 --oneline
       # AN7581 driver baseline from the pinned ImmortalWrt source.
@@ -341,6 +342,7 @@ jobs:
 
           # git 可能在 checkout 时丢掉 exec bit，rpcd 就执行不了 tempinfo
           [ -d files/sbin ] && chmod +x files/sbin/* 2>/dev/null
+          PONWRT_DIR="$PWD" bash "$GITHUB_WORKSPACE/scripts/patch-luci-cpuusage.sh"
           [ -d files/etc/init.d ] && chmod +x files/etc/init.d/* 2>/dev/null
           [ -d files/etc/hotplug.d/net ] && chmod +x files/etc/hotplug.d/net/* 2>/dev/null
           [ -d files/usr/sbin ] && chmod +x files/usr/sbin/* 2>/dev/null
@@ -348,8 +350,8 @@ jobs:
 
           # =========================================================
           # 关键：先用源码自带的 configs/<soc>.config 基座打底
-          # 精简配置只写差异，很多符号（如 LUCI_LANG_zh_Hans、TAR_*、
-          # MAC80211_*）是 tristate 且无 default，默认 n。若直接拿精简
+          # 精简配置只写差异，很多符号（如 LUCI_LANG_zh_Hans、TAR_*）
+          # 是 tristate 且无 default，默认 n。若直接拿精简
           # 配置当 .config，defconfig 会把它们重置成 n，导致中文包丢失。
           # 先铺基座再追加差异，基座所有非默认值都保留，后写的覆盖先写的。
           # =========================================================
@@ -400,8 +402,6 @@ jobs:
           cd "$BUILD_ROOT/openwrt"
           chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
           FW_AUTHOR="$FW_AUTHOR" FW_BUILD_TIME="$FW_BUILD_TIME" FW_DESC_SUFFIX="$FW_DESC_SUFFIX" \
-          WIFI_5G_COUNTRY="$WIFI_5G_COUNTRY" WIFI_5G_CHANNEL="$WIFI_5G_CHANNEL" \
-          WIFI_5G_HTMODE="$WIFI_5G_HTMODE" WIFI_5G_FALLBACK="$WIFI_5G_FALLBACK" \
             "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
       # =========================================================
@@ -580,6 +580,7 @@ jobs:
       #     Any Hunk failure or missing postcondition stops before toolchain
       #     compilation and before the full firmware build.
       # =========================================================
+# Final build validation: require the rebased upstream 161-02 hunk to apply with zero fuzz.
       - name: Preflight complete Linux 6.18 kernel patch series
         if: env.BUILD_SCOPE != 'toolchain-only'
         run: |
@@ -597,7 +598,13 @@ jobs:
           patch_input="$(mktemp)"
           cat > "$patch_input"
           status=0
-          if grep -Fq 'Subject: [PATCH] net: airoha: add AN7581 PON data and control paths' "$patch_input" ||
+          if grep -Fq 'Subject: [PATCH 2/6] net: airoha: Move airoha_qdma pointer in airoha_gdm_dev' "$patch_input" ||
+             grep -Fq 'Subject: [PATCH 5/5] net: airoha: Support multiple LAN/WAN interfaces for hw' "$patch_input" ||
+             grep -Fq 'Subject: [PATCH] net: airoha: wire NETIF_F_RXCSUM in ndo_set_features and RX path' "$patch_input" ||
+             grep -Fq 'airoha_ppe_use_cpu_init' "$patch_input" ||
+             grep -Fq 'Subject: [PATCH] net: pcs: airoha: propagate PCS configuration failures' "$patch_input" ||
+             grep -Fq 'Subject: [PATCH] net: pcs: airoha: recover AN7581 Ethernet HSGMII RX lock' "$patch_input" ||
+             grep -Fq 'Subject: [PATCH] net: airoha: add AN7581 PON data and control paths' "$patch_input" ||
              grep -Fq 'Subject: [PATCH] net: airoha: complete AN7581 PON GDM control and TX path' "$patch_input" ||
              grep -Fq 'Subject: [PATCH] net: airoha: add PON metadata to PPE flows' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: export read-only dual-QDMA runtime telemetry' "$patch_input" || \
@@ -606,6 +613,8 @@ jobs:
              grep -Fq 'Subject: [PATCH] net: airoha: use one skb priority for CPU and PPE QDMA queues' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: synchronize MTU and IPv6 source-MAC memory across PPEs' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: airoha: synchronize routed IPv6 source MAC for AN7581' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: serialize PPE UPDMEM source-MAC updates' "$patch_input" || \
+             grep -Fq 'Subject: [PATCH] net: airoha: allocate per-egress IPv6 SMAC slots' "$patch_input" || \
              grep -Fq 'Subject: [PATCH] net: dsa: mt7530: trap frames to conduit in MFC on EN7581 and AN7583' "$patch_input"; then
             subject="$(sed -n 's/^Subject: //p' "$patch_input" | head -n 1)"
              echo "[PATCH WRAPPER] strict fuzz=0: $subject" >&2
@@ -618,6 +627,56 @@ jobs:
           PATCH_WRAPPER
           chmod +x "$RUNNER_TEMP/patch-verbose"
           export PATCH="$RUNNER_TEMP/patch-verbose"
+
+          PATCH_DIR="$BUILD_ROOT/openwrt/target/linux/airoha/patches-6.18"
+          [ -d "$PATCH_DIR" ] || { echo "::error::Missing Airoha Linux 6.18 patch directory"; exit 1; }
+          # Rebase two upstream Airoha hunks against this patch-series order.
+          python3 - "$PATCH_DIR" <<'PY'
+          from pathlib import Path
+          import sys
+
+          patch_dir = Path(sys.argv[1])
+
+          p161 = patch_dir / "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch"
+          text = p161.read_text()
+          start = text.index("@@ -1479,11 +1479,12")
+          # This is the final file hunk in 161-02 (airoha_ppe.c), so it has
+          # no following "--- a/..." file header. Use EOF as the replacement bound.
+          end = text.find("\n---", start)
+          if end < 0:
+              end = len(text)
+          hunk = """@@ -1479,6 +1479,7 @@
+          -void airoha_ppe_init_upd_mem(struct airoha_gdm_port *port)
+          +void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev)
+           {
+          -\tstruct airoha_eth *eth = port->qdma->eth;
+          -\tstruct net_device *dev = port->dev->dev;
+          -\tconst u8 *addr = dev->dev_addr;
+          +\tstruct airoha_gdm_port *port = dev->port;
+          +\tstruct net_device *netdev = dev->dev;
+          +\tstruct airoha_eth *eth = dev->eth;
+          +\tconst u8 *addr = netdev->dev_addr;
+           \tu32 val;
+          """
+          p161.write_text(text[:start] + hunk + text[end:])
+
+          p165 = patch_dir / "165-05-v7.2-net-airoha-Support-multiple-LAN-WAN-interfaces-for-h.patch"
+          text = p165.read_text()
+          start = text.index("@@ -1493,12 +1493,10")
+          hunk = """@@ -1639,10 +1639,8 @@
+           
+          -void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev)
+          +void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
+           {
+          -\tstruct net_device *netdev = netdev_from_priv(dev);
+           \tstruct airoha_gdm_port *port = dev->port;
+           \tstruct airoha_eth *eth = dev->eth;
+          -\tconst u8 *addr = netdev->dev_addr;
+           \tu32 val;
+           
+           \tmutex_lock(&updmem_mutex);"""
+          p165.write_text(text[:start] + hunk + "\n")
+          PY
 
           if ! make PATCH="$RUNNER_TEMP/patch-verbose" target/linux/prepare -j1 V=s 2>&1 | tee "$PATCH_LOG"; then
             echo "::error::Linux 6.18 kernel patch preparation failed"
@@ -676,26 +735,31 @@ jobs:
             printf 'Kernel source: unavailable\\n' > "$OUT/SOURCE.txt"
           fi
 
+          # Capture the source overlay even when diy-part1.sh fails before it
+          # can copy patches into the upstream kernel tree.
+          SOURCE_PATCH_DIR="$GITHUB_WORKSPACE/patches/xg-040g-md"
+          if [ -d "$SOURCE_PATCH_DIR" ]; then
+            mkdir -p "$OUT/source-patches"
+            find "$SOURCE_PATCH_DIR" -maxdepth 1 -type f -name '*.patch' -print0 |
+              while IFS= read -r -d '' file; do cp "$file" "$OUT/source-patches/"; done
+            if compgen -G "$OUT/source-patches/*.patch" > /dev/null; then
+              (cd "$OUT/source-patches" && sha256sum -- *.patch > SHA256SUMS)
+            fi
+          fi
+
           PATCH_DIR="$BUILD_ROOT/openwrt/target/linux/airoha/patches-6.18"
-          for name in \
-            922-net-airoha-add-AN7581-PON-data-and-control-paths.patch \
-            923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch \
-            934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch \
-            925-net-airoha-add-PON-PPE-offload-metadata.patch \
-            996-net-airoha-export-dual-qdma-runtime-telemetry.patch \
-            996-z-net-airoha-count-rx-drop-descriptors.patch \
-            997-netfilter-carry-skb-priority-through-flowtable.patch \
-            998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch \
-            999-01-net-airoha-sync-ipv6-source-mac-updmem.patch \
-            999-mt7530-trap-frames-to-conduit.patch; do
-            [ -s "$PATCH_DIR/$name" ] && cp "$PATCH_DIR/$name" "$OUT/patches/"
-          done
+          if [ -d "$PATCH_DIR" ]; then
+            find "$PATCH_DIR" -maxdepth 1 -type f -name '*.patch' -print0 |
+              while IFS= read -r -d '' file; do cp "$file" "$OUT/patches/"; done
+          fi
           if compgen -G "$OUT/patches/*.patch" > /dev/null; then
             (cd "$OUT/patches" && sha256sum -- *.patch > SHA256SUMS)
           else
-            printf 'No staged kernel patches were available; inspect the preflight failure above.\\n' > "$OUT/PATCHES_UNAVAILABLE.txt"
-            echo "::warning::No staged kernel patches captured; this is a secondary diagnostic condition, not the original build failure."
+            printf 'Upstream kernel patch tree unavailable or not yet staged; see source-patches and the preflight log.\\n' > "$OUT/PATCHES_UNAVAILABLE.txt"
+            echo "::warning::Upstream staged kernel patches unavailable; source overlay captured separately."
           fi
+          cp "$GITHUB_WORKSPACE/scripts/check-unified-diff-patches.py" "$OUT/" 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE/scripts/check-applied-airoha-patches.sh" "$OUT/" 2>/dev/null || true
           if [ -f "$RUNNER_TEMP/an7581-kernel-patch-apply.log" ]; then
             cp "$RUNNER_TEMP/an7581-kernel-patch-apply.log" "$OUT/"
           fi
@@ -971,6 +1035,21 @@ jobs:
           find dl -size -1024c -type f -exec ls -l {} \; 2>/dev/null
           find dl -size -1024c -type f -exec rm -f {} \; 2>/dev/null
           echo "dl 目录共 $(ls -1 dl 2>/dev/null | wc -l) 个文件"
+
+      # Reproduce firewall4's exact patch/prepare stage before the full build.
+      # V=s -j1 preserves the first actionable patch error in the job log.
+      - name: Preflight firewall4 patch series
+        if: env.BUILD_SCOPE != 'toolchain-only'
+        run: |
+          set -Eeuo pipefail
+          cd "$BUILD_ROOT/openwrt"
+          FIREWALL4_MAKEFILE="package/network/config/firewall4/Makefile"
+          grep -Fq 'PKG_SOURCE_VERSION:=3722eadc088c3ab81389596ca9796112b436583a' "$FIREWALL4_MAKEFILE" || {
+            echo "::error::firewall4 source revision changed; rebase patches 001/005 before building"
+            exit 1
+          }
+          make package/network/config/firewall4/prepare V=s -j1
+          echo "[OK] firewall4 upstream patch 001 and local patch 005 applied."
 
       # =========================================================
       # 18. 编译固件

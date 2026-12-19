@@ -57,7 +57,39 @@ The source commit cites vendor SDK revision `lotusmomo/airoha_sdk@32b5aa356c2406
 
 - Patches 990 and 992–994 add WED/MT7916 WLAN integration or firmware compatibility. XG-040G-MD has no Wi-Fi device, so these are not selected.
 - Patch 995 addresses a mailbox doorbell race reported with the vendor MT7916 98K Wi-Fi firmware. Do not apply it to the generic XG-040G-MD NPU firmware without reproducing the same mailbox failure.
-- Patch 991 replaces AN7581 NPU PPE initialization with a large direct-CPU register-programming sequence and changes PPE lifecycle handling. It is a materially different hardware initialization strategy, not a small compatibility fix. It is deferred until the 931/932 series has been built and tested on XG-040G-MD and a specific NPU/PPE initialization failure justifies evaluating it.
+- Patch 991 is now staged for the AN7581 profile. It replaces NPU-dependent PPE initialization with direct CPU register programming and adds explicit PPE initialized/deinitialized lifecycle gating. This is a hardware-specific initialization path; it must pass a clean full-series apply and kernel build before runtime use. The XG-040G-MD profile keeps optional NPU flow statistics disabled.
+
+## Routed IPv6 ACK stalls: UPDMEM / SMAC audit (2026-12-14)
+
+The routed IPv6 flow path is distinct from the IPv4 HNAPT path:
+
+1. Linux `nf_flow_rule_route_ipv6()` emits Ethernet source-address mangles from the selected egress route.
+2. `airoha_ppe_flow_offload_replace()` decodes those ETH mangle actions into `data.eth.h_source`.
+3. `airoha_ppe_foe_entry_prepare()` writes an SMAC selector into the IPv6 FOE metadata; the actual MAC is resolved by PPE through UPDMEM.
+4. The flow template is linked by `airoha_ppe_foe_flow_commit_entry()`; when the PPE learns the matching packet, `airoha_ppe_foe_insert_entry()` commits the hardware entry.
+5. For the PON GDM egress case, local patch `999-01` uses the GDM port ID as the SMAC ID and programs that UPDMEM slot from the flow's egress source MAC.
+
+This exposes two separate correctness requirements:
+
+- **Writer serialization:** `airoha_ppe_init_upd_mem()` writes two words through shared per-PPE DATA/CTRL registers. The flowtable callback and netdev address setup can call this helper from different execution paths. They must not interleave the two-word update. Patch `1000` adds a dedicated leaf mutex around the complete all-PPE sequence; it deliberately does not acquire `flow_offload_mutex`, avoiding recursive lock ordering from QoS/open paths.
+- **SMAC identity uniqueness:** `999-01` originally reused `port->id` for PON egress, allowing different source MACs on the same GDM port to overwrite one UPDMEM slot. Patch `1001` now implements per-egress identity allocation for AN7581 routed IPv6 GDM egress: `(eth, resolved GDM egress port, flow's actual egress source MAC from data.eth.h_source)` maps to one ID, identical identities share it with a reference count, and different MAC identities cannot overwrite one another. It reserves GDM slots 0..4 and the `0xf` keep-original selector, using dynamic IDs 5..14. The indexed writer programs every PPE before FOE commit. References are released on failed replace, flow destroy, PON mapping invalidation, and committed netdev MAC changes. Pool exhaustion fails closed with `-ENOSPC` rather than reusing a live slot. Patch `1000` remains the separate register-sequence serialization prerequisite.
+
+The October 2026 upstream discussion for Nokia XG-040G-MD / AN7581 / GPON / PPPoE service-VLAN traffic reports the same broad symptom and identifies stale IPv6 egress source-MAC resolution as a cause. The discussion also rejects a naive per-port rewrite as a complete multi-VLAN solution because separate VLAN identities can overwrite the shared slot. This is strong corroborating evidence, not proof that every packet in the 2026-12-14 capture was lost for this exact reason.
+
+### Important capture interpretation
+
+A packet absent from `br-lan` and `pppoe-wan` captures may have bypassed those CPU capture hooks after PPE binding. That observation alone does not prove it was dropped at the PPE ingress. A stale or incorrect source MAC can instead cause a frame to leave the physical PON path and be discarded upstream. Confirm this by capturing the physical `pon0` egress with Ethernet headers (or using an external optical/Ethernet mirror where available), and compare the source MAC against the expected PON service MAC while reproducing HW=1. Also compare the source MAC used by a known-good HW=0 transfer.
+
+### Patch 1000/1001 validation
+
+Patches `1000` and `1001` are staged together. Patch `1001` uses the resolved `egress_dev` returned by `airoha_ppe_foe_entry_prepare()` and the flow's `data.eth.h_source`; it must not cast a PPPoE/VLAN `odev` private area to `struct airoha_gdm_dev`. Static hunk-count validation is not a substitute for applying the full Linux 6.18 series, compiling, and exercising the device. Validate them independently:
+
+- Confirm the full Linux 6.18 patch series applies cleanly and the kernel compiles.
+- The XG-040G-MD policy now requests `flow_offloading=1`, `flow_offloading_hw=1`, `fullcone=0`, and `packet_steering=0`. Keep mode B (`flow_offloading_hw=0`) as the immediate rollback profile if the device test detects loss or instability.
+- With a test image, run repeated IPv6 downloads under HW=1 while repeatedly bringing the PON netdev up/down and exercising its MAC-address setup path; compare results against the unpatched image.
+- Capture physical PON egress L2 headers and verify the source MAC is stable across all PPE-bound IPv6 flows.
+- Test two simultaneous IPv6 egress identities with different source MACs on the same GDM port and confirm distinct SMAC IDs. Test identical identities sharing one ID, destroy flows one at a time, and confirm the slot is reusable only after the last reference is released.
+- Exhaust all ten dynamic IDs (5..14) and confirm the next flow returns `-ENOSPC` without modifying any live slot.
 
 ## XG-040G-MD A/B test matrix
 
@@ -92,3 +124,17 @@ The helper records UCI settings, nft flowtables, conntrack offload flags, PPE de
 Do not promote the configuration to the stable branch based on CI success or a single speed test. Require a successful full firmware build, successful XG-040G-MD boot, PPPoE/PON stability, repeatable bidirectional throughput, no material IPv6 loss, correct bridge egress binding, and clean VoIP/IPTV/IGMP behavior. If mode C regresses IPv6, VoIP, IPTV or packet ordering, revert to mode B while preserving the 931/932 source fixes for further diagnosis.
 
 No reference-repository benchmark is a substitute for these XG-040G-MD measurements.
+
+
+## Current `wuziwei/ponwrt-AN7581` cross-check (2026-12-17)
+
+Reviewed the current AN7581 reference snapshot `80fcf6da838d11742a3f0ca2ccfe48ff1f418140` and compared its PPE patches with `fix/an7581-ppe-updmem-serialization`.
+
+- The target branch already carries the routed IPv6 PPPoE fix (931), bridge-slave egress resolution (932), AN7581 direct CPU PPE initialization (991), all-PPE MTU/UPDMEM synchronization (local 934), cached FOE BIND-state restoration (local 935, equivalent to reference 998-02), AN7581 LAN fast-path correction (998-01), QDMA0 WRED (998-03), PCS fixes (998-05/06), and RX checksum / split-descriptor fixes (952/953).
+- Reference 998-07 handles cross-ingress collisions in bridged L2 subflows. It is not a demonstrated cause of missing routed IPv4/IPv6 PPPoE FOE entries; defer it until a wired bridge collision is reproduced. The Wi-Fi roaming example in its description does not apply to the Wi-Fi-free XG-040G-MD.
+- Reference 998-08 changes fallback MAC allocation when DT/NVMEM supplies no usable MAC. The observed XG-040G-MD GDM MAC addresses share the same OUI, so this condition is not currently indicated.
+- The physical GDM TC callback chain is present in the Linux 6.18 driver and in the running kernel symbols: `ndo_setup_tc` → `TC_SETUP_FT` → `airoha_dev_setup_tc_block` → `airoha_ppe_setup_tc_block_cb` → `airoha_ppe_flow_offload_replace`. No missing physical-GDM callback has been established.
+- The firewall4 patch 005 previously used `nft -c` as a per-device hardware probe. That only validates a check-mode nftables transaction and does not prove the driver accepts a committed TC flowtable bind. It could therefore admit virtual PPP/overlay devices such as `pppoe-wan` and `ztwfubezav`. The revised probe creates and immediately deletes a temporary flowtable per device, exercising the actual kernel bind/unbind path. Only devices whose driver accepts the bind remain in the hardware flowtable.
+- This corrects a verified capability-probe defect, but it is not yet proof that it is the sole cause of the empty PPE table. The next device check must confirm that the production flowtable contains the physical GDM ports only, then observe callback/FOE binding under fresh IPv4 and IPv6 traffic.
+
+Build #573 also exposed an incorrect new-line count in patch 1001's second SMAC hunk. Its header is corrected from `+1306,26` to `+1306,25`; the local patch validator is now run at the beginning of `diy-part1.sh` so malformed patch files fail before the rest of the preparation work.

@@ -1,0 +1,21 @@
+From: PonWrt Maintainers <dev@ponwrt.local>
+Subject: [PATCH] net: airoha: disable AN7581 LAN fast-path flag
+
+Keep the AN7581 LAN GDM fast-path bit disabled without altering the 16K
+QDMA SRAM pool or reverting upstream PCE_MC_EN_MASK removal. Vendor
+hw_nat.ko keeps fast_path_dir[1] = 0 on AN7581 (GET_HIR() == 0xe);
+setting AIROHA_FOE_IB2_FAST_PATH causes periodic burst drops and TCP
+stalls on NPU TDMA TX1 -> PSE -> PPE0 -> QDMA0 Wi-Fi uplink flows.
+
+---
+--- a/drivers/net/ethernet/airoha/airoha_ppe.c
++++ b/drivers/net/ethernet/airoha/airoha_ppe.c
+@@ -646,7 +646,7 @@
+ 			/* For downlink traffic consume SRAM memory for hw
+ 			 * forwarding descriptors queue.
+ 			 */
+-			if (airoha_is_lan_gdm_dev(dev))
++			if (!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev))
+ 				val |= AIROHA_FOE_IB2_FAST_PATH;
+ 			/* GDM3/GDM4 select their external SerDes through NBQ. */
+ 			if (pse_port == FE_PSE_PORT_GDM3 ||

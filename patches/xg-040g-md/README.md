@@ -42,7 +42,7 @@ The two QDMA congestion patches are guarded by SoC, QDMA instance and descriptor
 
 The PSE shared-buffer fix is already present locally as `933`; its content matches the current reference `948` patch. The LuCI package is already pinned to the current `luanmuc/luci-app-airoha-npu` v1.3.1 commit `56febd36be0789b8f2f1fcb46041a3e82cd88ec3`; this sync connects its NPU identity panel to the new 941-01 sysfs attributes rather than fetching a duplicate package.
 
-The broad `991` direct-CPU PPE initialization change and Wi-Fi/WED/98K-specific patches (`990`, `992`-`994`, plus 98K firmware changes) are deliberately not imported. They change PPE/NPU initialization architecture or require wireless hardware and need separate AN7581/PON regression review.
+The `991` direct-CPU PPE initialization patch is currently staged by `diy-part1.sh` and gated to AN7581. It changes PPE/NPU initialization architecture, so it remains a high-risk, explicitly reviewed exception requiring dedicated AN7581/PON hardware regression. Wi-Fi/WED/98K-specific patches (`990`, `992`-`994`, plus 98K firmware changes) are not imported because they require hardware or datapaths absent from the wired-only Nokia MD profile.
 
 ## Multicast safety
 
@@ -52,7 +52,7 @@ The official ImmortalWrt source already supplies the reviewed RX ring-size backp
 
 ## Deliberately not imported
 
-The branch does not copy the entire PonWrt patch series. Parallel-NAND, ESMT SPI-NAND variants, RTL8261/RTL8221 PHYs, AN7583 eFUSE, Wi-Fi/WED and unrelated-board changes are excluded. The large alternative direct-CPU PPE initialization patch is also deferred pending separate hardware review.
+The branch does not copy the entire PonWrt patch series. Parallel-NAND, ESMT SPI-NAND variants, RTL8261/RTL8221 PHYs, AN7583 eFUSE, Wi-Fi/WED and unrelated-board changes are excluded. The AN7581-specific `991` direct-CPU PPE initialization patch is the explicitly staged exception described above; other alternative PPE initialization variants remain deferred pending separate hardware review.
 
 These are source-level patches. Full Linux 6.18 patch application, package compilation, a firmware build and device runtime validation are still required. They are not proof by themselves of working PON registration, stable PPPoE or hardware-offload throughput.
 
@@ -68,6 +68,8 @@ These are source-level patches. Full Linux 6.18 patch application, package compi
 ## Routed IPv6 SMAC / UPDMEM safety
 
 - `999-01`: resolves a LAN SMAC selector only when a registered LAN GDM netdev exactly matches the routed packet's source MAC. If no exact match exists, it returns selector `0xf` rather than guessing the first LAN GDM or programming that device's UPDMEM with an unrelated MAC. The existing egress-port fallback remains local to the actual egress GDM path; Wi-Fi/NPU egress retains the original-source selector when no LAN match exists.
+- `1000`: serializes the two-word UPDMEM DATA/CTRL update sequence across flowtable offload and netdev MAC-address writers, including all PPE instances. This prevents concurrent writers from interleaving the shared register sequence. It does **not** solve the separate shared-slot aliasing problem when multiple VLAN/netdev egress identities on one GDM port use different source MACs; that needs per-identity SMAC allocation and explicit lifecycle management.
+- `1001`: allocates AN7581 routed-IPv6 SMAC slots per `(eth, egress GDM device, source MAC)` identity. GDM slots 0..4 remain reserved; selector `0xf` remains the hardware keep-original marker; dynamic slots are 5..14 because UPDMEM's address field is four bits. Same-identity flows share a slot with a reference count. The indexed writer programs every PPE before the FOE is committed; references are released on replace failure, FLOW_CLS_DESTROY, PON egress-mapping invalidation, committed netdev MAC-address changes, and final PPE teardown cleanup. Exhaustion returns `-ENOSPC`, leaving that flow on the software path rather than reusing a live slot. This provides at most ten concurrent distinct dynamic identities per Ethernet controller. The allocator is limited to AN7581 routed IPv6 GDM egress; non-GDM/WED egress retains the existing selector handling.
 - `999-02` (AN7581 LAN fast-path flag exclusion) is deliberately **not staged**. Its impact on the AN7581 HFWD/SRAM descriptor path has not been established on the Nokia board and it remains deferred pending controlled A/B and hardware forwarding/drop telemetry.
 
 
@@ -77,4 +79,4 @@ The additional patch provenance is pinned to [wuziwei/ponwrt-AN7581](https://git
 - `935`: restores the cached PPE flow entry to BIND before re-committing a flow, avoiding a stale FIN state after statistics polling.
 - `999`: enables MT7530 MFC conduit CPU-port handling for EN7581/AN7583 so trapped LLDP/BPDU frames can reach the CPU-side conduit.
 
-The upstream IPv6 SMAC-selection change (`996-net-airoha-fix-ipv6-wed-and-bridge-smac`) is not blindly copied: it overlaps the existing local bridge-port resolver (`932`) and the shared-priority flow-offload API (`998`), so it needs a dedicated combined rebase and patch-application test. The upstream WED/SER patch is not applicable to the wired-only Nokia MD profile. The AN7581 LAN fast-path and QDMA0 WRED changes remain deferred pending controlled hardware A/B and drop-counter validation; they are not enabled by this firmware patch series.
+The local `996-net-airoha-fix-ipv6-bridge-smac` patch is retained only for its wired LAN/bridge SMAC selection logic. Its WED-only SMAC hook has been removed because the Nokia XG-040G-MD has no wireless device. The later `1001` patch owns per-egress IPv6 SMAC slot allocation and lifecycle; no WED datapath or wireless module is enabled. The upstream WED/SER patch is not applicable to the wired-only Nokia MD profile. The active `998-01` patch is a safety exclusion: it clears `AIROHA_FOE_IB2_FAST_PATH` for AN7581 LAN GDM and contains no WED/TXFREE IRQ or wireless hook; it prevents the vendor LAN fast-path mode associated with burst drops. The separate `998-03` QDMA0 WRED enablement remains deferred pending controlled hardware A/B and drop-counter validation, and the staging script removes any stale copy from reused build trees.

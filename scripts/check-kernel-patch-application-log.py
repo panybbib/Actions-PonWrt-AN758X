@@ -59,18 +59,27 @@ EXPECTED_FILES = {
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": {
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": {
-        "drivers/net/ethernet/airoha/airoha_ppe.c",
-    },
     "999-mt7530-trap-frames-to-conduit.patch": {
         "drivers/net/dsa/mt7530.c",
+    },
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+    },
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
 }
 
 EXPECTED_HUNKS = {
     "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
     "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
-    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 15,
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 16,
     "928-net-airoha-expose-PPE-bind-rate-threshold.patch": 2,
     "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": 5,
     "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": 4,
@@ -79,15 +88,19 @@ EXPECTED_HUNKS = {
     "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": 3,
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": 4,
     "999-mt7530-trap-frames-to-conduit.patch": 1,
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch": 3,
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": 10,
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch": 33,
 }
 
 STRICT_PATCHES = {
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch",
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch",
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch",
     "999-mt7530-trap-frames-to-conduit.patch",
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch",
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch",
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch",
 }
 
 EXPECTED_NEW_FILES = {
@@ -161,7 +174,7 @@ def main() -> int:
             )
 
         if re.search(
-            r"(?:malformed patch|unexpected end of file|can't find file to patch|"
+            r"(?:malformed patch|unexpected end of file|unexpectedly ends in middle of line|can't find file to patch|"
             r"saving rejects to file|"
             r"ignoring the trailing garbage)",
             line,
