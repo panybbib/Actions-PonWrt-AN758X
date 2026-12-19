@@ -1148,7 +1148,7 @@ jobs:
       # =========================================================
       # 22. 生成 Release 说明
       # 每个 (机型 + 分支 + 变体) 组合对应一个固定 tag，只保留一个 Release；
-      # 同一组合重新 build 直接覆盖旧固件，不新建 Release。
+      # 每次 workflow run 使用独立 Release tag；保留历史固件，不覆盖已验证构建。
       # 注意：release.txt 的代码围栏用 ~~~（GFM 波浪线围栏），
       # 不要改回三个反引号，否则会在聊天窗口/文档中截断代码块显示。
       # =========================================================
@@ -1164,7 +1164,8 @@ jobs:
           # Isolate releases by GitHub branch so fix/experiment builds never overwrite master.
           DEVICE_TAG="$(printf '%s' "$DEVICE_NAME" | sed 's/[^a-zA-Z0-9._-]/-/g')"
           RELEASE_REF="$(printf '%s' "${GITHUB_REF_NAME:-$REPO_BRANCH}" | sed 's/[^a-zA-Z0-9._-]/-/g')"
-          RELEASE_TAG="${DEVICE_TAG}-${RELEASE_REF}-bare"
+          RUN_SUFFIX="run${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          RELEASE_TAG="${DEVICE_TAG}-${RELEASE_REF}-${RUN_SUFFIX}-bare"
           echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           touch release.txt
           {
@@ -1190,18 +1191,15 @@ jobs:
             echo ""
             echo "---"
             echo "> 本分支仅构建不含代理核心的 XG-040G-MD 固件。"
-            echo "> 同一 (机型 + 分支 + 变体) 每次编译直接覆盖旧固件，tag 恒定，不新建 Release。"
+            echo "> 每次 workflow run 使用独立 Release tag，历史构建产物保留，不覆盖已验证固件。"
             echo "> 安装前请用 AN758x-Stock2UBI 备份原厂 flash，刷机后恢复 PON/校准数据。"
           } >> release.txt
           echo "status=success" >> "$GITHUB_OUTPUT"
 
       # =========================================================
-      # 22.1 全量覆盖旧 Release：同 tag 先删后建
-      # 不直接原地覆盖的原因：内核/包升级后固件文件名会变，
-      # action-gh-release 只能替换同名资产，改名后的旧文件会残留累积。
-      # 删掉重建保证 Release 里永远只有本次产物；tag 相同，页面 URL 不变。
+      # 22.1 仅清理同一 workflow attempt 的重复 Release；每次 run 使用独立 tag。
       # =========================================================
-      - name: Reset previous release (same tag, full overwrite)
+      - name: Reset duplicate release for this workflow attempt
         if: env.UPLOAD_RELEASE == 'true' && steps.tag.outputs.status == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1240,12 +1238,9 @@ jobs:
             ${{ env.FIRMWARE }}/*.json
   
       # =========================================================
-      # 23. 清理旧记录
-      # Release 清理：仅保留当前 XG-040G-MD bare 固件和 toolchain-cache。
+      # 23. 保留历史构建结果；固件 Release 不再自动删除。
       # =========================================================
-      # Keep only newest XG-040G-MD bare firmware and toolchain-cache.
-      # Delete historical ImmortalWrt firmware releases only after successful new upload.
-      - name: Delete old firmware releases
+      - name: Preserve firmware release history
         if: env.UPLOAD_RELEASE == 'true' && steps.tag.outputs.status == 'success' && steps.release_upload.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1254,27 +1249,15 @@ jobs:
           CURRENT_TAG="${{ steps.tag.outputs.release_tag }}"
           DEVICE_TAG="$(printf '%s' "$DEVICE_NAME" | sed 's/[^a-zA-Z0-9._-]/-/g')"
           RELEASE_REF="$(printf '%s' "${GITHUB_REF_NAME:-$REPO_BRANCH}" | sed 's/[^a-zA-Z0-9._-]/-/g')"
-          EXPECTED_TAG="${DEVICE_TAG}-${RELEASE_REF}-bare"
+          RUN_SUFFIX="run${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          EXPECTED_TAG="${DEVICE_TAG}-${RELEASE_REF}-${RUN_SUFFIX}-bare"
           [ "$CURRENT_TAG" = "$EXPECTED_TAG" ] || { echo "::error::Unexpected release tag $CURRENT_TAG"; exit 1; }
-          KEEP="toolchain-cache $CURRENT_TAG"
-          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate -q '.[].tag_name' |
-            while read -r tag; do
-              [ -n "$tag" ] || continue
-              if printf '%s\n' $KEEP | grep -qxF "$tag"; then
-                echo "Keep: $tag"
-              elif [[ "$tag" == "${DEVICE_TAG}-${RELEASE_REF}-"* ]]; then
-                echo "Delete historical firmware release for this device/branch: $tag"
-                gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes </dev/null
-              else
-                echo "Leave other branch/non-firmware release untouched: $tag"
-              fi
-            done
-      # Firmware history is not retained in Actions: Releases keep only the current MD
-      # bare image; temporary run artifacts and old run logs are aggressively expired.
+          echo "Preserving historical firmware releases; current run tag: $CURRENT_TAG"
+      # Keep Actions run artifacts for 30 days; firmware Releases remain as permanent history.
       - name: Delete old workflow runs
         if: steps.compile.outputs.status == 'success'
         uses: Mattraks/delete-workflow-runs@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          retain_days: 1
-          keep_minimum_runs: 1
+          retain_days: 30
+          keep_minimum_runs: 10
