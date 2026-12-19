@@ -15,7 +15,6 @@ counter as a separate, ordered follow-up against the post-996 source layout.
  				page_pool_put_full_page(q->page_pool, page, true);
  				continue;
  			}
-
 @@ -1150,6 +1151,7 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
  free_frag:
  		if (dev && !IS_ERR(dev) && test_bit(AIROHA_DEV_F_PON, &dev->flags))
