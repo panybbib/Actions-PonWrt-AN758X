@@ -132,6 +132,10 @@ grep -Fq '"953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"' diy-pa
 grep -Fq '"1000-net-airoha-serialize-updmem-source-mac-writes.patch"' diy-part1.sh
 grep -Fq '"1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"' diy-part1.sh
 grep -Fq "ethtool -K eth0 rx off" diy-part2.sh
+# Enforce software-only flow offload in both ordered UCI-defaults policies.
+grep -Fq "uci -q set firewall.@defaults[0].flow_offloading_hw='0'" diy-part2.sh || { echo "::error::diy-part2 must keep PPE hardware flow offload disabled"; exit 1; }
+grep -Fq "set firewall.@defaults[0].flow_offloading_hw='0'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::final UCI policy must keep PPE hardware flow offload disabled"; exit 1; }
+! grep -Fq "set firewall.@defaults[0].flow_offloading_hw='1'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::final UCI policy must not enable PPE hardware flow offload"; exit 1; }
 ! grep -Eq "ethtool -K (pon0|lan1) rx off" diy-part2.sh
 grep -Fq "static DEFINE_MUTEX(updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
 grep -Fq "mutex_lock(&updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
