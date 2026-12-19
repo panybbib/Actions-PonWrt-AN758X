@@ -19,7 +19,7 @@ Signed-off-by: HG development <hg@localhost>
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -1783,6 +1783,53 @@
+@@ -1776,6 +1776,53 @@
  	airoha_qdma_rmw(qdma, REG_TXQ_CNGST_CFG, mask, cfg);
  }
  
@@ -73,7 +73,7 @@ Signed-off-by: HG development <hg@localhost>
  static void airoha_qdma_init_qos(struct airoha_qdma *qdma)
  {
  	airoha_qdma_clear(qdma, REG_TXWRR_MODE_CFG, TWRR_WEIGHT_SCALE_MASK);
-@@ -1941,6 +1988,7 @@
+@@ -1895,6 +1942,7 @@
  
  	airoha_qdma_init_qos(qdma);
  	airoha_qdma_init_lan_sram_congestion(qdma);

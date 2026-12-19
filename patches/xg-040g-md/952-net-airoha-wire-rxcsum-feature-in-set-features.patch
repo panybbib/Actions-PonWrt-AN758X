@@ -22,7 +22,7 @@ Wire NETIF_F_RXCSUM properly:
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -1001,7 +1001,8 @@ static int airoha_qdma_rx_process(struct
+@@ -1066,7 +1066,8 @@ static int airoha_qdma_rx_process(struct
  			__skb_put(q->skb, len);
  			skb_mark_for_recycle(q->skb);
  			q->skb->dev = netdev;
@@ -32,7 +32,7 @@ Wire NETIF_F_RXCSUM properly:
  			skb_record_rx_queue(q->skb, qid);
  
  			if (airoha_qdma_lro_rx_skb(q, desc, msg1, len)) {
-@@ -2960,29 +2961,56 @@
+@@ -2918,29 +2919,56 @@
  {
  	struct airoha_gdm_dev *dev = netdev_priv(netdev);
  	struct airoha_qdma *qdma;
