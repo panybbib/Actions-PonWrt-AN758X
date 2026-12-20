@@ -89,7 +89,7 @@ Signed-off-by: Ziwei Wu <wuziwei518@gmail.com>
  	} else {
  		memcpy(&hwe.bridge.l2, &e->data.bridge.l2,
  		       sizeof(hwe.bridge.l2));
-@@ -1233,6 +1235,9 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
+@@ -1233,6 +1234,9 @@ static void airoha_ppe_foe_insert_entry(struct airoha_ppe *ppe,
  	if (commit_done)
  		goto unlock;
  
@@ -99,7 +99,7 @@ Signed-off-by: Ziwei Wu <wuziwei518@gmail.com>
  l2_lookup:
  	airoha_ppe_foe_set_bridge_addrs(&br, eth_hdr(skb));
  	e = rhashtable_lookup_fast(&ppe->l2_flows, &br,
-@@ -1644,8 +1649,10 @@ void airoha_ppe_foe_entry_get_stats(struct airoha_ppe *ppe, u32 hash,
+@@ -1644,8 +1648,10 @@ void airoha_ppe_foe_entry_get_stats(struct airoha_ppe *ppe, u32 hash,
  
  	hwe = ppe->foe + hash * sizeof(*hwe);
  	if (airoha_is_7581(eth) &&
