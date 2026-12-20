@@ -113,7 +113,7 @@ EXPECTED_FILES = {
 EXPECTED_HUNKS = {
     "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
     "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
-    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 16,
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 22,
     "928-net-airoha-expose-PPE-bind-rate-threshold.patch": 2,
     "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": 5,
     "182-v7.4-net-airoha-grow-the-small-RX-rings.patch": 1,

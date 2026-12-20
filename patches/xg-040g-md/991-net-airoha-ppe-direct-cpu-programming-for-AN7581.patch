@@ -105,7 +105,6 @@
 +			goto unlock;
  		commit_done = true;
  		e->hash = hash;
-
 @@ -1629,6 +1632,249 @@ static int airoha_ppe_flush_sram_entries
  	return 0;
  }
