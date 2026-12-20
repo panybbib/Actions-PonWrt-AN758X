@@ -121,7 +121,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  #include <linux/ip.h>
  #include <linux/ipv6.h>
  #include <linux/of_platform.h>
-@@ -338,18 +339,99 @@ static void airoha_ppe_foe_set_bridge_addrs(struct airoha_foe_bridge *br,
+@@ -466,18 +467,99 @@
  	br->src_mac_lo = get_unaligned_be32(eh->h_source + 2);
  }
  
@@ -182,7 +182,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		*pon_tag = tag;
 +		return 0;
 +	}
-+
+ 
 +	/* nf_flow_table VLAN actions provide VID while dynamic PCP remains in skb.
 +	 * Offload is valid when all eight P-bits resolve to one GEM/T-CONT;
 +	 * split mappings retain per-packet classification on the software path.
@@ -198,11 +198,11 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		else if (tag != first_tag)
 +			return -EOPNOTSUPP;
 +	}
-+
+ 
 +	*pon_tag = first_tag;
 +	return 0;
 +}
-+
+ 
  static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
  					struct airoha_foe_entry *hwe,
  					struct net_device *netdev, int type,
@@ -222,22 +222,30 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	val = FIELD_PREP(AIROHA_FOE_IB1_BIND_STATE, AIROHA_FOE_STATE_BIND) |
  	      FIELD_PREP(AIROHA_FOE_IB1_BIND_PACKET_TYPE, type) |
-@@ -375,7 +466,10 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -505,10 +587,13 @@
+ 		} else {
+ 			struct airoha_gdm_dev *dev = netdev_priv(netdev);
  			struct airoha_gdm_port *port;
-+			int err;
 -			u8 pse_port, channel, priority;
-+			u8 pse_port, channel;
- 
+-
 -			if (!airoha_is_valid_gdm_dev(eth, dev))
++			int err;
++			u8 pse_port, channel;
++
 +			if (!airoha_is_valid_gdm_dev(eth, dev) ||
 +			    dev->eth != eth || !dev->port)
  				return -EINVAL;
 +			*egress_dev = dev;
  
  			port = dev->port;
-@@ -398,5 +482,13 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+ 			if (dsa_port >= 0 || airoha_is_lan_gdm_dev(dev))
+@@ -523,9 +608,17 @@
+ 			 * channel according to the DSA user port index, rely
+ 			 * on port id otherwise.
+ 			 */
 -			channel = dsa_port >= 0 ? dsa_port : port->id;
 -			channel = channel % AIROHA_NUM_QOS_CHANNELS;
+-			priority = rt_tos2priority(dsfield);
 +			if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
 +				err = airoha_ppe_pon_select_flow(dev, data,
 +								 &pon_tag);
@@ -249,10 +257,10 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +				channel = dsa_port >= 0 ? dsa_port : port->id;
 +				channel %= AIROHA_NUM_QOS_CHANNELS;
 +			}
--			priority = rt_tos2priority(dsfield);
  			priority = priority % AIROHA_NUM_QOS_QUEUES;
  			qdata |= FIELD_PREP(AIROHA_FOE_CHANNEL, channel) |
-@@ -413,6 +506,9 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+ 				 FIELD_PREP(AIROHA_FOE_QID, priority);
+@@ -541,6 +634,9 @@
  			if (dsa_port >= 0)
  				val |= FIELD_PREP(AIROHA_FOE_IB2_NBQ,
  						  dsa_port);
@@ -262,7 +270,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  			smac_id = port->id;
  		}
-@@ -472,6 +568,13 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -600,6 +696,13 @@
  	} else if (dsa_port >= 0) {
  		l2->etype = BIT(dsa_port);
  		l2->etype |= !data->vlan.num ? BIT(15) : 0;
@@ -276,10 +284,12 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	} else if (data->pppoe.num) {
  		l2->etype = ETH_P_PPP_SES;
  	}
-@@ -851,6 +954,44 @@ static void airoha_ppe_foe_flow_remove_entry(struct airoha_ppe *ppe,
- 	spin_unlock_bh(&ppe_lock);
- }
+@@ -977,6 +1080,44 @@
+ 		airoha_ppe_foe_remove_flow(ppe, e);
  
+ 	spin_unlock_bh(&ppe_lock);
++}
++
 +void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev)
 +{
 +	struct airoha_eth *eth = dev->eth;
@@ -303,7 +313,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +	}
 +	rhashtable_walk_stop(&iter);
 +	rhashtable_walk_exit(&iter);
-+
+ 
 +	/* Bearer changes invalidate GEM/T-CONT/LLID metadata in existing FOEs.
 +	 * Remove the software index at the same time; netfilter keeps forwarding
 +	 * and later connections can offload with the new mapping.
@@ -317,13 +327,10 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		kfree(e);
 +	}
 +}
-+
+ 
  static int
  airoha_ppe_foe_commit_subflow_entry(struct airoha_ppe *ppe,
- 				    struct airoha_flow_table_entry *e,
-@@ -1220,11 +1360,12 @@
- 	struct airoha_ppe_smac_entry *smac_entry = NULL;
- 	struct airoha_gdm_dev *egress_dev = NULL;
+@@ -1224,7 +1365,8 @@
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
  	struct flow_action_entry *act;
@@ -333,11 +340,10 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	struct airoha_foe_entry hwe;
  	int err, i, offload_type;
  	u16 addr_type = 0;
- 
- 	if (rhashtable_lookup(&eth->flow_table, &f->cookie,
-@@ -1260,3 +1400,13 @@
+@@ -1297,6 +1439,16 @@
+ 				airoha_ppe_flow_mangle_eth(act, &data.eth);
+ 			break;
  		case FLOW_ACTION_REDIRECT:
--			odev = act->dev;
 +			if (!act->dev) {
 +				NL_SET_ERR_MSG_MOD(f->common.extack,
 +						   "flowtable REDIRECT has no output netdev");
@@ -348,15 +354,21 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +						   "flowtable rule has multiple REDIRECT outputs");
 +				return -EOPNOTSUPP;
 +			}
-+			odev = act->dev;
+ 			odev = act->dev;
  			break;
-@@ -1290,2 +1440,4 @@
+ 		case FLOW_ACTION_PRIORITY:
+@@ -1312,12 +1464,19 @@
+ 			data.vlan.num++;
+ 			break;
  		case FLOW_ACTION_VLAN_POP:
 -			break;
 +			NL_SET_ERR_MSG_MOD(f->common.extack,
 +					   "VLAN_POP cannot be represented in PPE egress metadata");
 +			return -EOPNOTSUPP;
-@@ -1295,2 +1447,7 @@
+ 		case FLOW_ACTION_PPPOE_PUSH:
+ 			if (data.pppoe.num == 1 || data.vlan.num == 2)
+ 				return -EOPNOTSUPP;
+ 
  			data.pppoe.sid = act->pppoe.sid;
 +			if (!data.pppoe.sid) {
 +				NL_SET_ERR_MSG_MOD(f->common.extack,
@@ -364,7 +376,10 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +				return -EINVAL;
 +			}
  			data.pppoe.num++;
-@@ -1320,3 +1476,9 @@
+ 			break;
+ 		default:
+@@ -1325,14 +1484,32 @@
+ 		}
  	}
  
 +	/* Linux resolves stacked PPPoE/VLAN/bridge devices to the final
@@ -374,7 +389,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		return -EOPNOTSUPP;
 +
  	if (!is_valid_ether_addr(data.eth.h_source) ||
-@@ -1328,9 +1469,15 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+ 	    !is_valid_ether_addr(data.eth.h_dest))
  		return -EINVAL;
  
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
@@ -387,37 +402,6 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		    test_bit(AIROHA_DEV_F_PON, &egress_dev->flags))
 +			NL_SET_ERR_MSG_MOD(f->common.extack,
 +					   "PON egress has no unambiguous VLAN/P-bit to GEM mapping");
- 		return err;
-+	}
- 
- 	if (flow_rule_match_key(rule, FLOW_DISSECTOR_KEY_PORTS)) {
- 		struct flow_match_ports ports;
-@@ -1398,8 +1544,9 @@
- 
- 	e = kzalloc(sizeof(*e), GFP_KERNEL);
- 	if (!e)
- 		return -ENOMEM;
-+	INIT_LIST_HEAD(&e->gc_node);
- 
- 	/*
- 	 * Routed IPv6 FOEs on AN7581 use a UPDMEM-backed SMAC selector.
- 	 * Allocate by (GDM egress port, source MAC), and publish the MAC to
-@@ -1419,8 +1566,9 @@
- 	}
- 
- 	e->cookie = f->cookie;
- 	e->smac_entry = smac_entry;
-+	e->egress_dev = egress_dev;
- 	memcpy(&e->data, &hwe, sizeof(e->data));
- 
- 	err = airoha_ppe_foe_flow_commit_entry(eth->ppe, e);
- 	if (err)
-@@ -1470,7 +1630,13 @@
- 	if (err) {
- 		if (err == -EOPNOTSUPP && egress_dev &&
- 		    test_bit(AIROHA_DEV_F_PON, &egress_dev->flags))
- 			NL_SET_ERR_MSG_MOD(f->common.extack,
- 					   "PON egress has no unambiguous VLAN/P-bit to GEM mapping");
 +		else if (err == -EINVAL)
 +			NL_SET_ERR_MSG_MOD(f->common.extack,
 +					   "egress path is not a registered Airoha GDM or supported WDMA path");
@@ -425,8 +409,27 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +			NL_SET_ERR_MSG_MOD(f->common.extack,
 +					   "PPE rejected the egress GDM, PPPoE, PON bearer, or FOE metadata");
  		return err;
- 	}
-@@ -1510,7 +1670,46 @@
++	}
+ 
+ 	if (flow_rule_match_key(rule, FLOW_DISSECTOR_KEY_PORTS)) {
+ 		struct flow_match_ports ports;
+@@ -1401,6 +1578,7 @@
+ 	e = kzalloc(sizeof(*e), GFP_KERNEL);
+ 	if (!e)
+ 		return -ENOMEM;
++	INIT_LIST_HEAD(&e->gc_node);
+ 
+ 	/*
+ 	 * Routed IPv6 FOEs on AN7581 use a UPDMEM-backed SMAC selector.
+@@ -1421,6 +1599,7 @@
+ 
+ 	e->cookie = f->cookie;
+ 	e->smac_entry = smac_entry;
++	e->egress_dev = egress_dev;
+ 	memcpy(&e->data, &hwe, sizeof(e->data));
+ 
+ 	err = airoha_ppe_foe_flow_commit_entry(eth->ppe, e);
+@@ -1526,9 +1705,48 @@
  static int airoha_ppe_flow_offload_cmd(struct airoha_eth *eth,
  				       struct flow_cls_offload *f)
  {
@@ -473,4 +476,3 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +			}
 +		}
 +		return err;
- 	case FLOW_CLS_DESTROY:
