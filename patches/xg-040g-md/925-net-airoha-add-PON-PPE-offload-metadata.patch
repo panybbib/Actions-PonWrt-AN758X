@@ -121,7 +121,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  #include <linux/ip.h>
  #include <linux/ipv6.h>
  #include <linux/of_platform.h>
-@@ -466,18 +467,99 @@
+@@ -466,21 +467,99 @@
  	br->src_mac_lo = get_unaligned_be32(eh->h_source + 2);
  }
  
@@ -284,7 +284,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	} else if (data->pppoe.num) {
  		l2->etype = ETH_P_PPP_SES;
  	}
-@@ -977,6 +1080,44 @@
+@@ -977,7 +1080,45 @@
  		airoha_ppe_foe_remove_flow(ppe, e);
  
  	spin_unlock_bh(&ppe_lock);
@@ -429,7 +429,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	memcpy(&e->data, &hwe, sizeof(e->data));
  
  	err = airoha_ppe_foe_flow_commit_entry(eth->ppe, e);
-@@ -1526,9 +1705,48 @@
+@@ -1526,6 +1705,45 @@
  static int airoha_ppe_flow_offload_cmd(struct airoha_eth *eth,
  				       struct flow_cls_offload *f)
  {
