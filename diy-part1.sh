@@ -380,8 +380,11 @@ marker = "@@ -1629,6 +1632,260 @@ static int airoha_ppe_flush_sram_entries"
 start = text.find(marker)
 if start < 0:
     raise SystemExit("PPE CPU-init patch is missing the rebased SRAM flush insertion hunk")
-end = text.find("@@ -1666,10 +1911,20", start)
-if end < 0 or "\treturn 0;" not in text[start:end]:
+next_hunk = text.find("\\n@@ ", start + len(marker))
+if next_hunk < 0:
+    next_hunk = len(text)
+hunk = text[start:next_hunk]
+if " \\treturn 0;" not in hunk:
     raise SystemExit("PPE CPU-init patch must preserve upstream patch 185's return-0 context")
 print("[OK] PPE CPU-init patch preserves upstream 185 SRAM flush error scope.")
 PY
