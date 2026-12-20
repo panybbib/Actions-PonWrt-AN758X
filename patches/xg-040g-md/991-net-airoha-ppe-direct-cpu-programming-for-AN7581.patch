@@ -446,7 +446,6 @@
  
  	airoha_ppe_smac_cleanup(eth);
  	mutex_unlock(&flow_offload_mutex);
-
 --- a/drivers/net/ethernet/airoha/airoha_regs.h
 +++ b/drivers/net/ethernet/airoha/airoha_regs.h
 @@ -257,15 +257,21 @@
