@@ -476,7 +476,7 @@ grep -Fq "static DEFINE_MUTEX(updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPD
 grep -Fq "mutex_lock(&updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPDMEM lock acquisition missing"
 grep -Fq "mutex_unlock(&updmem_mutex);" "$AIROHA_UPDMEM_PATCH" || die "UPDMEM lock release missing"
 echo "[OK] PPE UPDMEM two-word writes are serialized across callers."
-readonly AIROHA_RXCSUM_PATCH="$AIROHA_PATCH_DIR/952-net-airoha-wire-rxcsum-feature-in-set-features.patch"
+
 readonly AIROHA_SCATTER_RX_PATCH="$AIROHA_PATCH_DIR/953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"
 grep -Fq 'NETIF_F_RXCSUM' "$AIROHA_RXCSUM_PATCH" || die "RX checksum feature switch patch missing"
 grep -Fq 'REG_GDM_FWD_CFG(port->id)' "$AIROHA_RXCSUM_PATCH" || die "GDM hardware checksum mask synchronization missing"
