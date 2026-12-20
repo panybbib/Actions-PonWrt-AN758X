@@ -23,8 +23,12 @@ trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT HUP INT TERM
 
 # Allow the normal firewall hotplug handler to finish before checking state.
 sleep 3
-status="$(ubus call network.interface "$iface" status 2>/dev/null)" || {
+status="$(ubus call "network.interface.$iface" status 2>/dev/null)" || {
 	log "cannot read WAN status; leaving firewall state unchanged"
+	exit 1
+}
+[ -n "$status" ] || {
+	log "WAN status response was empty; leaving firewall state unchanged"
 	exit 1
 }
 proto="$(printf '%s' "$status" | jsonfilter -e '@.proto' 2>/dev/null)"

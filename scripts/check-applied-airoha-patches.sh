@@ -284,6 +284,13 @@ if min(smac_pos, store_pos, commit_pos) < 0 or not (smac_pos < store_pos < commi
     raise SystemExit("ERROR: SMAC slot must be programmed and retained before FOE commit")
 if "FIELD_PREP(AIROHA_FOE_MAC_SMAC_ID, smac_entry->id)" not in replace:
     raise SystemExit("ERROR: routed IPv6 FOE does not use its allocated SMAC selector")
+subflow = function_body(ppe, "airoha_ppe_foe_commit_subflow_entry(")
+subflow_normalized = " ".join(subflow.split())
+selector_mask = "hwe.ipv6.l2.src_mac_hi &= AIROHA_FOE_MAC_SMAC_ID | AIROHA_FOE_MAC_PPPOE_ID;"
+if selector_mask not in subflow_normalized:
+    raise SystemExit("ERROR: IPv6 subflow commit must preserve both the allocated SMAC selector and PPPoE SID")
+if "FIELD_PREP(AIROHA_FOE_MAC_SMAC_ID, 0xf)" in subflow_normalized:
+    raise SystemExit("ERROR: IPv6 subflow commit still overwrites the allocated SMAC selector with 0xf")
 
 destroy = function_body(ppe, "static int airoha_ppe_flow_offload_destroy(")
 foe_remove = destroy.find("airoha_ppe_foe_flow_remove_entry(eth->ppe, e);")
@@ -331,7 +338,7 @@ if brace < 0 or mt_end < 0:
 mt_body = mt7530[brace:mt_end]
 if "ID_EN7581" not in mt_body or "ID_AN7583" not in mt_body:
     raise SystemExit("ERROR: MT7530 conduit MFC condition omits EN7581 or AN7583")
-print("[OK] Per-egress SMAC lifetime, FOE commit ordering, all-PPE UPDMEM packing and MT7530 conduit IDs verified")
+print("[OK] Per-egress SMAC selector survives IPv6 subflow commit; SMAC lifetime, FOE ordering, all-PPE UPDMEM packing and MT7530 conduit IDs verified")
 PY
 
 echo "[OK] Pinned Linux 6.18 kernel patch series applied; AN7581 PON/PPE/NPU postconditions verified."

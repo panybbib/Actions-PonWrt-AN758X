@@ -98,7 +98,8 @@ done
 
 # Nokia XG-040G-MD is wired-only: reject wireless drivers, AP daemons,
 # radio tools and MAC80211 feature toggles in the resolved build config.
-# libiwinfo/rpcd-mod-iwinfo are retained because LuCI network/RPC may use their APIs.
+# libiwinfo/rpcd-mod-iwinfo are retained only for LuCI mod-network/mod-status API dependencies;
+# they provide no radio, mac80211, firmware, or AP functionality by themselves.
 wireless_forbidden_re='^CONFIG_PACKAGE_(kmod-(mac80211|cfg80211|mt76[^=]*|mt79[^=]*|ath[^=]*)|wpad[^=]*|hostapd[^=]*|wireless-regdb|iw|iwinfo|mt7916[^=]*|znxt-zn515-mt7916-eeprom|MAC80211_(DEBUGFS|MESH))=(y|m)$'
 if grep -Eq "$wireless_forbidden_re" "$CONFIG"; then
   echo "::error::Wireless-only package/feature unexpectedly selected for wired XG-040G-MD:"
