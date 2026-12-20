@@ -420,6 +420,18 @@ for name in "${AIROHA_REFERENCE_SYNC_PATCHES[@]}"; do
       ;;
   esac
 done
+# Enforce the reviewed AN7581 PPE/CDM invariants after staging the reference patches.
+readonly AIROHA_RXCSUM_PATCH="$AIROHA_PATCH_DIR/952-net-airoha-wire-rxcsum-feature-in-set-features.patch"
+readonly AIROHA_NBQ_PATCH="$AIROHA_PATCH_DIR/927-net-airoha-select-NBQ-for-PPE-egress-on-external-SerDes.patch"
+readonly AIROHA_FASTPATH_PATCH="$AIROHA_PATCH_DIR/998-01-net-airoha-disable-an7581-lan-fast-path.patch"
+grep -Fq 'airoha_is_7581(dev->eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_RXCSUM_PATCH" || die "AN7581 GDM1 RXCSUM default-off guard missing"
+grep -Fq 'features &= ~NETIF_F_RXCSUM;' "$AIROHA_RXCSUM_PATCH" || die "AN7581 GDM1 RXCSUM feature mask missing"
+grep -Fq 'ppe2_enabled = eth->soc->num_ppe > 1;' "$AIROHA_PPE_CPU_INIT_PATCH" || die "PPE table/hash configuration must follow the target dual-PPE topology"
+! grep -Fq 'ppe2_was_enabled' "$AIROHA_PPE_CPU_INIT_PATCH" || die "PPE2 initialization must not depend on pre-init enable state"
+grep -Fq 'dsa_port < 0' "$AIROHA_NBQ_PATCH" || die "SerDes NBQ selection must not overlap the DSA-port NBQ field"
+grep -Fq '!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_FASTPATH_PATCH" || die "AN7581-specific LAN fast-path exclusion missing"
+! grep -Fq 'airoha_fe_clear(eth, REG_PPE_PPE_FLOW_CFG' "$AIROHA_FASTPATH_PATCH" || die "Do not alter global PPE enable/configuration from the LAN fast-path patch"
+echo "[OK] AN7581 GDM1 RXCSUM, dual-PPE init, SerDes NBQ and LAN fast-path invariants verified."
 # Clamp procd's implicit watchdog timeout to the AN7581 watchdog0 maximum.
 readonly PROCD_WATCHDOG_PATCH_NAME="001-watchdog-clamp-default-to-device-limit.patch"
 readonly PROCD_WATCHDOG_SOURCE="$AIROHA_LOCAL_PATCH_DIR/$PROCD_WATCHDOG_PATCH_NAME"

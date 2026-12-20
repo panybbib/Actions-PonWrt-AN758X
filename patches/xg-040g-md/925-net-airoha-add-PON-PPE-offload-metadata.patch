@@ -412,7 +412,6 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	err = airoha_ppe_foe_flow_commit_entry(eth->ppe, e);
  	if (err)
-
 @@ -1470,7 +1630,13 @@
  	if (err) {
  		if (err == -EOPNOTSUPP && egress_dev &&
@@ -427,7 +426,6 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +					   "PPE rejected the egress GDM, PPPoE, PON bearer, or FOE metadata");
  		return err;
  	}
-
 @@ -1510,7 +1670,46 @@
  static int airoha_ppe_flow_offload_cmd(struct airoha_eth *eth,
  				       struct flow_cls_offload *f)

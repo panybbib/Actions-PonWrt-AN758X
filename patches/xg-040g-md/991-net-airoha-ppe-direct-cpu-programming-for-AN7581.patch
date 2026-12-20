@@ -106,7 +106,7 @@
  		commit_done = true;
  		e->hash = hash;
 
-@@ -1629,6 +1632,248 @@ static int airoha_ppe_flush_sram_entries
+@@ -1629,6 +1632,249 @@ static int airoha_ppe_flush_sram_entries
  	return 0;
  }
  
@@ -199,10 +199,10 @@
 +}
 +
 +static void airoha_ppe_an7581_config_table_hash(struct airoha_eth *eth,
-+						bool ppe2_was_enabled)
++						bool ppe2_enabled)
 +{
 +	u32 table_count = FIELD_PREP(PPE_SRAM_TB_NUM_ENTRY_MASK,
-+				     ppe2_was_enabled ? 3 : 4);
++				     ppe2_enabled ? 3 : 4);
 +	int i;
 +
 +	for (i = 0; i < eth->soc->num_ppe; i++)
@@ -211,7 +211,7 @@
 +
 +	airoha_ppe_fe_update_bits(eth, REG_PPE_TB_CFG(0),
 +				  PPE_SRAM_TB_NUM_ENTRY_MASK, table_count);
-+	if (ppe2_was_enabled && eth->soc->num_ppe > 1)
++	if (ppe2_enabled && eth->soc->num_ppe > 1)
 +		airoha_ppe_fe_update_bits(eth, REG_PPE_TB_CFG(1),
 +					  PPE_SRAM_TB_NUM_ENTRY_MASK,
 +					  table_count);
@@ -226,7 +226,7 @@
 +			      FIELD_PREP(PPE_SRAM_HASH1_MODE_MASK, 1));
 +		airoha_fe_clear(eth, REG_PPE_TB_HASH_CFG(i),
 +				PPE_DRAM_HASH0_MODE_MASK);
-+		if (!i || ppe2_was_enabled)
++		if (!i || ppe2_enabled)
 +			airoha_ppe_fe_update_bits(
 +				eth, REG_PPE_TB_HASH_CFG(i),
 +				PPE_DRAM_HASH1_MODE_MASK,
@@ -290,7 +290,7 @@
 +
 +static void airoha_ppe_an7581_hw_init(struct airoha_eth *eth)
 +{
-+	bool ppe2_was_enabled;
++	bool ppe2_enabled;
 +	int i;
 +
 +	airoha_fe_set(eth, REG_PPE_GLO_CFG(0), PPE_GLO_CFG_PSE_HASH_OFS_MASK);
@@ -308,13 +308,14 @@
 +					  PPE_TB_CFG_PPE2_ENTRY_CNT_MASK |
 +					  PPE_TB_CFG_KEEPALIVE_MASK);
 +	}
-+	ppe2_was_enabled = airoha_ppe_is_enabled(eth, 1);
++	/* AN7581 CPU init enables every PPE instance below. */
++	ppe2_enabled = eth->soc->num_ppe > 1;
 +
 +	airoha_ppe_an7581_config_proto_filter(eth);
 +	airoha_ppe_an7581_config_tpid(eth);
 +	airoha_ppe_an7581_config_policy(eth);
 +	airoha_ppe_an7581_config_flow_type(eth);
-+	airoha_ppe_an7581_config_table_hash(eth, ppe2_was_enabled);
++	airoha_ppe_an7581_config_table_hash(eth, ppe2_enabled);
 +	airoha_ppe_an7581_config_aging(eth);
 +	airoha_ppe_an7581_config_global_enable(eth);
 +

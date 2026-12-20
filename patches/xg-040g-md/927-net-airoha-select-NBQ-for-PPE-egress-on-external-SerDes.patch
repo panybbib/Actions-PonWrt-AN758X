@@ -22,8 +22,8 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  			if (airoha_is_lan_gdm_dev(dev))
  				val |= AIROHA_FOE_IB2_FAST_PATH;
 +			/* GDM3/GDM4 select their external SerDes through NBQ. */
-+			if (pse_port == FE_PSE_PORT_GDM3 ||
-+			    pse_port == FE_PSE_PORT_GDM4)
++			if ((pse_port == FE_PSE_PORT_GDM3 ||
++			     pse_port == FE_PSE_PORT_GDM4) && dsa_port < 0)
 +				val |= FIELD_PREP(AIROHA_FOE_IB2_NBQ, dev->nbq);
  			if (dsa_port >= 0)
  				val |= FIELD_PREP(AIROHA_FOE_IB2_NBQ,

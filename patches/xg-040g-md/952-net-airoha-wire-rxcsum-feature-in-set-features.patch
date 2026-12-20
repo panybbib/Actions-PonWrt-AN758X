@@ -32,7 +32,7 @@ Wire NETIF_F_RXCSUM properly:
  			skb_record_rx_queue(q->skb, qid);
  
  			if (airoha_qdma_lro_rx_skb(q, desc, msg1, len)) {
-@@ -2918,29 +2919,56 @@
+@@ -2918,29 +2919,59 @@
  {
  	struct airoha_gdm_dev *dev = netdev_priv(netdev);
  	struct airoha_qdma *qdma;
@@ -44,6 +44,9 @@ Wire NETIF_F_RXCSUM properly:
 +	if (!(features & NETIF_F_RXCSUM))
 +		features &= ~NETIF_F_LRO;
 +
++	/* AN7581 GDM1 is connected to MT7530; avoid its RX checksum false drops. */
++	if (airoha_is_7581(dev->eth) && airoha_is_lan_gdm_dev(dev))
++		features &= ~NETIF_F_RXCSUM;
  	return features;
  }
  
