@@ -489,7 +489,7 @@ grep -Fq 'AIROHA_FOE_MAC_SMAC_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ip
 grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' "$AIROHA_PATCH_DIR/941-02-net-airoha-decode-ipv6-smac-metadata.patch" || die "IPv6 PPPoE SID decoder missing"
 grep -Fq 'hwe.ipv6.l2.src_mac_hi &= AIROHA_FOE_MAC_SMAC_ID |' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || die "IPv6 subflow commit must preserve the per-egress SMAC selector"
 grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID;' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || die "IPv6 subflow commit must preserve PPPoE session metadata"
-! grep -Fq 'FIELD_PREP(AIROHA_FOE_MAC_SMAC_ID,' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || die "IPv6 subflow commit must not overwrite the allocated SMAC selector"
+! grep -Eq '^\+.*FIELD_PREP\(AIROHA_FOE_MAC_SMAC_ID,' "$AIROHA_PATCH_DIR/$AIROHA_IPV6_PPPOE_PATCH" || die "IPv6 subflow commit must not overwrite the allocated SMAC selector"
 grep -Fq 'airoha_qdma_init_lan_sram_congestion' "$AIROHA_PATCH_DIR/947-net-airoha-initialize-lan-sram-congestion.patch" || die "AN7581 LAN SRAM congestion helper missing"
 grep -Fq 'airoha_qdma_init_wan_sram_congestion' "$AIROHA_PATCH_DIR/947-net-airoha-initialize-wan-sram-congestion.patch" || die "AN7581 WAN SRAM congestion helper missing"
 grep -Fq 'NFPROTO_BRIDGE' "$AIROHA_PATCH_DIR/951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch" || die "Bridge fastpath hop-limit guard missing"
