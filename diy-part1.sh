@@ -376,7 +376,7 @@ import sys
 text = Path(sys.argv[1]).read_text(encoding="utf-8")
 if "-\t\tint err;" in text:
     raise SystemExit("PPE CPU-init patch must not delete the loop-local SRAM flush err variable")
-marker = "@@ -1629,6 +1632,248 @@ static int airoha_ppe_flush_sram_entries"
+marker = "@@ -1629,6 +1632,260 @@ static int airoha_ppe_flush_sram_entries"
 start = text.find(marker)
 if start < 0:
     raise SystemExit("PPE CPU-init patch is missing the rebased SRAM flush insertion hunk")
