@@ -428,6 +428,8 @@ grep -Fq 'airoha_is_7581(dev->eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_RXCSU
 grep -Fq 'features &= ~NETIF_F_RXCSUM;' "$AIROHA_RXCSUM_PATCH" || die "AN7581 GDM1 RXCSUM feature mask missing"
 grep -Fq 'ppe2_enabled = eth->soc->num_ppe > 1;' "$AIROHA_PPE_CPU_INIT_PATCH" || die "PPE table/hash configuration must follow the target dual-PPE topology"
 ! grep -Fq 'ppe2_was_enabled' "$AIROHA_PPE_CPU_INIT_PATCH" || die "PPE2 initialization must not depend on pre-init enable state"
+grep -Fq 'airoha_ppe_set_cpu_port(port, i, airoha_get_fe_port(port));' "$AIROHA_PPE_CPU_INIT_PATCH" || die "AN7581 PPE init must restore per-GDM CPU-port/QDMA mapping"
+! grep -Fq 'REG_PPE_DFT_CPORT_BASE(i), 0x00000500' "$AIROHA_PPE_CPU_INIT_PATCH" || die "AN7581 PPE init/deinit must not overwrite per-GDM CPU-port mappings"
 grep -Fq 'dsa_port < 0' "$AIROHA_NBQ_PATCH" || die "SerDes NBQ selection must not overlap the DSA-port NBQ field"
 grep -Fq '!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_FASTPATH_PATCH" || die "AN7581-specific LAN fast-path exclusion missing"
 ! grep -Fq 'airoha_fe_clear(eth, REG_PPE_PPE_FLOW_CFG' "$AIROHA_FASTPATH_PATCH" || die "Do not alter global PPE enable/configuration from the LAN fast-path patch"
