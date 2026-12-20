@@ -225,7 +225,7 @@ without clearing counters or changing hardware state.
 +	return 0;
 --- a/drivers/net/ethernet/airoha/airoha_ppe.c
 +++ b/drivers/net/ethernet/airoha/airoha_ppe.c
-@@ -2398,2 +2398,3 @@ void airoha_ppe_deinit(struct airoha_eth *eth)
+@@ -2397,2 +2397,3 @@ void airoha_ppe_deinit(struct airoha_eth *eth)
  	rhashtable_destroy(&eth->flow_table);
 +	debugfs_remove_recursive(eth->qdma_debugfs_dir);
  	debugfs_remove(eth->ppe->debugfs_dir);

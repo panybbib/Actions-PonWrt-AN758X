@@ -106,7 +106,7 @@ Nokia XG-040G-MD profile.
  		dev_put(slave_dev);
  
  	if (is_multicast_ether_addr(data->eth.h_dest))
-@@ -1553,13 +1614,13 @@
+@@ -1552,13 +1615,13 @@
  	if (!is_valid_ether_addr(data.eth.h_source) ||
  	    !is_valid_ether_addr(data.eth.h_dest))
  		return -EINVAL;
