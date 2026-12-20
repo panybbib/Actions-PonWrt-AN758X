@@ -319,7 +319,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  static int
  airoha_ppe_foe_commit_subflow_entry(struct airoha_ppe *ppe,
  				    struct airoha_flow_table_entry *e,
-@@ -1220,11 +1360,11 @@
+@@ -1220,11 +1360,12 @@
  	struct airoha_ppe_smac_entry *smac_entry = NULL;
  	struct airoha_gdm_dev *egress_dev = NULL;
  	struct airoha_flow_data data = {};
@@ -327,6 +327,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	struct flow_action_entry *act;
 -	u8 dsfield = 0, l4proto = 0;
 +	u8 dsfield = 0, l4proto = 0, priority = 0;
++	unsigned int redirect_count = 0;
  	struct airoha_foe_entry hwe;
  	int err, i, offload_type;
  	u16 addr_type = 0;
@@ -370,3 +371,111 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	err = airoha_ppe_foe_flow_commit_entry(eth->ppe, e);
  	if (err)
+
+@@ -1260,3 +1400,13 @@
+ 		case FLOW_ACTION_REDIRECT:
+-			odev = act->dev;
++			if (!act->dev) {
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "flowtable REDIRECT has no output netdev");
++				return -EINVAL;
++			}
++			if (redirect_count++) {
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "flowtable rule has multiple REDIRECT outputs");
++				return -EOPNOTSUPP;
++			}
++			odev = act->dev;
+ 			break;
+@@ -1290,2 +1440,4 @@
+ 		case FLOW_ACTION_VLAN_POP:
+-			break;
++			NL_SET_ERR_MSG_MOD(f->common.extack,
++					   "VLAN_POP cannot be represented in PPE egress metadata");
++			return -EOPNOTSUPP;
+@@ -1295,2 +1447,7 @@
+ 			data.pppoe.sid = act->pppoe.sid;
++			if (!data.pppoe.sid) {
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPPoE session ID zero is not offloadable");
++				return -EINVAL;
++			}
+ 			data.pppoe.num++;
+@@ -1320,3 +1476,9 @@
+ 	}
+ 
++	/* Linux resolves stacked PPPoE/VLAN/bridge devices to the final
++	 * hardware-facing netdev; encapsulation is carried by flow actions.
++	 */
++	if (!redirect_count || !odev)
++		return -EOPNOTSUPP;
++
+ 	if (!is_valid_ether_addr(data.eth.h_source) ||
+@@ -470,2 +580,3 @@
+-			if (!airoha_is_valid_gdm_dev(eth, dev))
++			if (!airoha_is_valid_gdm_dev(eth, dev) ||
++			    dev->eth != eth || !dev->port)
+ 				return -EINVAL;
+@@ -1470,7 +1630,13 @@
+ 	if (err) {
+ 		if (err == -EOPNOTSUPP && egress_dev &&
+ 		    test_bit(AIROHA_DEV_F_PON, &egress_dev->flags))
+ 			NL_SET_ERR_MSG_MOD(f->common.extack,
+ 					   "PON egress has no unambiguous VLAN/P-bit to GEM mapping");
++		else if (err == -EINVAL)
++			NL_SET_ERR_MSG_MOD(f->common.extack,
++					   "egress path is not a registered Airoha GDM or supported WDMA path");
++		else
++			NL_SET_ERR_MSG_MOD(f->common.extack,
++					   "PPE rejected the egress GDM, PPPoE, PON bearer, or FOE metadata");
+ 		return err;
+ 	}
+
+@@ -1380,7 +1540,46 @@
+ static int airoha_ppe_flow_offload_cmd(struct airoha_eth *eth,
+ 				       struct flow_cls_offload *f)
+ {
++	int err;
++
+ 	switch (f->command) {
+ 	case FLOW_CLS_REPLACE:
+-		return airoha_ppe_flow_offload_replace(eth, f);
++		err = airoha_ppe_flow_offload_replace(eth, f);
++		if (err && f->common.extack && !f->common.extack->_msg) {
++			switch (err) {
++			case -EEXIST:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "a PPE flow with this cookie already exists");
++				break;
++			case -EOPNOTSUPP:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE rejected an unsupported flow key, action, or egress path");
++				break;
++			case -EINVAL:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE flow tuple or egress metadata is invalid");
++				break;
++			case -ENOMEM:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "memory allocation failed while preparing the PPE flow");
++				break;
++			case -ENOSPC:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE source-MAC selector resources are exhausted");
++				break;
++			case -ETIMEDOUT:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE hardware did not acknowledge a metadata write");
++				break;
++			case -ENODEV:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "the target PPE instance is not initialized or enabled");
++				break;
++			default:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE flow offload failed; inspect the driver error code");
++				break;
++			}
++		}
++		return err;
+ 	case FLOW_CLS_DESTROY:
