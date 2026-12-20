@@ -57,14 +57,16 @@
 +	if (!rx_wlan && npu)
  		airoha_ppe_foe_flow_stats_update(ppe, npu, hwe, hash);
  
- 	if (hash < sram_num_entries) {
+-	if (hash < sram_num_entries)
++	if (hash < sram_num_entries) {
 +		ppe_id = hash >= PPE_SRAM_NUM_ENTRIES;
 +		if (ppe_id >= eth->soc->num_ppe ||
 +		    !(airoha_fe_rr(eth, REG_PPE_GLO_CFG(ppe_id)) &
 +		      PPE_GLO_CFG_EN_MASK))
 +			err = -ENODEV;
 +		else
- 			err = airoha_ppe_foe_commit_sram_entry(ppe, hash);
+-		err = airoha_ppe_foe_commit_sram_entry(ppe, hash);
++			err = airoha_ppe_foe_commit_sram_entry(ppe, hash);
 +	}
 +	if (err)
 +		dev_err_ratelimited(eth->dev,
@@ -74,6 +76,36 @@
  	rcu_read_unlock();
  
  	return err;
+@@ -1100,2 +1100,2 @@
+ 	struct airoha_flow_table_entry *f;
+-	int type;
++	int type, err;
+@@ -1200,4 +1201,9 @@
+ 	hwe.bridge.data = e->data.bridge.data;
+-	airoha_ppe_foe_commit_entry(ppe, &hwe, hash, rx_wlan);
++	err = airoha_ppe_foe_commit_entry(ppe, &hwe, hash, rx_wlan);
++	if (err) {
++		hlist_del_init(&f->l2_subflow_node);
++		kfree(f);
++		return err;
++	}
+ 
+ 	return 0;
+@@ -1234,2 +1241,3 @@
+ 	struct hlist_node *n;
+ 	u32 index, state;
++	int err;
+@@ -1280,6 +1287,8 @@
+ 		if (!airoha_ppe_foe_compare_entry(e, hwe))
+ 			continue;
+ 
+-		airoha_ppe_foe_commit_entry(ppe, &e->data, hash, rx_wlan);
++		err = airoha_ppe_foe_commit_entry(ppe, &e->data, hash, rx_wlan);
++		if (err)
++			goto unlock;
+ 		commit_done = true;
+ 		e->hash = hash;
+
 @@ -1629,6 +1632,248 @@ static int airoha_ppe_flush_sram_entries
  	return 0;
  }
@@ -403,36 +435,6 @@
  
  	airoha_ppe_smac_cleanup(eth);
  	mutex_unlock(&flow_offload_mutex);
-
-@@ -850,2 +850,2 @@
- 	struct airoha_flow_table_entry *f;
--	int type;
-+	int type, err;
-@@ -900,4 +901,9 @@
- 	hwe.bridge.data = e->data.bridge.data;
--	airoha_ppe_foe_commit_entry(ppe, &hwe, hash, rx_wlan);
-+	err = airoha_ppe_foe_commit_entry(ppe, &hwe, hash, rx_wlan);
-+	if (err) {
-+		hlist_del_init(&f->l2_subflow_node);
-+		kfree(f);
-+		return err;
-+	}
- 
- 	return 0;
-@@ -950,2 +957,3 @@
- 	struct hlist_node *n;
- 	u32 index, state;
-+	int err;
-@@ -985,6 +993,8 @@
- 		if (!airoha_ppe_foe_compare_entry(e, hwe))
- 			continue;
- 
--		airoha_ppe_foe_commit_entry(ppe, &e->data, hash, rx_wlan);
-+		err = airoha_ppe_foe_commit_entry(ppe, &e->data, hash, rx_wlan);
-+		if (err)
-+			goto unlock;
- 		commit_done = true;
- 		e->hash = hash;
 
 --- a/drivers/net/ethernet/airoha/airoha_regs.h
 +++ b/drivers/net/ethernet/airoha/airoha_regs.h
