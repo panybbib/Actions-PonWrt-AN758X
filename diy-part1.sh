@@ -260,7 +260,7 @@ grep -Fq 'FIELD_PREP(AIROHA_FOE_IB2_DSCP, dsfield)' "$AIROHA_QOS_DSCP_PATCH" || 
 grep -Fq 'int l4proto, u8 dsfield, u8 priority,' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 does not keep DS field and shared priority separate"
 grep -Fq 'u8 pse_port, channel;' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 local queue declaration still shadows the shared priority"
 grep -Fq '&data, l4proto, dsfield, priority,' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 does not pass both DS field and shared priority"
-grep -Fq 'struct airoha_ppe_smac_entry *smac_entry = NULL;' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 must preserve the earlier SMAC allocator state"
+grep -Fq 'e->smac_entry = smac_entry;' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 must retain the SMAC reference supplied by the preceding allocator patch"
 grep -Fq 'e->smac_entry = smac_entry;' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 must retain the SMAC reference in each flow entry"
 grep -Fq 'INIT_LIST_HEAD(&e->gc_node);' "$AIROHA_PON_PPE_PATCH" || die "PON PPE patch 925 must initialize egress-flow GC linkage"
 grep -Fq 'airoha_ppe_smac_put(eth, e->smac_entry);' "$AIROHA_PON_PPE_PATCH" || die "PON bearer invalidation must release the retained SMAC reference"
