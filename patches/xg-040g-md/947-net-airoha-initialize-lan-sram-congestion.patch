@@ -21,7 +21,7 @@ Signed-off-by: HG development <hg@localhost>
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -1735,6 +1735,54 @@
+@@ -1728,6 +1728,54 @@
  				 REG_LMGR_INIT_CFG);
  }
  
@@ -76,7 +76,7 @@ Signed-off-by: HG development <hg@localhost>
  static void airoha_qdma_init_qos(struct airoha_qdma *qdma)
  {
  	airoha_qdma_clear(qdma, REG_TXWRR_MODE_CFG, TWRR_WEIGHT_SCALE_MASK);
-@@ -1892,6 +1940,7 @@
+@@ -1846,6 +1894,7 @@
  		       FIELD_PREP(GLOBAL_CFG_MAX_ISSUE_NUM_MASK, 2));
  
  	airoha_qdma_init_qos(qdma);
@@ -86,7 +86,7 @@ Signed-off-by: HG development <hg@localhost>
  	for (i = 0; i < ARRAY_SIZE(qdma->q_rx); i++) {
 --- a/drivers/net/ethernet/airoha/airoha_regs.h
 +++ b/drivers/net/ethernet/airoha/airoha_regs.h
-@@ -864,6 +864,20 @@
+@@ -866,6 +866,20 @@
  #define REG_TXQ_CNGST_CFG		0x10a0
  #define TXQ_CNGST_DROP_EN		BIT(31)
  #define TXQ_CNGST_DEI_DROP_EN		BIT(30)

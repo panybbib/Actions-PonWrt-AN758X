@@ -20,9 +20,17 @@ required_files=(
   "package/local/luci-app-pppoe-relay/po/zh_Hans/pppoe-relay.po"
   "patches/odhcpd/README.md" "patches/odhcpd/100-dhcpv6-use-netifd-delegated-prefix-pool.patch"
   "patches/xg-040g-md/README.md"
+  "patches/xg-040g-md/996-net-airoha-fix-ipv6-bridge-smac.patch"
+  "patches/xg-040g-md/998-01-net-airoha-disable-an7581-lan-fast-path.patch"
   "patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch"
   "patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch"
   "patches/xg-040g-md/933-net-airoha-enable-tdma-pse-shared-buffer.patch"
+  "patches/xg-040g-md/934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch"
+  "patches/xg-040g-md/935-net-airoha-reset-cached-state-before-rebinding-flow.patch"
+  "patches/xg-040g-md/952-net-airoha-wire-rxcsum-feature-in-set-features.patch"
+  "patches/xg-040g-md/953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"
+  "patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch"
+  "patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"
   "patches/xg-040g-md/941-01-net-airoha-npu-expose-cached-firmware-info.patch"
   "patches/xg-040g-md/941-02-net-airoha-decode-ipv6-smac-metadata.patch"
   "patches/xg-040g-md/947-net-airoha-initialize-lan-sram-congestion.patch"
@@ -116,12 +124,33 @@ grep -Fq 'QDMA Hardware QoS' scripts/patch-airoha-npu-dashboard.py || { echo "::
 [ "$PON_STATUS_UI_COMMIT" = "3cb13560459f1d51136dac662baa1f399028b2b4" ]
 [ "$PONWRT_REFERENCE_COMMIT" = "f6977f2947eb355b106470354feae3d14868fbdd" ]
 [ "$AIROHA_NPU_UI_COMMIT" = "a4a1f20a01718f9cda99ffbba0095866ff2c7772" ]
-[ "$AIROHA_AN7581_REFERENCE_COMMIT" = "f3c09fa03243b697a74cc2e2acf0b4dbd53ece65" ]
+[ "$AIROHA_AN7581_REFERENCE_COMMIT" = "80fcf6da838d11742a3f0ca2ccfe48ff1f418140" ]
 grep -Fq '934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch' diy-part1.sh
 grep -Fq '935-net-airoha-reset-cached-state-before-rebinding-flow.patch' diy-part1.sh
+grep -Fq '"952-net-airoha-wire-rxcsum-feature-in-set-features.patch"' diy-part1.sh
+grep -Fq '"953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch"' diy-part1.sh
+grep -Fq '"1000-net-airoha-serialize-updmem-source-mac-writes.patch"' diy-part1.sh
+grep -Fq '"1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch"' diy-part1.sh
+grep -Fq "ethtool -K eth0 rx off" diy-part2.sh
+# Enforce hardware flow offload consistently in both ordered UCI-defaults policies.
+grep -Fq "uci -q set firewall.@defaults[0].flow_offloading_hw='1'" diy-part2.sh || { echo "::error::diy-part2 must enable PPE hardware flow offload"; exit 1; }
+grep -Fq "set firewall.@defaults[0].flow_offloading_hw='1'" files/etc/uci-defaults/99-xg040md-network-policy || { echo "::error::final UCI policy must enable PPE hardware flow offload"; exit 1; }
+! grep -Eq "ethtool -K (pon0|lan1) rx off" diy-part2.sh
+grep -Fq "static DEFINE_MUTEX(updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
+grep -Fq "mutex_lock(&updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
+grep -Fq "mutex_unlock(&updmem_mutex);" patches/xg-040g-md/1000-net-airoha-serialize-updmem-source-mac-writes.patch
+grep -Fq "airoha_ppe_smac_get(" patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch
+grep -Fq "airoha_ppe_smac_put(" patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch
+grep -Fq "airoha_ppe_init_upd_mem_id" patches/xg-040g-md/1001-net-airoha-allocate-per-egress-ipv6-smac-slots.patch
 grep -Fq '999-mt7530-trap-frames-to-conduit.patch' diy-part1.sh
 grep -Fq 'CONFIG_PACKAGE_luci-app-ramfree=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'CONFIG_PACKAGE_luci-i18n-ramfree-zh-cn=y' configs/nokia_xg-040g-md-ubi.config
+! grep -Eq '^CONFIG_PACKAGE_MAC80211_(DEBUGFS|MESH)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
+! grep -Eq 'WIFI_5G_(COUNTRY|CHANNEL|HTMODE|FALLBACK)' .github/workflows/build-ponwrt.yml
+! grep -Eq '^CONFIG_PACKAGE_(kmod-(mac80211|cfg80211|mt76[^=]*|mt79[^=]*|ath[^=]*)|wpad[^=]*|hostapd[^=]*|wireless-regdb|iw|iwinfo|mt7916[^=]*|znxt-zn515-mt7916-eeprom)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
+grep -Fq '998-01-net-airoha-disable-an7581-lan-fast-path.patch' diy-part1.sh
+! grep -Fq '"998-03-net-airoha-enable-an7581-qdma0-sram-wred.patch"' diy-part1.sh
+grep -Fq 'AIROHA_DEFERRED_QDMA0_WRED_PATCH' diy-part1.sh
 [ "$AIROHA_PSE_TDMA_SHARED_BUFFER_FIX_COMMIT" = "a3eb91fc593a50ea5b65c11213079618add7667e" ]
 [ "$AIROHA_REFERENCE_KERNEL_FIXES_COMMIT" = "06d1a07eb36fcb9e733b07c617cf718fe0fb1237" ]
 [ "$AIROHA_NPU_MAILBOX_ORDERING_FIX_COMMIT" = "ca676912a9fc9cd012e5ba3e15406736505263c2" ]
@@ -144,7 +173,9 @@ grep -Fq 'airoha-pon-debug' diy-part1.sh
 grep -Fq 'CONFIG_PACKAGE_kmod-airoha-xpon=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'CONFIG_PACKAGE_airoha-pond=y' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'CONFIG_PACKAGE_luci-app-pon=y' configs/nokia_xg-040g-md-ubi.config
-grep -Fq 'CONFIG_PACKAGE_kmod-crypto-hw-eip93=y' configs/nokia_xg-040g-md-ubi.config
+! grep -Eq '^CONFIG_PACKAGE_(kmod-crypto-hw-eip93|kmod-cryptodev|libopenssl-devcrypto)=(y|m)$' configs/nokia_xg-040g-md-ubi.config
+grep -Fq '# CONFIG_PACKAGE_kmod-crypto-hw-eip93 is not set' configs/nokia_xg-040g-md-ubi.config
+grep -Fq '# CONFIG_PACKAGE_kmod-cryptodev is not set' configs/nokia_xg-040g-md-ubi.config
 grep -Fq 'AIROHA_FOE_MAC_PPPOE_ID' patches/xg-040g-md/931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch
 grep -Fq 'dev_fill_forward_path' patches/xg-040g-md/932-net-airoha-ppe-support-bridge-fdb-port-offload.patch
 grep -Fq 'patch-airoha-npu-dashboard.py" --mode stable' diy-part1.sh || { echo "::error::The MD branch must keep the stable 500-1400 MHz PLL policy"; exit 1; }

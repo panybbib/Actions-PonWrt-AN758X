@@ -2,9 +2,9 @@
 """Verify complete AN7581 patch application without rejects or fuzz.
 
 GNU patch --verbose reports successful hunks only when they need an offset;
-exact-context hunks are intentionally silent. Therefore hunk coverage is
-validated against the staged unified-diff files, while the successful
-prepare target, logged target files, and absence of rejects/fuzz prove apply.
+exact-context hunks are intentionally silent. Hunk coverage is validated
+against the staged unified-diff files, and selected AN7581 RX/QDMA patches
+must apply without offsets, fuzz, rejects, or missing target files.
 """
 from pathlib import Path
 import re
@@ -31,6 +31,33 @@ EXPECTED_FILES = {
     "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": {
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
+    "182-v7.4-net-airoha-grow-the-small-RX-rings.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+    },
+    "931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "933-net-airoha-enable-tdma-pse-shared-buffer.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_regs.h",
+    },
+    "939-01-net-airoha-preserve-tx-retry-frames.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
+    "947-net-airoha-initialize-lan-sram-congestion.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_regs.h",
+    },
+    "947-net-airoha-initialize-wan-sram-congestion.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
+    "952-net-airoha-wire-rxcsum-feature-in-set-features.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
+    "953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
     "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": {
         "include/net/flow_offload.h",
         "net/netfilter/nf_flow_table_offload.c",
@@ -43,6 +70,13 @@ EXPECTED_FILES = {
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
     "996-z-net-airoha-count-rx-drop-descriptors.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+    },
+    "996-net-airoha-fix-ipv6-bridge-smac.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "996-zz-net-airoha-export-read-only-gdm-port-map.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe_debugfs.c",
         "drivers/net/ethernet/airoha/airoha_eth.c",
     },
     "997-netfilter-carry-skb-priority-through-flowtable.patch": {
@@ -59,35 +93,69 @@ EXPECTED_FILES = {
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": {
         "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": {
-        "drivers/net/ethernet/airoha/airoha_ppe.c",
-    },
     "999-mt7530-trap-frames-to-conduit.patch": {
         "drivers/net/dsa/mt7530.c",
+    },
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+    },
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": {
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+    },
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch": {
+        "drivers/net/ethernet/airoha/airoha_eth.c",
+        "drivers/net/ethernet/airoha/airoha_eth.h",
+        "drivers/net/ethernet/airoha/airoha_ppe.c",
     },
 }
 
 EXPECTED_HUNKS = {
     "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
     "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
-    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 15,
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 19,
     "928-net-airoha-expose-PPE-bind-rate-threshold.patch": 2,
     "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": 5,
+    "182-v7.4-net-airoha-grow-the-small-RX-rings.patch": 1,
+    "931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch": 6,
+    "933-net-airoha-enable-tdma-pse-shared-buffer.patch": 2,
+    "939-01-net-airoha-preserve-tx-retry-frames.patch": 7,
+    "947-net-airoha-initialize-lan-sram-congestion.patch": 3,
+    "947-net-airoha-initialize-wan-sram-congestion.patch": 2,
+    "952-net-airoha-wire-rxcsum-feature-in-set-features.patch": 2,
+    "953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch": 1,
     "951-01-netfilter-preserve-bridge-fastpath-hop-limits.patch": 4,
     "996-net-airoha-export-dual-qdma-runtime-telemetry.patch": 14,
-    "996-z-net-airoha-count-rx-drop-descriptors.patch": 1,
+    "996-net-airoha-fix-ipv6-bridge-smac.patch": 3,
+    "996-zz-net-airoha-export-read-only-gdm-port-map.patch": 5,
+    "996-z-net-airoha-count-rx-drop-descriptors.patch": 2,
     "997-netfilter-carry-skb-priority-through-flowtable.patch": 5,
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch": 3,
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch": 3,
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch": 4,
     "999-mt7530-trap-frames-to-conduit.patch": 1,
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch": 3,
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch": 10,
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch": 33,
+}
+
+OFFSET_FREE_PATCHES = {
+    "182-v7.4-net-airoha-grow-the-small-RX-rings.patch",
+    "933-net-airoha-enable-tdma-pse-shared-buffer.patch",
+    "939-01-net-airoha-preserve-tx-retry-frames.patch",
+    "947-net-airoha-initialize-lan-sram-congestion.patch",
+    "947-net-airoha-initialize-wan-sram-congestion.patch",
+    "952-net-airoha-wire-rxcsum-feature-in-set-features.patch",
+    "953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch",
+    "996-z-net-airoha-count-rx-drop-descriptors.patch",
 }
 
 STRICT_PATCHES = {
     "934-net-airoha-sync-mtu-and-updmem-across-all-ppes.patch",
     "998-net-airoha-use-one-skb-priority-for-cpu-and-ppe.patch",
-    "999-01-net-airoha-sync-ipv6-source-mac-updmem.patch",
     "999-mt7530-trap-frames-to-conduit.patch",
+    "1000-net-airoha-serialize-updmem-source-mac-writes.patch",
+    "161-01-z-net-airoha-allocate-per-egress-ipv6-smac-slots.patch",
+    "161-02-v7.2-net-airoha-Move-airoha_qdma-pointer-in-airoha_gdm_de.patch",
 }
 
 EXPECTED_NEW_FILES = {
@@ -154,6 +222,16 @@ def main() -> int:
         if hunk_match:
             logged_hunks[active] += 1
 
+        offset_match = re.search(
+            r"Hunk #\d+ succeeded at \d+ \(offset ([+-]?\d+) lines?\)", line
+        )
+        if offset_match and active in OFFSET_FREE_PATCHES:
+            offset = int(offset_match.group(1))
+            if offset:
+                failures.append(
+                    f"{active}:{line_number}: non-zero hunk offset {offset}: {line.strip()}"
+                )
+
         fuzz_match = re.search(r"Hunk #\d+ succeeded.*?with fuzz ([1-9]\d*)", line)
         if fuzz_match:
             failures.append(
@@ -161,7 +239,7 @@ def main() -> int:
             )
 
         if re.search(
-            r"(?:malformed patch|unexpected end of file|can't find file to patch|"
+            r"(?:malformed patch|unexpected end of file|unexpectedly ends in middle of line|can't find file to patch|"
             r"saving rejects to file|"
             r"ignoring the trailing garbage)",
             line,

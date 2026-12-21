@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # XG-040G-MD / AN7581 only: no MF sysctl, USB /opt automount, proxy or EIP93.
 set -Eeuo pipefail
-FW_AUTHOR="${FW_AUTHOR:-panybbib}"
+FW_AUTHOR="${FW_AUTHOR:-Pany}"
 TZ="${TZ:-Asia/Shanghai}"
 FW_BUILD_TIME="${FW_BUILD_TIME:-$(TZ="$TZ" date '+%Y-%m-%d %H:%M')}"
 FW_DESC_SUFFIX="${FW_DESC_SUFFIX:-}"
@@ -18,6 +18,63 @@ uci -q commit system
 exit 0
 EOF
 chmod 0755 files/etc/uci-defaults/99-xg040md-system
+# Disable EIP-93 / cryptodev and retain the regulator-output power fallback.
+if [ -f .config ]; then
+  for package in kmod-crypto-hw-eip93 kmod-cryptodev libopenssl-devcrypto; do
+    sed -i "/^CONFIG_PACKAGE_${package}=/d; /^# CONFIG_PACKAGE_${package} is not set$/d" .config
+    printf '# CONFIG_PACKAGE_%s is not set\n' "$package" >> .config
+  done
+  sed -i '/^CONFIG_PACKAGE_kmod-regulator-userspace-consumer=/d; /^# CONFIG_PACKAGE_kmod-regulator-userspace-consumer is not set$/d' .config
+  printf 'CONFIG_PACKAGE_kmod-regulator-userspace-consumer=y\n' >> .config
+fi
+
+# Default to software and AN7581 PPE hardware flow offload.
+cat > files/etc/uci-defaults/98-xg040md-network-offload <<'EOF'
+#!/bin/sh
+[ -s /etc/config/firewall ] || exit 0
+uci -q set firewall.@defaults[0].flow_offloading='1'
+uci -q set firewall.@defaults[0].flow_offloading_hw='1'
+uci -q set firewall.@defaults[0].fullcone='0'
+uci -q commit firewall
+if [ -s /etc/config/network ]; then
+  uci -q set network.globals.packet_steering='0'
+  uci -q commit network
+fi
+[ -x /usr/sbin/xg040md-net-features ] && {
+  /usr/sbin/xg040md-net-features eth0
+  /usr/sbin/xg040md-net-features pon0
+}
+exit 0
+EOF
+chmod 0755 files/etc/uci-defaults/98-xg040md-network-offload
+
+mkdir -p files/usr/sbin files/etc/hotplug.d/net
+mkdir -p files/etc/hotplug.d/iface
+chmod 0755 files/usr/sbin/fw4-offload-check.sh files/etc/hotplug.d/iface/99-fw4-offload-check
+cat > files/usr/sbin/xg040md-net-features <<'EOF'
+#!/bin/sh
+[ -x /usr/sbin/ethtool ] || exit 0
+case "$1" in
+  eth0)
+    [ -d /sys/class/net/eth0 ] || exit 0
+    /usr/sbin/ethtool -K eth0 rx off || logger -t xg040md-net-features "failed to disable eth0 RX checksum offload"
+    ;;
+  pon0)
+    [ -d /sys/class/net/pon0 ] || exit 0
+    /usr/sbin/ethtool -K pon0 gro off || logger -t xg040md-net-features "failed to disable pon0 GRO"
+    ;;
+esac
+exit 0
+EOF
+chmod 0755 files/usr/sbin/xg040md-net-features
+cat > files/etc/hotplug.d/net/99-xg040md-net-features <<'EOF'
+#!/bin/sh
+[ "$ACTION" = add ] || exit 0
+case "$INTERFACE" in
+  eth0|pon0) /usr/sbin/xg040md-net-features "$INTERFACE" ;;
+esac
+EOF
+chmod 0755 files/etc/hotplug.d/net/99-xg040md-net-features
 if [ -f .config ]; then sed -i '/^CONFIG_PACKAGE_zoneinfo-asia=/d; /^# CONFIG_PACKAGE_zoneinfo-asia is not set$/d' .config; echo 'CONFIG_PACKAGE_zoneinfo-asia=y' >> .config; fi
 if [ -f .config ]; then
   for package in luci-app-ramfree luci-i18n-ramfree-zh-cn; do
@@ -30,8 +87,8 @@ RAMFREE_PKG_DIR="package/feeds/luci/luci-app-ramfree"
 [ -f "$RAMFREE_PKG_DIR/Makefile" ] || { echo "::error::luci-app-ramfree source is missing from the LuCI feed"; exit 1; }
 [ -f "$RAMFREE_PKG_DIR/po/zh_Hans/ramfree.po" ] || { echo "::error::Simplified Chinese ramfree catalog is missing"; exit 1; }
 echo "[OK] luci-app-ramfree and luci-i18n-ramfree-zh-cn selected."
-VER_CODE="$(sed -n 's/^CONFIG_VERSION_CODE="\(.*\)"$/\1/p' .config 2>/dev/null || true)"
-if [ -n "$VER_CODE" ]; then DESC_BODY='%D %V %C'; else DESC_BODY='%D %V'; fi
+# Omit the rolling SNAPSHOT token from the displayed firmware release name.
+DESC_BODY='%D'
 if [ -z "$FW_DESC_SUFFIX" ]; then FW_DESC_SUFFIX="· $FW_AUTHOR · $FW_BUILD_TIME"; fi
 export FW_DESC_LINE="DISTRIB_DESCRIPTION='$DESC_BODY $FW_DESC_SUFFIX'"
 export OSREL_LINE="OPENWRT_RELEASE=\"$DESC_BODY $FW_DESC_SUFFIX\""

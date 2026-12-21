@@ -121,7 +121,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  #include <linux/ip.h>
  #include <linux/ipv6.h>
  #include <linux/of_platform.h>
-@@ -338,18 +339,99 @@ static void airoha_ppe_foe_set_bridge_addrs(struct airoha_foe_bridge *br,
+@@ -466,18 +467,99 @@
  	br->src_mac_lo = get_unaligned_be32(eh->h_source + 2);
  }
  
@@ -222,20 +222,30 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  	val = FIELD_PREP(AIROHA_FOE_IB1_BIND_STATE, AIROHA_FOE_STATE_BIND) |
  	      FIELD_PREP(AIROHA_FOE_IB1_BIND_PACKET_TYPE, type) |
-@@ -375,7 +466,9 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -505,10 +587,13 @@
+ 		} else {
+ 			struct airoha_gdm_dev *dev = netdev_priv(netdev);
  			struct airoha_gdm_port *port;
-+			int err;
 -			u8 pse_port, channel, priority;
+-
+-			if (!airoha_is_valid_gdm_dev(eth, dev))
++			int err;
 +			u8 pse_port, channel;
- 
- 			if (!airoha_is_valid_gdm_dev(eth, dev))
++
++			if (!airoha_is_valid_gdm_dev(eth, dev) ||
++			    dev->eth != eth || !dev->port)
  				return -EINVAL;
 +			*egress_dev = dev;
  
  			port = dev->port;
-@@ -398,5 +482,13 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+ 			if (dsa_port >= 0 || airoha_is_lan_gdm_dev(dev))
+@@ -523,9 +608,17 @@
+ 			 * channel according to the DSA user port index, rely
+ 			 * on port id otherwise.
+ 			 */
 -			channel = dsa_port >= 0 ? dsa_port : port->id;
 -			channel = channel % AIROHA_NUM_QOS_CHANNELS;
+-			priority = rt_tos2priority(dsfield);
 +			if (test_bit(AIROHA_DEV_F_PON, &dev->flags)) {
 +				err = airoha_ppe_pon_select_flow(dev, data,
 +								 &pon_tag);
@@ -247,10 +257,10 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +				channel = dsa_port >= 0 ? dsa_port : port->id;
 +				channel %= AIROHA_NUM_QOS_CHANNELS;
 +			}
--			priority = rt_tos2priority(dsfield);
  			priority = priority % AIROHA_NUM_QOS_QUEUES;
  			qdata |= FIELD_PREP(AIROHA_FOE_CHANNEL, channel) |
-@@ -413,6 +506,9 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+ 				 FIELD_PREP(AIROHA_FOE_QID, priority);
+@@ -541,6 +634,9 @@
  			if (dsa_port >= 0)
  				val |= FIELD_PREP(AIROHA_FOE_IB2_NBQ,
  						  dsa_port);
@@ -260,7 +270,7 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  
  			smac_id = port->id;
  		}
-@@ -472,6 +568,13 @@ static int airoha_ppe_foe_entry_prepare(struct airoha_eth *eth,
+@@ -600,6 +696,13 @@
  	} else if (dsa_port >= 0) {
  		l2->etype = BIT(dsa_port);
  		l2->etype |= !data->vlan.num ? BIT(15) : 0;
@@ -274,10 +284,12 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
  	} else if (data->pppoe.num) {
  		l2->etype = ETH_P_PPP_SES;
  	}
-@@ -851,6 +954,43 @@ static void airoha_ppe_foe_flow_remove_entry(struct airoha_ppe *ppe,
- 	spin_unlock_bh(&ppe_lock);
- }
+@@ -977,6 +1080,44 @@
+ 		airoha_ppe_foe_remove_flow(ppe, e);
  
+ 	spin_unlock_bh(&ppe_lock);
++}
++
 +void airoha_ppe_remove_egress_flows(struct airoha_gdm_dev *dev)
 +{
 +	struct airoha_eth *eth = dev->eth;
@@ -311,27 +323,72 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		airoha_ppe_foe_flow_remove_entry(eth->ppe, e);
 +		rhashtable_remove_fast(&eth->flow_table, &e->node,
 +				       airoha_flow_table_params);
++		airoha_ppe_smac_put(eth, e->smac_entry);
 +		kfree(e);
 +	}
-+}
-+
+ }
+ 
  static int
- airoha_ppe_foe_commit_subflow_entry(struct airoha_ppe *ppe,
- 				    struct airoha_flow_table_entry *e,
-@@ -1091,10 +1231,11 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
- {
- 	struct flow_rule *rule = flow_cls_offload_flow_rule(f);
- 	struct airoha_flow_table_entry *e;
-+	struct airoha_gdm_dev *egress_dev;
+@@ -1224,7 +1365,8 @@
  	struct airoha_flow_data data = {};
  	struct net_device *odev = NULL;
  	struct flow_action_entry *act;
 -	u8 dsfield = 0, l4proto = 0;
 +	u8 dsfield = 0, l4proto = 0, priority = 0;
++	unsigned int redirect_count = 0;
  	struct airoha_foe_entry hwe;
  	int err, i, offload_type;
  	u16 addr_type = 0;
-@@ -1199,9 +1340,15 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+@@ -1297,6 +1439,16 @@
+ 				airoha_ppe_flow_mangle_eth(act, &data.eth);
+ 			break;
+ 		case FLOW_ACTION_REDIRECT:
++			if (!act->dev) {
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "flowtable REDIRECT has no output netdev");
++				return -EINVAL;
++			}
++			if (redirect_count++) {
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "flowtable rule has multiple REDIRECT outputs");
++				return -EOPNOTSUPP;
++			}
+ 			odev = act->dev;
+ 			break;
+ 		case FLOW_ACTION_PRIORITY:
+@@ -1312,12 +1464,19 @@
+ 			data.vlan.num++;
+ 			break;
+ 		case FLOW_ACTION_VLAN_POP:
+-			break;
++			NL_SET_ERR_MSG_MOD(f->common.extack,
++					   "VLAN_POP cannot be represented in PPE egress metadata");
++			return -EOPNOTSUPP;
+ 		case FLOW_ACTION_PPPOE_PUSH:
+ 			if (data.pppoe.num == 1 || data.vlan.num == 2)
+ 				return -EOPNOTSUPP;
+ 
+ 			data.pppoe.sid = act->pppoe.sid;
++			if (!data.pppoe.sid) {
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPPoE session ID zero is not offloadable");
++				return -EINVAL;
++			}
+ 			data.pppoe.num++;
+ 			break;
+ 		default:
+@@ -1325,14 +1484,32 @@
+ 		}
+ 	}
+ 
++	/* Linux resolves stacked PPPoE/VLAN/bridge devices to the final
++	 * hardware-facing netdev; encapsulation is carried by flow actions.
++	 */
++	if (!redirect_count || !odev)
++		return -EOPNOTSUPP;
++
+ 	if (!is_valid_ether_addr(data.eth.h_source) ||
+ 	    !is_valid_ether_addr(data.eth.h_dest))
  		return -EINVAL;
  
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
@@ -344,18 +401,80 @@ Signed-off-by: pbs05 <27010143+pbs05@users.noreply.github.com>
 +		    test_bit(AIROHA_DEV_F_PON, &egress_dev->flags))
 +			NL_SET_ERR_MSG_MOD(f->common.extack,
 +					   "PON egress has no unambiguous VLAN/P-bit to GEM mapping");
++		else if (err == -EINVAL)
++			NL_SET_ERR_MSG_MOD(f->common.extack,
++					   "egress path is not a registered Airoha GDM or supported WDMA path");
++		else
++			NL_SET_ERR_MSG_MOD(f->common.extack,
++					   "PPE rejected the egress GDM, PPPoE, PON bearer, or FOE metadata");
  		return err;
 +	}
  
  	if (flow_rule_match_key(rule, FLOW_DISSECTOR_KEY_PORTS)) {
  		struct flow_match_ports ports;
-@@ -1271,7 +1418,9 @@ static int airoha_ppe_flow_offload_replace(struct airoha_eth *eth,
+@@ -1401,6 +1578,7 @@
+ 	e = kzalloc(sizeof(*e), GFP_KERNEL);
  	if (!e)
  		return -ENOMEM;
- 
 +	INIT_LIST_HEAD(&e->gc_node);
+ 
+ 	/*
+ 	 * Routed IPv6 FOEs on AN7581 use a UPDMEM-backed SMAC selector.
+@@ -1421,6 +1599,7 @@
+ 
  	e->cookie = f->cookie;
+ 	e->smac_entry = smac_entry;
 +	e->egress_dev = egress_dev;
  	memcpy(&e->data, &hwe, sizeof(e->data));
  
  	err = airoha_ppe_foe_flow_commit_entry(eth->ppe, e);
+@@ -1526,9 +1705,48 @@
+ static int airoha_ppe_flow_offload_cmd(struct airoha_eth *eth,
+ 				       struct flow_cls_offload *f)
+ {
++	int err;
++
+ 	switch (f->command) {
+ 	case FLOW_CLS_REPLACE:
+-		return airoha_ppe_flow_offload_replace(eth, f);
++		err = airoha_ppe_flow_offload_replace(eth, f);
++		if (err && f->common.extack && !f->common.extack->_msg) {
++			switch (err) {
++			case -EEXIST:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "a PPE flow with this cookie already exists");
++				break;
++			case -EOPNOTSUPP:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE rejected an unsupported flow key, action, or egress path");
++				break;
++			case -EINVAL:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE flow tuple or egress metadata is invalid");
++				break;
++			case -ENOMEM:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "memory allocation failed while preparing the PPE flow");
++				break;
++			case -ENOSPC:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE source-MAC selector resources are exhausted");
++				break;
++			case -ETIMEDOUT:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE hardware did not acknowledge a metadata write");
++				break;
++			case -ENODEV:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "the target PPE instance is not initialized or enabled");
++				break;
++			default:
++				NL_SET_ERR_MSG_MOD(f->common.extack,
++						   "PPE flow offload failed; inspect the driver error code");
++				break;
++			}
++		}
++		return err;
+ 	case FLOW_CLS_DESTROY:
+ 		return airoha_ppe_flow_offload_destroy(eth, f);
+ 	case FLOW_CLS_STATS:

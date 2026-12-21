@@ -8,7 +8,14 @@ counter as a separate, ordered follow-up against the post-996 source layout.
 ---
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -1135,6 +1135,7 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+@@ -1063,5 +1063,6 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
+ 			if (!skb) {
+ 				atomic64_inc(&dev->pon_stats.rx_descriptors_dropped);
++				atomic64_inc(&q->rx_drop_desc);
+ 				page_pool_put_full_page(q->page_pool, page, true);
+ 				continue;
+ 			}
+@@ -1150,6 +1151,7 @@ static int airoha_qdma_rx_process(struct airoha_queue *q, int budget)
  free_frag:
  		if (dev && !IS_ERR(dev) && test_bit(AIROHA_DEV_F_PON, &dev->flags))
  			atomic64_inc(&dev->pon_stats.rx_descriptors_dropped);

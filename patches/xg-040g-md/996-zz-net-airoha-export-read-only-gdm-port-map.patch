@@ -1,0 +1,118 @@
+From: PonWrt Maintainers <dev@ponwrt.local>
+Subject: [PATCH] net: airoha: expose read-only GDM port mapping in debugfs
+
+Expose the registered GDM port and per-port device mapping for runtime
+diagnostics. Report each netdev's identity, current QDMA assignment and
+NBQ index while holding RTNL, which also protects the QDMA RCU accessor.
+
+The output is read-only software state; it does not access hardware
+registers, change queue configuration, or enable PPE/flow offload.
+
+--- a/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
++++ b/drivers/net/ethernet/airoha/airoha_ppe_debugfs.c
+@@ -4,6 +4,8 @@
+  * Author: Lorenzo Bianconi <lorenzo@kernel.org>
+  */
+ 
++#include <linux/rtnetlink.h>
++
+ #include "airoha_regs.h"
+ #include "airoha_eth.h"
+ 
+@@ -360,6 +362,54 @@
+ }
+ DEFINE_SHOW_ATTRIBUTE(airoha_qdma_debugfs_rings);
+ 
++
++static int airoha_ppe_debugfs_gdm_ports_show(struct seq_file *m,
++					     void *private)
++{
++	struct airoha_ppe *ppe = m->private;
++	struct airoha_eth *eth = ppe->eth;
++	int i;
++
++	seq_puts(m, "# gdm_id netdev ifindex dev_addr qdma nbq\n");
++
++	rtnl_lock();
++	for (i = 0; i < ARRAY_SIZE(eth->ports); i++) {
++		struct airoha_gdm_port *port = smp_load_acquire(&eth->ports[i]);
++		int j;
++
++		if (!port)
++			continue;
++
++		for (j = 0; j < ARRAY_SIZE(port->devs); j++) {
++			struct airoha_gdm_dev *dev = READ_ONCE(port->devs[j]);
++			struct net_device *netdev;
++			struct airoha_qdma *qdma;
++			int qdma_id = -1;
++
++			if (!dev)
++				continue;
++
++			netdev = netdev_from_priv(dev);
++			qdma = airoha_qdma_deref(dev);
++			if (qdma)
++				qdma_id = qdma - &eth->qdma[0];
++
++			if (qdma_id < 0 || qdma_id >= ARRAY_SIZE(eth->qdma))
++				seq_printf(m, "%d %s %d %pM unknown %d\n",
++					   port->id, netdev->name, netdev->ifindex,
++					   netdev->dev_addr, dev->nbq);
++			else
++				seq_printf(m, "%d %s %d %pM qdma%d %d\n",
++					   port->id, netdev->name, netdev->ifindex,
++					   netdev->dev_addr, qdma_id, dev->nbq);
++		}
++	}
++	rtnl_unlock();
++
++	return 0;
++}
++DEFINE_SHOW_ATTRIBUTE(airoha_ppe_debugfs_gdm_ports);
++
+ int airoha_ppe_debugfs_init(struct airoha_ppe *ppe)
+ {
+ 	struct airoha_eth *eth = ppe->eth;
+@@ -372,6 +422,8 @@
+ 			    &airoha_ppe_debugfs_bind_rate_fops);
+ 	debugfs_create_file("entries", 0444, ppe->debugfs_dir, ppe,
+ 			    &airoha_ppe_debugfs_foe_all_fops);
++	debugfs_create_file("gdm_ports", 0444, ppe->debugfs_dir, ppe,
++			    &airoha_ppe_debugfs_gdm_ports_fops);
+ 	debugfs_create_file("bind", 0444, ppe->debugfs_dir, ppe,
+ 			    &airoha_ppe_debugfs_foe_bind_fops);
+ 
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -4850,11 +4850,10 @@
+ 	if (!port)
+ 		return -ENOMEM;
+ 
+ 	port->id = id;
+ 	spin_lock_init(&port->lock);
+-	eth->ports[p] = port;
+ 
+ 	err = airoha_metadata_dst_alloc(port);
+ 	if (err)
+ 		return err;
+ 
+@@ -4894,12 +4893,17 @@
+ 			of_node_put(node);
+ 			return err;
+ 		}
+ 	}
+ 
+-	return !d ? airoha_alloc_gdm_device(eth, port, nbq, np) : 0;
++	err = !d ? airoha_alloc_gdm_device(eth, port, nbq, np) : 0;
++	if (err)
++		return err;
++
++	smp_store_release(&eth->ports[p], port);
++	return 0;
+ }
+ 
+ static int airoha_register_gdm_devices(struct airoha_eth *eth)
+ {
+ 	int i;
+ 

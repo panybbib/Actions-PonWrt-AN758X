@@ -38,6 +38,36 @@ def patch(package, mode):
         die("airoha-npu.po already exists; review duplicate translation catalogs")
 
     backend = backend_path.read_text(encoding="utf-8")
+    # The upstream v1.3.1 backend reads 0x1fb50580/0x1fb51580 as CDM
+    # counters. Those addresses are inside the GDM1/GDM2 windows on this
+    # AN7581DT build, so never publish them as CPU/HWF packet counters.
+    old_cdm_reads = """\t# CDM counters (TX_OK, RXCPU_OK, RXHWF_OK, RXCPU_DROP, RXHWF_DROP)
+\tlocal cdm1_tx=$(devmem_dec 0x1fb50580)
+\tlocal cdm1_rxcpu=$(devmem_dec 0x1fb50590)
+\tlocal cdm1_rxhwf=$(devmem_dec 0x1fb50594)
+\tlocal cdm1_rxcpud=$(devmem_dec 0x1fb505a0)
+\tlocal cdm1_rxhwfd=$(devmem_dec 0x1fb505a4)
+
+\tlocal cdm2_tx=$(devmem_dec 0x1fb51580)
+\tlocal cdm2_rxcpu=$(devmem_dec 0x1fb51590)
+\tlocal cdm2_rxhwf=$(devmem_dec 0x1fb51594)
+\tlocal cdm2_rxcpud=$(devmem_dec 0x1fb515a0)
+\tlocal cdm2_rxhwfd=$(devmem_dec 0x1fb515a4)"""
+    backend = once(
+        backend,
+        old_cdm_reads,
+        """\t# CDM P0/P5 counters are withheld until AN7581DT register offsets
+\t# and field semantics are verified against authoritative documentation.""",
+        "disable unverified CDM register reads"
+    )
+    old_cdm_json = """\tprintf '"cdm1":{"tx":%d,"rx_cpu":%d,"rx_hwf":%d,"rx_cpu_drop":%d,"rx_hwf_drop":%d},' "$cdm1_tx" "$cdm1_rxcpu" "$cdm1_rxhwf" "$cdm1_rxcpud" "$cdm1_rxhwfd"
+\tprintf '"cdm2":{"tx":%d,"rx_cpu":%d,"rx_hwf":%d,"rx_cpu_drop":%d,"rx_hwf_drop":%d}}' "$cdm2_tx" "$cdm2_rxcpu" "$cdm2_rxhwf" "$cdm2_rxcpud" "$cdm2_rxhwfd" """
+    backend = once(
+        backend,
+        old_cdm_json.rstrip(),
+        """\tprintf '"cdm1":{"available":false},"cdm2":{"available":false}}'""",
+        "mark CDM counters unavailable in RPC JSON"
+    )
     acl_text = acl_path.read_text(encoding="utf-8")
     js = js_path.read_text(encoding="utf-8")
     # Match the XG-040G-MD DTS: GDM1 is the MT7530 CPU uplink, GDM2 is PON,
@@ -270,15 +300,6 @@ function buildFeRates(fe, previousFe, st, previousSt, elapsedMs) {
 			rx_drop: counterRate(cur.rx_drop, old.rx_drop, elapsedMs)
 		};
 	});
-	['cdm1', 'cdm2'].forEach(function(key) {
-		var cur = fe[key] || {}, old = previousFe[key] || {};
-		result[key] = {
-			rx_cpu: counterRate(cur.rx_cpu, old.rx_cpu, elapsedMs),
-			rx_hwf: counterRate(cur.rx_hwf, old.rx_hwf, elapsedMs),
-			rx_cpu_drop: counterRate(cur.rx_cpu_drop, old.rx_cpu_drop, elapsedMs),
-			rx_hwf_drop: counterRate(cur.rx_hwf_drop, old.rx_hwf_drop, elapsedMs)
-		};
-	});
 	// PPE bound/total are occupancy gauges, not packet counters.
 	result.ppe.bound = gaugeRate(st.offload_bound, previousSt.offload_bound, elapsedMs);
 	result.ppe.total = gaugeRate(st.offload_total, previousSt.offload_total, elapsedMs);
@@ -490,22 +511,18 @@ function renderQdmaStatus(status) {
     cdm_end = js.find("\n\t// CDM4 / WDMA ring.", cdm_start)
     if cdm_start < 0 or cdm_end < 0:
         die("upstream CDM card function not found")
-    cdm = js[cdm_start:cdm_end]
-    cdm = once(cdm, "\t\tvar d = fe[key] || {};\n",
-               "\t\tvar d = fe[key] || {};\n\t\tvar r = rates && rates[key] || {};\n",
-               "CDM rate source")
-    cdm = once(
-        cdm,
-        "\t\t\t])\n\t\t]);\n\t}",
+    cdm_card = (
+        "\tfunction cdmCard(key, name, label, pse) {\n"
+        "\t\treturn E('div', { 'class': 'airoha-npu-card' }, [\n"
+        "\t\t\tE('div', { 'style': 'display:flex;justify-content:space-between;gap:8px;margin-bottom:4px' }, [\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-title', 'style': 'font-size:13px' }, name+' '+pse),\n"
+        "\t\t\t\tE('span', { 'class': 'airoha-npu-label' }, label)\n"
         "\t\t\t]),\n"
-        "\t\t\tE('div', { 'style': 'display:flex;justify-content:space-between;gap:6px;font-size:11px;margin-top:5px' }, [\n"
-        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, _('CPU/s: %s').format(fmtRate(r.rx_cpu))),\n"
-        "\t\t\t\tE('span', { 'class': 'airoha-npu-muted' }, _('HWF/s: %s').format(fmtRate(r.rx_hwf)))\n"
-        "\t\t\t])\n"
-        "\t\t]);\n\t}",
-        "CDM rate display"
+        "\t\t\tE('div', { 'class': 'airoha-npu-muted', 'style': 'font-size:11px' }, _('CDM counters unavailable: AN7581DT register offsets are not yet verified.'))\n"
+        "\t\t]);\n"
+        "\t}"
     )
-    js = js[:cdm_start] + cdm + js[cdm_end:]
+    js = js[:cdm_start] + cdm_card + js[cdm_end:]
 
     ppe_start = js.find("\t// PPE engines with flow count")
     ppe_end = js.find("\n\t// PSE buffer", ppe_start)
@@ -559,6 +576,12 @@ function renderQdmaStatus(status) {
     for token in ("ubus call hqos status", '"hqos_status":%s', 'local hqos_status="{}"'):
         if token not in backend:
             die("HQoS status RPC contract missing: " + token)
+    if "0x1fb50580" in backend or "0x1fb51580" in backend:
+        die("unverified CDM register reads remain in the RPC backend")
+    if "HW Offload: %s%%" in js or "CPU/s: %s" in js or "HWF/s: %s" in js:
+        die("unverified CDM offload ratio/rate UI remains")
+    if '"cdm1":{"available":false},"cdm2":{"available":false}' not in backend:
+        die("CDM unavailable status must be explicit until register semantics are verified")
     for token in ("function renderQdmaStatus(status)", "QDMA Hardware QoS", "renderQdmaStatus(st.hqos_status || {})", "airoha-npu-qdma-status"):
         if token not in js:
             die("QDMA status UI contract missing: " + token)
@@ -654,6 +677,7 @@ function renderQdmaStatus(status) {
         "Driver accepted": "驱动已接受",
         "PPE init, WDMA rings, optional flow stats": "PPE 初始化、WDMA 环、可选流统计",
         "Not verified": "未验证",
+        "CDM counters unavailable: AN7581DT register offsets are not yet verified.": "CDM 计数器暂不可用：尚未核实 AN7581DT 寄存器偏移。",
         "Not tested": "未测试",
         "Candidate settings only; active hardware queues are reported separately": "仅为候选参数；硬件队列是否启用以运行时状态为准",
     }.items():

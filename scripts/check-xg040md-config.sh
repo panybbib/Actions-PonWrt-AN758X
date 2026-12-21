@@ -96,6 +96,17 @@ for symbol in "${disabled[@]}"; do
   fi
 done
 
+# Nokia XG-040G-MD is wired-only: reject wireless drivers, AP daemons,
+# radio tools and MAC80211 feature toggles in the resolved build config.
+# libiwinfo/rpcd-mod-iwinfo are retained only for LuCI mod-network/mod-status API dependencies;
+# they provide no radio, mac80211, firmware, or AP functionality by themselves.
+wireless_forbidden_re='^CONFIG_PACKAGE_(kmod-(mac80211|cfg80211|mt76[^=]*|mt79[^=]*|ath[^=]*)|wpad[^=]*|hostapd[^=]*|wireless-regdb|iw|iwinfo|mt7916[^=]*|znxt-zn515-mt7916-eeprom|MAC80211_(DEBUGFS|MESH))=(y|m)$'
+if grep -Eq "$wireless_forbidden_re" "$CONFIG"; then
+  echo "::error::Wireless-only package/feature unexpectedly selected for wired XG-040G-MD:"
+  grep -En "$wireless_forbidden_re" "$CONFIG"
+  exit 1
+fi
+
 if [ -n "$KERNEL_CONFIG" ]; then
   [ -f "$KERNEL_CONFIG" ] || { echo "::error::kernel config fragment not found: $KERNEL_CONFIG"; exit 1; }
   kernel_required=(
@@ -137,10 +148,18 @@ done
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_CONFIG="$SCRIPT_DIR/../configs/nokia_xg-040g-md-ubi.config"
 [ -f "$PROFILE_CONFIG" ] || { echo "::error::profile config not found: $PROFILE_CONFIG"; exit 1; }
-grep -Eq '^CONFIG_PACKAGE_kmod-crypto-hw-eip93=y([[:space:]]+#.*)?$' "$PROFILE_CONFIG" || {
-  echo "::error::experimental EIP93 package is not selected in profile config: $PROFILE_CONFIG"
-  exit 1
-}
+# EIP93/cryptodev are deliberately excluded from this AN7581 profile:
+# the userspace-consumer regulator path is used instead, avoiding the experimental
+# EIP93 crypto driver and its OpenSSL devcrypto integration.
+for symbol in \
+  CONFIG_PACKAGE_kmod-crypto-hw-eip93 \
+  CONFIG_PACKAGE_kmod-cryptodev \
+  CONFIG_PACKAGE_libopenssl-devcrypto; do
+  if grep -Eq "^(${symbol}=y|${symbol}=m)$" "$PROFILE_CONFIG"; then
+    echo "::error::Unsupported crypto package selected in profile config: ${symbol}"
+    exit 1
+  fi
+done
 
 echo "[OK] XG-040G-MD config checks passed."
 echo "[OK] luci-app-iptv and nft bridge support are selected."
