@@ -35,12 +35,7 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
 +			      __field_prep(FP_EGRESS_MTU_MASK(index), len));
  }
  
-@@ -1913,32 +1913,37 @@
- 	ppe->foe_check_time[hash] = now;
- 	airoha_ppe_foe_insert_entry(ppe, skb, hash, rx_wlan);
- }
- 
- void airoha_ppe_init_upd_mem(struct airoha_gdm_dev *dev, const u8 *addr)
+@@ -1988,22 +1988,27 @@
  {
  	struct airoha_gdm_port *port = dev->port;
  	struct airoha_eth *eth = dev->eth;
@@ -81,8 +76,3 @@ target/linux/airoha/patches-6.18/997-net-airoha-ppe-sync-mtu-and-updmem-across-a
  
  	mutex_unlock(&updmem_mutex);
  }
- 
- int airoha_ppe_init_upd_mem_id(struct airoha_eth *eth,
- 			       struct airoha_gdm_dev *dev, u8 smac_id,
- 			       const u8 *addr)
- {
