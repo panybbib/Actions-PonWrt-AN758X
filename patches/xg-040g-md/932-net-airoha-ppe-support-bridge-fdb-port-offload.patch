@@ -85,9 +85,11 @@ Signed-off-by: Ziwei Wu <wuziwei518@gmail.com>
  	memset(hwe, 0, sizeof(*hwe));
  	*egress_dev = NULL;
  
-@@ -591,2 +634,5 @@
--			if (!airoha_is_valid_gdm_dev(eth, dev))
-+			if (!airoha_is_valid_gdm_dev(eth, dev)) {
+@@ -591,3 +634,6 @@
+-			if (!airoha_is_valid_gdm_dev(eth, dev) ||
+-			    dev->eth != eth || !dev->port)
++			if (!airoha_is_valid_gdm_dev(eth, dev) ||
++			    dev->eth != eth || !dev->port) {
 +				if (slave_dev)
 +					dev_put(slave_dev);
  				return -EINVAL;

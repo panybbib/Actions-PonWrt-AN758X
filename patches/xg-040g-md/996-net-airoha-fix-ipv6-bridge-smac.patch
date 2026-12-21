@@ -106,10 +106,7 @@ Nokia XG-040G-MD profile.
  		dev_put(slave_dev);
  
  	if (is_multicast_ether_addr(data->eth.h_dest))
-@@ -1552,13 +1615,13 @@
- 	if (!is_valid_ether_addr(data.eth.h_source) ||
- 	    !is_valid_ether_addr(data.eth.h_dest))
- 		return -EINVAL;
+@@ -1544,7 +1607,7 @@
  
  	err = airoha_ppe_foe_entry_prepare(eth, &hwe, odev, offload_type,
  					   &data, l4proto, dsfield, priority,
@@ -118,6 +115,3 @@ Nokia XG-040G-MD profile.
  	if (err) {
  		if (err == -EOPNOTSUPP && egress_dev &&
  		    test_bit(AIROHA_DEV_F_PON, &egress_dev->flags))
- 			NL_SET_ERR_MSG_MOD(f->common.extack,
- 					   "PON egress has no unambiguous VLAN/P-bit to GEM mapping");
- 		return err;
