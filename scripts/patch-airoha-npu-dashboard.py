@@ -574,14 +574,14 @@ function renderQdmaStatus(status) {
     js = js[:poll_start] + poll + js[poll_end:]
 
     for token in ("ubus call hqos status", '"hqos_status":%s', 'local hqos_status="{}"'):
+        if token not in backend:
+            die("HQoS status RPC contract missing: " + token)
     if "0x1fb50580" in backend or "0x1fb51580" in backend:
         die("unverified CDM register reads remain in the RPC backend")
     if "HW Offload: %s%%" in js or "CPU/s: %s" in js or "HWF/s: %s" in js:
         die("unverified CDM offload ratio/rate UI remains")
     if '"cdm1":{"available":false},"cdm2":{"available":false}' not in backend:
         die("CDM unavailable status must be explicit until register semantics are verified")
-        if token not in backend:
-            die("HQoS status RPC contract missing: " + token)
     for token in ("function renderQdmaStatus(status)", "QDMA Hardware QoS", "renderQdmaStatus(st.hqos_status || {})", "airoha-npu-qdma-status"):
         if token not in js:
             die("QDMA status UI contract missing: " + token)
