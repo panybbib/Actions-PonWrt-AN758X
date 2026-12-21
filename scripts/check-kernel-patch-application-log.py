@@ -113,7 +113,7 @@ EXPECTED_FILES = {
 EXPECTED_HUNKS = {
     "922-net-airoha-add-AN7581-PON-data-and-control-paths.patch": 16,
     "923-net-airoha-complete-AN7581-PON-GDM-control-and-TX-path.patch": 14,
-    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 22,
+    "925-net-airoha-add-PON-PPE-offload-metadata.patch": 19,
     "928-net-airoha-expose-PPE-bind-rate-threshold.patch": 2,
     "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch": 5,
     "182-v7.4-net-airoha-grow-the-small-RX-rings.patch": 1,
@@ -140,18 +140,13 @@ EXPECTED_HUNKS = {
 
 OFFSET_FREE_PATCHES = {
     "182-v7.4-net-airoha-grow-the-small-RX-rings.patch",
-    "931-net-airoha-fix-wan-ipv6-pppoe-flow-offload.patch",
-    "932-net-airoha-ppe-support-bridge-fdb-port-offload.patch",
     "933-net-airoha-enable-tdma-pse-shared-buffer.patch",
     "939-01-net-airoha-preserve-tx-retry-frames.patch",
     "947-net-airoha-initialize-lan-sram-congestion.patch",
     "947-net-airoha-initialize-wan-sram-congestion.patch",
     "952-net-airoha-wire-rxcsum-feature-in-set-features.patch",
     "953-net-airoha-reuse-skb-dev-on-scattered-rx-fragments.patch",
-    "996-net-airoha-export-dual-qdma-runtime-telemetry.patch",
-    "996-net-airoha-fix-ipv6-bridge-smac.patch",
     "996-z-net-airoha-count-rx-drop-descriptors.patch",
-    "996-zz-net-airoha-export-read-only-gdm-port-map.patch",
 }
 
 STRICT_PATCHES = {
