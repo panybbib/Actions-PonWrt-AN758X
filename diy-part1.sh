@@ -371,12 +371,13 @@ readonly AIROHA_PPE_CPU_INIT_PATCH="$AIROHA_LOCAL_PATCH_DIR/991-net-airoha-ppe-d
 [ -s "$AIROHA_PPE_CPU_INIT_PATCH" ] || die "Required local PPE CPU-init patch missing: $AIROHA_PPE_CPU_INIT_PATCH"
 python3 - "$AIROHA_PPE_CPU_INIT_PATCH" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 text = Path(sys.argv[1]).read_text(encoding="utf-8")
 if "-\t\tint err;" in text:
     raise SystemExit("PPE CPU-init patch must not delete the loop-local SRAM flush err variable")
-marker_re = re.compile(r"^@@ -1629,6 \\+1632,\\d+ @@ static int airoha_ppe_flush_sram_entries$", re.M)
+marker_re = re.compile(r"^@@ -1629,6 \+1632,\d+ @@ static int airoha_ppe_flush_sram_entries$", re.M)
 match = marker_re.search(text)
 if not match:
     raise SystemExit("PPE CPU-init patch is missing the rebased SRAM flush insertion hunk")
