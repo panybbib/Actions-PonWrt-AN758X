@@ -376,11 +376,12 @@ import sys
 text = Path(sys.argv[1]).read_text(encoding="utf-8")
 if "-\t\tint err;" in text:
     raise SystemExit("PPE CPU-init patch must not delete the loop-local SRAM flush err variable")
-marker = "@@ -1629,6 +1632,260 @@ static int airoha_ppe_flush_sram_entries"
-start = text.find(marker)
-if start < 0:
+marker_re = re.compile(r"^@@ -1629,6 \\+1632,\\d+ @@ static int airoha_ppe_flush_sram_entries$", re.M)
+match = marker_re.search(text)
+if not match:
     raise SystemExit("PPE CPU-init patch is missing the rebased SRAM flush insertion hunk")
-next_hunk = text.find("\n@@ ", start + len(marker))
+start = match.start()
+next_hunk = text.find("\n@@ ", match.end())
 if next_hunk < 0:
     next_hunk = len(text)
 hunk = text[start:next_hunk]
@@ -434,7 +435,8 @@ grep -Fq 'airoha_is_7581(dev->eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_RXCSU
 grep -Fq 'features &= ~NETIF_F_RXCSUM;' "$AIROHA_RXCSUM_PATCH" || die "AN7581 GDM1 RXCSUM feature mask missing"
 grep -Fq 'ppe2_enabled = eth->soc->num_ppe > 1;' "$AIROHA_PPE_CPU_INIT_PATCH" || die "PPE table/hash configuration must follow the target dual-PPE topology"
 ! grep -Fq 'ppe2_was_enabled' "$AIROHA_PPE_CPU_INIT_PATCH" || die "PPE2 initialization must not depend on pre-init enable state"
-grep -Fq 'airoha_ppe_set_cpu_port(port, i, airoha_get_fe_port(port));' "$AIROHA_PPE_CPU_INIT_PATCH" || die "AN7581 PPE init must restore per-GDM CPU-port/QDMA mapping"
+grep -Fq 'airoha_ppe_set_cpu_port(dev, ppe_id, fport);' "$AIROHA_PPE_CPU_INIT_PATCH" || die "AN7581 PPE init must restore per-GDM CPU-port/QDMA mapping"
+grep -Fq 'airoha_get_fe_port(dev)' "$AIROHA_PPE_CPU_INIT_PATCH" || die "AN7581 PPE init must derive the CPU port from each GDM device"
 ! grep -Fq 'REG_PPE_DFT_CPORT_BASE(i), 0x00000500' "$AIROHA_PPE_CPU_INIT_PATCH" || die "AN7581 PPE init/deinit must not overwrite per-GDM CPU-port mappings"
 grep -Fq 'dsa_port < 0' "$AIROHA_NBQ_PATCH" || die "SerDes NBQ selection must not overlap the DSA-port NBQ field"
 grep -Fq '!airoha_is_7581(eth) && airoha_is_lan_gdm_dev(dev)' "$AIROHA_FASTPATH_PATCH" || die "AN7581-specific LAN fast-path exclusion missing"
