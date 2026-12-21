@@ -312,7 +312,7 @@ replace_egress = replace.find("e->egress_dev = egress_dev;")
 if min(replace_gc, replace_egress, commit_pos) < 0 or not (replace_gc < replace_egress < commit_pos):
     raise SystemExit("ERROR: PON egress-flow GC metadata must be initialized before FOE publication")
 
-upd = function_body(ppe, "int airoha_ppe_init_upd_mem_id(")
+upd = function_body(ppe, "void airoha_ppe_init_upd_mem(")
 for marker in ("((u32)addr[2] << 24)", "((u32)addr[3] << 16)",
                "for (i = 0; i < eth->soc->num_ppe; i++)",
                "REG_UPDMEM_DATA(i)", "REG_UPDMEM_CTRL(i)"):
