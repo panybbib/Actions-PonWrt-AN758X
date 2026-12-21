@@ -133,7 +133,7 @@
  		commit_done = true;
  		e->hash = hash;
  	}
-@@ -1629,6 +1632,260 @@ static int airoha_ppe_flush_sram_entries
+@@ -1629,6 +1632,271 @@ static int airoha_ppe_flush_sram_entries
  	return 0;
  }
  
@@ -318,7 +318,7 @@
 +static void airoha_ppe_an7581_hw_init(struct airoha_eth *eth)
 +{
 +	bool ppe2_enabled;
-+	int i, p;
++	int i;
 +
 +	airoha_fe_set(eth, REG_PPE_GLO_CFG(0), PPE_GLO_CFG_PSE_HASH_OFS_MASK);
 +	airoha_ppe_fe_update_bits(eth, REG_PPE_TB_CFG(0),
@@ -350,14 +350,25 @@
 +	 * Restore each GDM's CPU port from its QDMA assignment after PPE setup.
 +	 * This mirrors the upstream 132/147 initialization contract.
 +	 */
-+	for (i = 0; i < eth->soc->num_ppe; i++) {
-+		for (p = 0; p < ARRAY_SIZE(eth->ports); p++) {
-+			struct airoha_gdm_port *port = eth->ports[p];
++	for (i = 0; i < ARRAY_SIZE(eth->ports); i++) {
++		struct airoha_gdm_port *port = eth->ports[i];
++		int j;
 +
-+			if (!port)
++		if (!port)
++			continue;
++
++		for (j = 0; j < ARRAY_SIZE(port->devs); j++) {
++			struct airoha_gdm_dev *dev = port->devs[j];
++			int ppe_id;
++			u8 fport;
++
++			if (!dev)
 +				continue;
 +
-+			airoha_ppe_set_cpu_port(port, i, airoha_get_fe_port(port));
++			ppe_id = !airoha_is_lan_gdm_dev(dev) &&
++				 airoha_ppe_is_enabled(eth, 1);
++			fport = airoha_get_fe_port(dev);
++			airoha_ppe_set_cpu_port(dev, ppe_id, fport);
 +		}
 +	}
 +}
@@ -548,3 +559,4 @@
  #define REG_PPE_MTU_BASE(_n)			(((_n) ? PPE2_BASE : PPE1_BASE) + 0x304)
  #define REG_PPE_MTU(_m, _n)			(REG_PPE_MTU_BASE(_m) + (((_n) / 2) << 2))
  #define FP_EGRESS_MTU_MASK(_n)			GENMASK(13 + (((_n) % 2) << 4), ((_n) % 2) << 4)
+

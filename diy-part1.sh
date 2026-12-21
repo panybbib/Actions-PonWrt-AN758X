@@ -386,6 +386,9 @@ if next_hunk < 0:
 hunk = text[start:next_hunk]
 if " \treturn 0;" not in hunk:
     raise SystemExit("PPE CPU-init patch must preserve upstream patch 185's return-0 context")
+cpu_map = "airoha_ppe_set_cpu_port(dev, ppe_id, fport);"
+if cpu_map not in text or "airoha_get_fe_port(dev)" not in text:
+    raise SystemExit("PPE CPU-init patch must restore CPU ports per GDM device/QDMA mapping")
 print("[OK] PPE CPU-init patch preserves upstream 185 SRAM flush error scope.")
 PY
 
